@@ -26,8 +26,8 @@
 .stats-btn,
 .ball-icon-button {
   margin: 0;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 
   --padding-start: 0;
   --padding-end: 0;
@@ -35,14 +35,14 @@
   --padding-bottom: 0;
 
   ion-icon {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
   }
 }
 
 .ball-icon-button ion-icon {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 
 .pin-deck {
@@ -57,7 +57,7 @@
   .stats-btn,
   .ball-selector-corner {
     position: absolute;
-    top: 34px;
+    top: 30px;
     transform: translateY(-50%);
   }
 
@@ -75,8 +75,8 @@
 
 .selected-ball-thumb {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -92,15 +92,15 @@
 .pin-row {
   display: flex;
   justify-content: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 // The tap target is the whole button; the pin is drawn inside it.
 .pin-body {
   position: relative;
   display: block;
-  width: 40px;
-  height: 64px;
+  width: 36px;
+  height: 58px;
 
   // Tips around its middle, so it stays clear of the pins next to it.
   transform-origin: 50% 55%;
@@ -109,8 +109,8 @@
 
 .pin-shape {
   display: block;
-  width: 40px;
-  height: 64px;
+  width: 36px;
+  height: 58px;
 
   // The outline is drawn half outside the path.
   overflow: visible;
@@ -126,7 +126,7 @@
 // The number sits on the belly and stays upright when the pin tips over.
 .pin-number {
   position: absolute;
-  top: 34px;
+  top: 30px;
   left: 0;
   right: 0;
   line-height: 20px;
@@ -137,9 +137,9 @@
 }
 
 .pin {
-  width: 48px;
+  width: 44px;
   min-height: 0;
-  height: 68px;
+  height: 60px;
   --padding-top: 0;
   --padding-bottom: 0;
   --padding-start: 0;
@@ -149,7 +149,7 @@
   --background-hover: transparent;
   --box-shadow: none;
   cursor: pointer;
-  font-size: 1rem;
+  font-size: 0.875rem;
   margin: 0;
 
   // A tipped-over pin reaches past the button's edges. Ionic's inner button hides overflow and sets

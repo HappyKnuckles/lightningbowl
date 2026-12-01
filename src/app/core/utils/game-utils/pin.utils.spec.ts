@@ -17,7 +17,9 @@ import {
   isSolidLeave,
   isSplit,
   isWashout,
+  pinsKnockedDownByThrow,
   processPinThrow,
+  throwReadout,
 } from './pin.utils';
 
 /** Ten empty frames, the shape pin mode starts from. */
@@ -145,6 +147,39 @@ describe('pin.utils', () => {
       const throws = [pinThrow(10, 1), pinThrow(4, 2, { pinsLeftStanding: [7, 10] })];
 
       expect(getAvailablePins(9, 2, throws)).toEqual([7, 10]);
+    });
+  });
+
+  describe('pinsKnockedDownByThrow', () => {
+    it('is the tapped pins in hit mode', () => {
+      expect(pinsKnockedDownByThrow([4, 6, 7, 8, 9, 10], [9, 4], true)).toEqual([9, 4]);
+    });
+
+    it('is the standing pins not tapped in leave mode', () => {
+      expect(pinsKnockedDownByThrow([4, 6, 7, 8, 9, 10], [6, 7, 8, 10], false)).toEqual([4, 9]);
+    });
+  });
+
+  describe('throwReadout', () => {
+    it('lists the leave in number order with how many pins go down', () => {
+      expect(throwReadout([4, 6, 7, 8, 9, 10], [9, 4])).toEqual({ result: 'leave', leaveLabel: '6 · 7 · 8 · 10', down: 2, split: false });
+    });
+
+    it('flags a split on a full rack', () => {
+      expect(throwReadout(PINS, [1, 2, 3, 4, 5, 6, 8, 9])).toEqual({ result: 'leave', leaveLabel: '7 · 10', down: 8, split: true });
+    });
+
+    it('never flags a split on the second ball', () => {
+      expect(throwReadout([4, 7, 10], [4]).split).toBe(false);
+    });
+
+    it('calls a full rack knocked down a strike and a cleared leave a spare', () => {
+      expect(throwReadout(PINS, PINS).result).toBe('strike');
+      expect(throwReadout([7, 10], [7, 10]).result).toBe('spare');
+    });
+
+    it('calls a ball that knocks nothing down a miss', () => {
+      expect(throwReadout([7, 10], []).result).toBe('miss');
     });
   });
 

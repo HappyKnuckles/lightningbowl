@@ -39,6 +39,37 @@
     }
   </div>
 
+  @if (!inputLocked()) {
+    <div aria-live="polite" class="throw-readout">
+      @if (!hasSelection()) {
+        <span>{{ tapHint() }}</span>
+      } @else {
+        @switch (readout().result) {
+          @case ("strike") {
+            <strong>Strike</strong>
+          }
+          @case ("spare") {
+            <strong>Spare</strong>
+          }
+          @case ("miss") {
+            <strong>Miss</strong>
+          }
+          @default {
+            <span
+              >Leave <strong>{{ readout().leaveLabel }}</strong></span
+            >
+          }
+        }
+        <span class="throw-readout-end">
+          {{ readout().down }} down
+          @if (readout().split) {
+            <ion-badge color="danger">Split</ion-badge>
+          }
+        </span>
+      }
+    </div>
+  }
+
   <div class="quick-actions">
     @if (!sheet()) {
       <ng-container [ngTemplateOutlet]="scoreShortcuts"></ng-container>

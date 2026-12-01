@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { IonButton, IonIcon, IonModal } from '@ionic/angular';
+import { IonBadge, IonButton, IonIcon, IonModal } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowUndoOutline, barChartOutline, bowlingBallOutline, checkmarkOutline, closeCircleOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
@@ -11,6 +11,7 @@ import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { findBall, formatThrowBall } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { pinsKnockedDownByThrow, throwReadout } from 'src/app/core/utils/game-utils/pin.utils';
 import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
 import { BallSelectComponent } from '../ball-select/ball-select.component';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
@@ -34,7 +35,7 @@ const PIN_LAYOUT: readonly number[][] = [[7, 8, 9, 10], [4, 5, 6], [2, 3], [1]];
   templateUrl: './pin-input.component.html',
   styleUrls: ['./pin-input.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonButton, IonIcon, IonModal, NgTemplateOutlet, BallSelectComponent, GenericTypeaheadComponent],
+  imports: [IonBadge, IonButton, IonIcon, IonModal, NgTemplateOutlet, BallSelectComponent, GenericTypeaheadComponent],
 })
 export class PinInputComponent {
   ballsStore = inject(BallsStore);
@@ -84,6 +85,15 @@ export class PinInputComponent {
 
   readonly hasSelection = computed(() => this.selectedPins().length > 0);
   readonly selectedPins = signal<number[]>([]);
+
+  /** Pins the ball being entered knocks down, given what is tapped. */
+  readonly pinsKnockedDown = computed(() => pinsKnockedDownByThrow(this.pinsLeftStanding(), this.selectedPins(), this.selectHitPins()));
+
+  /** Leave, pins down and split for the ball being entered, so it can be checked before confirming. */
+  readonly readout = computed(() => throwReadout(this.pinsLeftStanding(), this.pinsKnockedDown()));
+
+  /** Shown before the first tap, so the deck says which pins a tap marks. */
+  readonly tapHint = computed(() => (this.selectHitPins() ? 'Tap the pins knocked down' : 'Tap the pins left standing'));
 
   readonly pinRows = computed<PinView[][]>(() => {
     const standing = this.pinsLeftStanding();
@@ -180,11 +190,7 @@ export class PinInputComponent {
   confirmThrow(): void {
     if (this.inputLocked()) return;
 
-    const available = this.pinsLeftStanding();
-    const selected = this.selectedPins();
-    const pinsKnockedDown = this.selectHitPins() ? [...selected] : available.filter((pin) => !selected.includes(pin));
-
-    this.throwConfirmed.emit({ pinsKnockedDown });
+    this.throwConfirmed.emit({ pinsKnockedDown: [...this.pinsKnockedDown()] });
     this.selectedPins.set([]);
   }
 

@@ -111,16 +111,14 @@
   display: block;
   width: 40px;
   height: 64px;
-  overflow: hidden;
 
-  // Same outline as the path, so the stripes and shading stay inside the pin.
-  clip-path: path(
-    "M20 1C25.5 1 28.5 5 28.5 10.5C28.5 15 26 18 25.3 22C25 25 30 29 34.5 35C38.5 40.5 38.5 48 36 54C34.5 58 32 61 30 64L10 64C8 61 5.5 58 4 54C1.5 48 1.5 40.5 5.5 35C10 29 15 25 14.7 22C14 18 11.5 15 11.5 10.5C11.5 5 14.5 1 20 1Z"
-  );
+  // The outline is drawn half outside the path.
+  overflow: visible;
 
   * {
     transition:
       fill 0.25s ease,
+      stroke 0.25s ease,
       opacity 0.25s ease;
   }
 }
@@ -161,22 +159,25 @@
     contain: none;
   }
 
-  // Goes down with this ball: tipped over and dimmed.
+  // Goes down with this ball: tipped over, a light outline and fill. Translucent white reads on every
+  // theme's background, the gray one included.
   .pin-body {
     transform: rotate(-28deg) scale(0.88);
   }
 
   .pin-number {
     transform: rotate(28deg);
-    color: var(--ion-color-medium);
+    color: rgb(255 255 255 / 85%);
   }
 
   .pin-fill {
-    fill: var(--ion-color-step-300);
+    fill: rgb(255 255 255 / 22%);
+    stroke: rgb(255 255 255 / 60%);
+    stroke-width: 1.5px;
   }
 
   .pin-stripe {
-    fill: rgb(255 255 255 / 12%);
+    fill: rgb(255 255 255 / 30%);
   }
 
   // Still standing after this ball: upright and lit, with the neck stripes.
@@ -194,6 +195,7 @@
 
     .pin-fill {
       fill: var(--ion-color-primary);
+      stroke: transparent;
     }
 
     .pin-stripe {
@@ -201,7 +203,7 @@
     }
   }
 
-  // Down from an earlier ball: a faint ghost without a number.
+  // Down from an earlier ball: a dashed outline without a number.
   &.knocked-down {
     opacity: 1;
 
@@ -213,9 +215,10 @@
       color: transparent;
     }
 
-    // Translucent, so the ghost reads the same over the sheet's tinted top and its plain bottom.
     .pin-fill {
-      fill: rgb(255 255 255 / 6%);
+      fill: transparent;
+      stroke: rgb(255 255 255 / 30%);
+      stroke-dasharray: 3 3;
     }
 
     .pin-stripe {

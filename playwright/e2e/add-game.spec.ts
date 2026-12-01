@@ -87,6 +87,29 @@ test.describe('add game — pin input', () => {
     }
   });
 
+  test('keeps pins tapped but not confirmed when the mobile sheet is put away', async ({ app }) => {
+    test.skip(test.info().project.name !== 'mobile', 'only the phone layout shows the deck as a sheet');
+    await app.boot('/tabs/add', { seed: 'empty', extraLocal: { pinInputMode: 'true', 'pin-input-mode': 'hit' } });
+    const deck = app.page.locator('app-pin-input');
+    const pin = (n: number) => deck.locator('ion-button.pin', { hasText: new RegExp(`^\\s*${n}\\s*$`) });
+
+    await app.active().locator('.score-cell').first().click();
+    await deck.waitFor({ state: 'visible' });
+    await pin(4).click();
+    await pin(9).click();
+
+    // A tap outside the deck puts the sheet away; the score cell brings it back on the same throw.
+    await app.active().locator('.middle.frame').nth(7).click();
+    await expect(deck).toBeHidden();
+    await app.active().locator('.score-cell').first().click();
+    await deck.waitFor({ state: 'visible' });
+
+    await expect(pin(4)).not.toHaveClass(/active/);
+    await expect(pin(9)).not.toHaveClass(/active/);
+    await expect(pin(1)).toHaveClass(/active/);
+    await expect(deck.locator('.throw-readout')).toContainText('2 down');
+  });
+
   test('restores an in-progress pin-mode draft', async ({ app }) => {
     const draft = makePinDraft([X(), sp([7, 10]), op([10])], firstBall([10]));
     await app.boot('/tabs/add', { seed: 'empty', extraLocal: { bowling_game_draft: draft } });

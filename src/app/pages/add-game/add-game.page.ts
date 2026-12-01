@@ -230,10 +230,28 @@ export class AddGamePage implements OnInit {
   /** The game the deck's sheet is bowling, i.e. the one the segment view shows. */
   readonly pinSheetVm = computed(() => this.gameVms()[this.activeSegmentIndex()]);
 
+  /** The throw the sheet is entering: game, frame and throw. */
+  readonly #pinSheetThrowKey = computed(() => {
+    const vm = this.pinSheetVm();
+    return `${this.activeSegmentIndex()}:${vm.currentFrameIndex}:${vm.currentThrowIndex}`;
+  });
+
+  /**
+   * Pins tapped on the sheet but not confirmed yet, with the throw they belong to. Kept here
+   * because putting the sheet away destroys the deck, and with it the selection.
+   */
+  readonly #pinSheetDraft = signal<{ key: string; pins: number[] } | undefined>(undefined);
+
   /**
    * Mobile installed presents the deck as a bottom sheet over the score grid.
    */
   readonly sheetPinInput = this.platform.is('mobile');
+
+  /** The draft for the throw on the sheet; a draft left on another throw doesn't carry over. */
+  readonly pinSheetSelection = computed(() => {
+    const draft = this.#pinSheetDraft();
+    return draft?.key === this.#pinSheetThrowKey() ? draft.pins : [];
+  });
 
   /**
    * Whether the deck's sheet is up. Raised by tapping a score cell, and put away
@@ -399,6 +417,10 @@ export class AddGamePage implements OnInit {
   /** Ball picked on the sheet's pad, applied to the throw the pad is currently on. */
   onSheetBallSelected(ball: ThrowBall | undefined, gameIndex: number): void {
     this.onThrowBallChange({ frameIndex: this.getCurrentFrameIndex(gameIndex), throwIndex: this.getCurrentThrowIndex(gameIndex), ball }, gameIndex);
+  }
+
+  onPinSheetSelectionChange(pins: number[]): void {
+    this.#pinSheetDraft.set({ key: this.#pinSheetThrowKey(), pins });
   }
 
   onPinThrowConfirmed(event: ThrowConfirmedEvent, gameIndex: number): void {

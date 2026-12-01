@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { IonBadge, IonButton, IonIcon, IonModal } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowUndoOutline, barChartOutline, bowlingBallOutline, checkmarkOutline, closeCircleOutline } from 'ionicons/icons';
@@ -84,7 +84,8 @@ export class PinInputComponent {
   readonly selectedBallDisplayName = computed(() => formatThrowBall(this.selectedBall()));
 
   readonly hasSelection = computed(() => this.selectedPins().length > 0);
-  readonly selectedPins = signal<number[]>([]);
+  /** Pins tapped but not confirmed. A model, so a parent that destroys the deck (the mobile sheet) can keep them. */
+  readonly selectedPins = model<number[]>([]);
 
   /** Pins the ball being entered knocks down, given what is tapped. */
   readonly pinsKnockedDown = computed(() => pinsKnockedDownByThrow(this.pinsLeftStanding(), this.selectedPins(), this.selectHitPins()));

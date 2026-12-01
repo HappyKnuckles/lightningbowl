@@ -50,14 +50,14 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 8px;
   width: 100%;
 
   // Flank the back row: stats left of the 7, ball right of the 10.
   .stats-btn,
   .ball-selector-corner {
     position: absolute;
-    top: 25px;
+    top: 34px;
     transform: translateY(-50%);
   }
 
@@ -92,51 +92,127 @@
 .pin-row {
   display: flex;
   justify-content: center;
-  gap: 20px;
+  gap: 16px;
 }
 
 .pin {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 50px;
+  width: 48px;
   min-height: 0;
-  height: 50px;
+  height: 68px;
   --padding-top: 0;
   --padding-bottom: 0;
   --padding-start: 0;
   --padding-end: 0;
-  --border-radius: 100%;
-  cursor: pointer;
-  transition:
-    color 0.3s ease,
-    background-color 0.3s ease;
-  font-size: 1.25rem;
-  margin: 0;
-
-  // Goes down with this ball: an empty ring.
   --background: transparent;
-  --background-activated: var(--ion-color-medium);
-  --border-width: 2px;
-  --border-style: solid;
-  --border-color: var(--ion-color-medium);
-  color: var(--ion-color-medium);
+  --background-activated: transparent;
+  --background-hover: transparent;
+  --box-shadow: none;
+  cursor: pointer;
+  font-size: 1rem;
+  margin: 0;
+}
 
-  // Still standing after this ball: lit, the same in every theme.
-  &.active {
-    --background: var(--ion-color-primary);
-    --border-color: var(--ion-color-primary);
-    --box-shadow: 0 0 12px rgb(255 255 255 / 30%);
-    color: var(--background-color);
-    font-weight: bold;
+// The tap target is the whole button; the pin is drawn inside it.
+.pin-body {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 64px;
+  transform-origin: 50% 100%;
+  transition: transform 0.25s ease;
+}
+
+.pin-shape {
+  display: block;
+  width: 40px;
+  height: 64px;
+  overflow: hidden;
+  // Same outline as the path, so the stripes and shading stay inside the pin.
+  clip-path: path(
+    "M20 1C25.5 1 28.5 5 28.5 10.5C28.5 15 26 18 25.3 22C25 25 30 29 34.5 35C38.5 40.5 38.5 48 36 54C34.5 58 32 61 30 64L10 64C8 61 5.5 58 4 54C1.5 48 1.5 40.5 5.5 35C10 29 15 25 14.7 22C14 18 11.5 15 11.5 10.5C11.5 5 14.5 1 20 1Z"
+  );
+
+  * {
+    transition:
+      fill 0.25s ease,
+      opacity 0.25s ease;
+  }
+}
+
+// The number sits on the belly and stays upright when the pin tips over.
+.pin-number {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  right: 0;
+  line-height: 20px;
+  text-align: center;
+  transition:
+    transform 0.25s ease,
+    color 0.25s ease;
+}
+
+// Goes down with this ball: tipped over and dimmed.
+.pin {
+  .pin-body {
+    transform: rotate(-28deg) scale(0.92);
   }
 
-  // Down from an earlier ball: an empty slot.
+  .pin-number {
+    transform: rotate(28deg);
+    color: var(--ion-color-medium);
+  }
+
+  .pin-fill {
+    fill: var(--ion-color-step-300);
+  }
+
+  .pin-stripe {
+    fill: rgb(255 255 255 / 12%);
+  }
+
+  // Still standing after this ball: upright and lit, with the neck stripes.
+  &.active {
+    .pin-body {
+      transform: none;
+      filter: drop-shadow(0 0 4px rgb(255 255 255 / 20%));
+    }
+
+    .pin-number {
+      transform: none;
+      color: var(--background-color);
+      font-weight: bold;
+    }
+
+    .pin-fill {
+      fill: var(--ion-color-primary);
+    }
+
+    .pin-stripe {
+      fill: var(--ion-color-danger);
+    }
+  }
+
+  // Down from an earlier ball: a faint ghost without a number.
   &.knocked-down {
-    --border-style: dashed;
-    --border-color: var(--ion-color-step-250);
-    color: transparent;
     opacity: 1;
+
+    .pin-body {
+      transform: none;
+    }
+
+    .pin-number {
+      color: transparent;
+    }
+
+    // Translucent, so the ghost reads the same over the sheet's tinted top and its plain bottom.
+    .pin-fill {
+      fill: rgb(255 255 255 / 6%);
+    }
+
+    .pin-stripe {
+      opacity: 0;
+    }
   }
 }
 

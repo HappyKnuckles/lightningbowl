@@ -32,7 +32,16 @@
             [class.knocked-down]="pin.knockedDown"
             [disabled]="pin.disabled"
             (click)="togglePin(pin.number)">
-            {{ pin.number }}
+            <span class="pin-body">
+              <svg class="pin-shape" viewBox="0 0 40 64" aria-hidden="true">
+                <path
+                  class="pin-fill"
+                  d="M20 1C25.5 1 28.5 5 28.5 10.5C28.5 15 26 18 25.3 22C25 25 30 29 34.5 35C38.5 40.5 38.5 48 36 54C34.5 58 32 61 30 64L10 64C8 61 5.5 58 4 54C1.5 48 1.5 40.5 5.5 35C10 29 15 25 14.7 22C14 18 11.5 15 11.5 10.5C11.5 5 14.5 1 20 1Z" />
+                <rect class="pin-stripe" x="0" y="18" width="40" height="1.8" />
+                <rect class="pin-stripe" x="0" y="21.6" width="40" height="1.8" />
+              </svg>
+              <span class="pin-number">{{ pin.number }}</span>
+            </span>
           </ion-button>
         }
       </div>

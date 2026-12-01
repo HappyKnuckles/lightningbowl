@@ -35,13 +35,6 @@ describe('PinInputComponent', () => {
    */
   const isDisabled = (el: HTMLElement): boolean => (el as HTMLElement & { disabled?: boolean }).disabled === true;
 
-  /** The shortcut buttons ("X", "/", "-"), wherever the template outlet put them. */
-  const shortcutButton = (label: string): HTMLElement => {
-    const button = Array.from(host().querySelectorAll<HTMLElement>('ion-button')).find((el) => el.textContent?.trim() === label);
-    if (!button) throw new Error(`No shortcut button rendered for "${label}"`);
-    return button;
-  };
-
   beforeEach(async () => {
     arsenal.set([]);
     saveBallsToArsenal.mockReset().mockResolvedValue([]);
@@ -212,6 +205,14 @@ describe('PinInputComponent', () => {
       expect(readoutText()).toBe('Strike 10 down');
     });
 
+    it('counts the pins when the leave is too long to list', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      component.togglePin(1);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('9 standing 1 down');
+    });
+
     it('says what confirming records before the first tap', () => {
       fixture.componentRef.setInput('selectHitPins', true);
       fixture.detectChanges();
@@ -234,11 +235,9 @@ describe('PinInputComponent', () => {
     it('selects and deselects a standing pin', () => {
       component.togglePin(3);
       expect(component.selectedPins()).toEqual([3]);
-      expect(component.hasSelection()).toBe(true);
 
       component.togglePin(3);
       expect(component.selectedPins()).toEqual([]);
-      expect(component.hasSelection()).toBe(false);
     });
 
     it('ignores pins that are already down', () => {
@@ -406,29 +405,47 @@ describe('PinInputComponent', () => {
       expect(emitted).toEqual([]);
     });
 
-    it('disables the shortcuts the frame does not allow', () => {
-      expect(isDisabled(shortcutButton('X'))).toBe(true);
-      expect(isDisabled(shortcutButton('/'))).toBe(true);
+    it('offers only the shortcut an empty confirm does not cover', () => {
+      const shortcut = (): HTMLElement => host().querySelector<HTMLElement>('.shortcut-btn')!;
 
+      fixture.componentRef.setInput('selectHitPins', true);
+      fixture.componentRef.setInput('canStrike', true);
+      fixture.detectChanges();
+      expect(shortcut().textContent?.trim()).toBe('X');
+
+      fixture.componentRef.setInput('canStrike', false);
+      fixture.componentRef.setInput('canSpare', true);
+      fixture.detectChanges();
+      expect(shortcut().textContent?.trim()).toBe('/');
+
+      // Tapping the pins left standing, an empty confirm is the strike or spare; the shortcut is the gutter.
+      fixture.componentRef.setInput('selectHitPins', false);
+      fixture.detectChanges();
+      expect(shortcut().textContent?.trim()).toBe('-');
+    });
+
+    it('records the shortcut on offer', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
       fixture.componentRef.setInput('canStrike', true);
       fixture.detectChanges();
 
-      expect(isDisabled(shortcutButton('X'))).toBe(false);
+      const emitted: ThrowConfirmedEvent[] = [];
+      component.throwConfirmed.subscribe((event) => emitted.push(event));
+      host().querySelector<HTMLElement>('.shortcut-btn')!.click();
+
+      expect(emitted).toEqual([{ pinsKnockedDown: PINS }]);
+    });
+
+    it('disables the shortcut when the frame allows neither strike nor spare', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      fixture.detectChanges();
+
+      expect(component.shortcut()).toBeUndefined();
+      expect(isDisabled(host().querySelector<HTMLElement>('.shortcut-btn')!)).toBe(true);
     });
   });
 
-  describe('clear and undo', () => {
-    it('clears the selection without emitting a throw', () => {
-      const emitted: ThrowConfirmedEvent[] = [];
-      component.throwConfirmed.subscribe((event) => emitted.push(event));
-
-      component.togglePin(2);
-      component.clearSelectedPins();
-
-      expect(component.selectedPins()).toEqual([]);
-      expect(emitted).toEqual([]);
-    });
-
+  describe('undo', () => {
     it('drops the selection and asks the parent to undo', () => {
       let undos = 0;
       component.undoRequested.subscribe(() => undos++);
@@ -475,30 +492,25 @@ describe('PinInputComponent', () => {
   });
 
   describe('layout', () => {
-    /** Each button by its `-btn` class, or by its text for the shortcuts (Ionic moves aria-label into its shadow root). */
-    const labels = (container: Element | null): string[] =>
-      Array.from(container?.querySelectorAll<HTMLElement>(':scope > ion-button') ?? []).map(
-        (el) => Array.from(el.classList).find((c) => c.endsWith('-btn')) ?? el.textContent?.trim() ?? '',
-      );
-
-    it('keeps the shortcuts and clear beside the rack, in either layout', () => {
+    it('puts the shortcut and undo in the corners beside the rack, in either layout', () => {
       for (const sheet of [false, true]) {
         fixture.componentRef.setInput('sheet', sheet);
         fixture.detectChanges();
 
         expect(host().querySelector('.pin-input-container')!.classList.contains('sheet')).toBe(sheet);
-        expect(labels(host().querySelector('.pin-deck .deck-tools'))).toEqual(['X', '/', '-', 'clear-btn']);
+        expect(host().querySelector('.pin-deck > .shortcut-btn')).not.toBeNull();
+        expect(host().querySelector('.pin-deck > .undo-btn')).not.toBeNull();
       }
     });
 
-    it('puts only undo next to confirm, below the rack', () => {
-      const bar = host().querySelector('.confirm-bar');
+    it('gives confirm a row of its own below the rack', () => {
+      const confirm = host().querySelector('.pin-input-container > .confirm-btn');
 
-      expect(labels(bar)).toEqual(['undo-btn', 'confirm-btn']);
-      expect(host().querySelector('.pin-deck')!.compareDocumentPosition(bar!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(confirm).not.toBeNull();
+      expect(host().querySelector('.pin-deck')!.compareDocumentPosition(confirm!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('confirms the throw from the confirm bar', () => {
+    it('confirms the throw from the confirm button', () => {
       const emitted: ThrowConfirmedEvent[] = [];
       component.throwConfirmed.subscribe((event) => emitted.push(event));
 

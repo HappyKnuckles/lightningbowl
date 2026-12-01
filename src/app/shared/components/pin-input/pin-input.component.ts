@@ -1,8 +1,7 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
-import { IonBadge, IonButton, IonIcon, IonModal } from '@ionic/angular';
+import { IonButton, IonIcon, IonModal } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowUndoOutline, barChartOutline, bowlingBallOutline, checkmarkOutline, closeCircleOutline } from 'ionicons/icons';
+import { arrowUndoOutline, barChartOutline, bowlingBallOutline, checkmarkOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Ball } from 'src/app/core/models/ball.model';
@@ -21,6 +20,15 @@ export interface ThrowConfirmedEvent {
   pinsKnockedDown: number[];
 }
 
+/** The score shortcuts. Only one is offered at a time, see `PinInputComponent.shortcut`. */
+export type PinShortcut = 'gutter' | 'spare' | 'strike';
+
+const SHORTCUT_LABELS: Record<PinShortcut, { aria: string; text: string }> = {
+  gutter: { aria: 'Gutter', text: '-' },
+  spare: { aria: 'Spare', text: '/' },
+  strike: { aria: 'Strike', text: 'X' },
+};
+
 interface PinView {
   number: number;
   active: boolean;
@@ -35,7 +43,7 @@ const PIN_LAYOUT: readonly number[][] = [[7, 8, 9, 10], [4, 5, 6], [2, 3], [1]];
   templateUrl: './pin-input.component.html',
   styleUrls: ['./pin-input.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonBadge, IonButton, IonIcon, IonModal, NgTemplateOutlet, BallSelectComponent, GenericTypeaheadComponent],
+  imports: [IonButton, IonIcon, IonModal, BallSelectComponent, GenericTypeaheadComponent],
 })
 export class PinInputComponent {
   ballsStore = inject(BallsStore);
@@ -83,12 +91,25 @@ export class PinInputComponent {
 
   readonly selectedBallDisplayName = computed(() => formatThrowBall(this.selectedBall()));
 
-  readonly hasSelection = computed(() => this.selectedPins().length > 0);
   /** Pins tapped but not confirmed. A model, so a parent that destroys the deck (the mobile sheet) can keep them. */
   readonly selectedPins = model<number[]>([]);
 
   /** Pins the ball being entered knocks down, given what is tapped. */
   readonly pinsKnockedDown = computed(() => pinsKnockedDownByThrow(this.pinsLeftStanding(), this.selectedPins(), this.selectHitPins()));
+
+  /**
+   * The one shortcut that confirming an empty deck doesn't already cover. Tapping the pins knocked down,
+   * an empty deck records a miss, so the shortcut is a strike (first ball) or a spare. Tapping the pins
+   * left standing, an empty deck records the strike or spare, so the shortcut is a gutter.
+   */
+  readonly shortcut = computed<PinShortcut | undefined>(() => {
+    if (!this.selectHitPins()) return 'gutter';
+    if (this.canStrike()) return 'strike';
+    if (this.canSpare()) return 'spare';
+    return undefined;
+  });
+
+  readonly shortcutLabel = computed(() => SHORTCUT_LABELS[this.shortcut() ?? 'strike']);
 
   /** Leave, pins down and split for the ball being entered, so it can be checked before confirming. */
   readonly readout = computed(() => throwReadout(this.pinsLeftStanding(), this.pinsKnockedDown()));
@@ -115,7 +136,7 @@ export class PinInputComponent {
   });
 
   constructor() {
-    addIcons({ checkmarkOutline, arrowUndoOutline, closeCircleOutline, barChartOutline, bowlingBallOutline });
+    addIcons({ checkmarkOutline, arrowUndoOutline, barChartOutline, bowlingBallOutline });
   }
 
   openBallSelector(): void {
@@ -176,10 +197,6 @@ export class PinInputComponent {
     this.selectedPins.update((pins) => (pins.includes(pinNumber) ? pins.filter((p) => p !== pinNumber) : [...pins, pinNumber]));
   }
 
-  clearSelectedPins(): void {
-    this.selectedPins.set([]);
-  }
-
   undoLastThrow(): void {
     this.selectedPins.set([]);
     this.undoRequested.emit();
@@ -190,6 +207,13 @@ export class PinInputComponent {
 
     this.throwConfirmed.emit({ pinsKnockedDown: [...this.pinsKnockedDown()] });
     this.selectedPins.set([]);
+  }
+
+  recordShortcut(): void {
+    const shortcut = this.shortcut();
+    if (shortcut === 'strike') this.recordStrike();
+    else if (shortcut === 'spare') this.recordSpare();
+    else if (shortcut === 'gutter') this.recordGutter();
   }
 
   recordStrike(): void {

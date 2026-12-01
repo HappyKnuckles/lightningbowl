@@ -36,9 +36,12 @@ export class AddGamePage extends BasePage {
     await settle(this.page, 600);
   }
 
-  /** The pin deck's "gutter" (−) quick-action button. */
+  /**
+   * The pin deck's "gutter" (−) shortcut. The deck offers it when the user taps the pins left
+   * standing, which is the default the seeds leave in place.
+   */
   private gutterButton(): Locator {
-    return this.page.locator('app-pin-input .deck-tools ion-button', { hasText: /^\s*-\s*$/ });
+    return this.page.locator('app-pin-input .shortcut-btn', { hasText: /^\s*-\s*$/ });
   }
 
   /**

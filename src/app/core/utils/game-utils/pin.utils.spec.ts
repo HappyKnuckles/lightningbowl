@@ -162,11 +162,17 @@ describe('pin.utils', () => {
 
   describe('throwReadout', () => {
     it('lists the leave in number order with how many pins go down', () => {
-      expect(throwReadout([4, 6, 7, 8, 9, 10], [9, 4])).toEqual({ result: 'leave', leaveLabel: '6 · 7 · 8 · 10', down: 2, split: false });
+      expect(throwReadout([4, 6, 7, 8, 9, 10], [9, 4])).toEqual({
+        result: 'leave',
+        leaveLabel: '6 · 7 · 8 · 10',
+        down: 2,
+        split: false,
+        standing: 4,
+      });
     });
 
     it('flags a split on a full rack', () => {
-      expect(throwReadout(PINS, [1, 2, 3, 4, 5, 6, 8, 9])).toEqual({ result: 'leave', leaveLabel: '7 · 10', down: 8, split: true });
+      expect(throwReadout(PINS, [1, 2, 3, 4, 5, 6, 8, 9])).toEqual({ result: 'leave', leaveLabel: '7 · 10', down: 8, split: true, standing: 2 });
     });
 
     it('never flags a split on the second ball', () => {
@@ -180,6 +186,10 @@ describe('pin.utils', () => {
 
     it('calls a ball that knocks nothing down a miss', () => {
       expect(throwReadout([7, 10], []).result).toBe('miss');
+    });
+
+    it('counts a leave too long to list', () => {
+      expect(throwReadout(PINS, [1])).toMatchObject({ result: 'leave', leaveLabel: '', standing: 9, down: 1 });
     });
   });
 

@@ -95,36 +95,13 @@
   gap: 16px;
 }
 
-.pin {
-  width: 48px;
-  min-height: 0;
-  height: 68px;
-  --padding-top: 0;
-  --padding-bottom: 0;
-  --padding-start: 0;
-  --padding-end: 0;
-  --background: transparent;
-  --background-activated: transparent;
-  --background-hover: transparent;
-  --box-shadow: none;
-  cursor: pointer;
-  font-size: 1rem;
-  margin: 0;
-
-  // A tipped-over pin reaches past the button's edges. Ionic's inner button hides overflow and sets
-  // layout containment, and either one cuts the pin off at the button's box.
-  &::part(native) {
-    overflow: visible;
-    contain: none;
-  }
-}
-
 // The tap target is the whole button; the pin is drawn inside it.
 .pin-body {
   position: relative;
   display: block;
   width: 40px;
   height: 64px;
+
   // Tips around its middle, so it stays clear of the pins next to it.
   transform-origin: 50% 55%;
   transition: transform 0.25s ease;
@@ -135,6 +112,7 @@
   width: 40px;
   height: 64px;
   overflow: hidden;
+
   // Same outline as the path, so the stripes and shading stay inside the pin.
   clip-path: path(
     "M20 1C25.5 1 28.5 5 28.5 10.5C28.5 15 26 18 25.3 22C25 25 30 29 34.5 35C38.5 40.5 38.5 48 36 54C34.5 58 32 61 30 64L10 64C8 61 5.5 58 4 54C1.5 48 1.5 40.5 5.5 35C10 29 15 25 14.7 22C14 18 11.5 15 11.5 10.5C11.5 5 14.5 1 20 1Z"
@@ -160,8 +138,30 @@
     color 0.25s ease;
 }
 
-// Goes down with this ball: tipped over and dimmed.
 .pin {
+  width: 48px;
+  min-height: 0;
+  height: 68px;
+  --padding-top: 0;
+  --padding-bottom: 0;
+  --padding-start: 0;
+  --padding-end: 0;
+  --background: transparent;
+  --background-activated: transparent;
+  --background-hover: transparent;
+  --box-shadow: none;
+  cursor: pointer;
+  font-size: 1rem;
+  margin: 0;
+
+  // A tipped-over pin reaches past the button's edges. Ionic's inner button hides overflow and sets
+  // layout containment, and either one cuts the pin off at the button's box.
+  &::part(native) {
+    overflow: visible;
+    contain: none;
+  }
+
+  // Goes down with this ball: tipped over and dimmed.
   .pin-body {
     transform: rotate(-28deg) scale(0.88);
   }

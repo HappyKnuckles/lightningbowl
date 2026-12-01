@@ -93,9 +93,6 @@ export class PinInputComponent {
   /** Leave, pins down and split for the ball being entered, so it can be checked before confirming. */
   readonly readout = computed(() => throwReadout(this.pinsLeftStanding(), this.pinsKnockedDown()));
 
-  /** Shown before the first tap, so the deck says which pins a tap marks. */
-  readonly tapHint = computed(() => (this.selectHitPins() ? 'Tap the pins knocked down' : 'Tap the pins left standing'));
-
   readonly pinRows = computed<PinView[][]>(() => {
     const standing = this.pinsLeftStanding();
     const selected = this.selectedPins();

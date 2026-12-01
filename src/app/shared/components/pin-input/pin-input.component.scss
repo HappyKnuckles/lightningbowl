@@ -53,6 +53,9 @@
   gap: 8px;
   width: 100%;
 
+  // On a wide screen the side buttons stay next to the rack instead of drifting to the edges.
+  max-width: 400px;
+
   // Flank the back row: stats left of the 7, ball right of the 10.
   .stats-btn,
   .ball-selector-corner {
@@ -227,35 +230,72 @@
   }
 }
 
+.deck-tools {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 56px;
+
+  ion-button {
+    min-height: 40px;
+    margin: 0;
+  }
+}
+
+// Undo sits alone next to confirm, outlined, so a confirm tapped by mistake is one tap from undone.
+.confirm-bar {
+  display: flex;
+  width: 100%;
+  max-width: 400px;
+  gap: 16px;
+
+  ion-button {
+    min-height: 48px;
+    margin: 0;
+  }
+}
+
+.undo-btn {
+  width: 56px;
+
+  --border-width: 1px;
+  --border-color: rgb(255 255 255 / 30%);
+  --color: var(--ion-color-primary);
+}
+
+.confirm-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  --border-radius: 12px;
+  --padding-start: 16px;
+  --padding-end: 16px;
+}
+
 .throw-readout {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   width: 100%;
-  min-height: 24px;
   font-size: 0.875rem;
-  color: var(--ion-color-medium);
-
-  strong {
-    color: var(--ion-color-primary);
-  }
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
 }
 
 .throw-readout-end {
   display: flex;
   align-items: center;
   gap: 8px;
-}
+  margin-left: auto;
+  font-weight: 700;
 
-.quick-actions {
-  display: flex;
-  width: 100%;
-  gap: 8px;
-
-  ion-button {
-    min-width: 0;
-    min-height: 35px;
-    flex: 1 1 0;
-    margin: 0;
+  ion-icon {
+    font-size: 1.375rem;
   }
 }

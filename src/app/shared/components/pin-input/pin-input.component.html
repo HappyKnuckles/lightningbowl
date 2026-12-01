@@ -1,10 +1,4 @@
 <div class="pin-input-container" [class.sheet]="sheet()">
-  @if (sheet()) {
-    <div class="quick-actions">
-      <ng-container [ngTemplateOutlet]="scoreShortcuts"></ng-container>
-    </div>
-  }
-
   <div class="pin-deck">
     @if (showStatsButton()) {
       <ion-button class="stats-btn" [disabled]="!statsEnabled()" fill="clear" size="small" (click)="statsClick.emit()">
@@ -46,51 +40,51 @@
         }
       </div>
     }
+
+    <!-- Beside the narrow end of the rack, where the triangle leaves room. -->
+    <div class="deck-tools">
+      <ng-container [ngTemplateOutlet]="scoreShortcuts"></ng-container>
+      <ion-button class="clear-btn" aria-label="Clear selection" (click)="clearSelectedPins()" [disabled]="!hasSelection() || inputLocked()">
+        <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
+      </ion-button>
+    </div>
   </div>
 
-  @if (!inputLocked()) {
-    <div aria-live="polite" class="throw-readout">
-      @if (!hasSelection()) {
-        <span>{{ tapHint() }}</span>
-      } @else {
-        @switch (readout().result) {
-          @case ("strike") {
-            <strong>Strike</strong>
-          }
-          @case ("spare") {
-            <strong>Spare</strong>
-          }
-          @case ("miss") {
-            <strong>Miss</strong>
-          }
-          @default {
-            <span
-              >Leave <strong>{{ readout().leaveLabel }}</strong></span
-            >
+  <div class="confirm-bar">
+    <ion-button class="undo-btn" fill="outline" aria-label="Undo last throw" (click)="undoLastThrow()" [disabled]="!canUndo()">
+      <ion-icon slot="icon-only" name="arrow-undo-outline"></ion-icon>
+    </ion-button>
+    <!-- Confirm says what it records, so the result is checked as it is tapped. -->
+    <ion-button class="confirm-btn" aria-label="Confirm throw" (click)="confirmThrow()" [disabled]="inputLocked()">
+      <span aria-live="polite" class="throw-readout">
+        @if (!inputLocked()) {
+          @switch (readout().result) {
+            @case ("strike") {
+              <strong>Strike</strong>
+            }
+            @case ("spare") {
+              <strong>Spare</strong>
+            }
+            @case ("miss") {
+              <strong>Miss</strong>
+            }
+            @default {
+              <span
+                >Leave <strong>{{ readout().leaveLabel }}</strong></span
+              >
+            }
           }
         }
         <span class="throw-readout-end">
-          {{ readout().down }} down
-          @if (readout().split) {
-            <ion-badge color="danger">Split</ion-badge>
+          @if (!inputLocked()) {
+            {{ readout().down }} down
+            @if (readout().split) {
+              <ion-badge color="danger">Split</ion-badge>
+            }
           }
+          <ion-icon name="checkmark-outline"></ion-icon>
         </span>
-      }
-    </div>
-  }
-
-  <div class="quick-actions">
-    @if (!sheet()) {
-      <ng-container [ngTemplateOutlet]="scoreShortcuts"></ng-container>
-    }
-    <ion-button size="small" (click)="clearSelectedPins()" [disabled]="!hasSelection() || inputLocked()">
-      <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
-    </ion-button>
-    <ion-button size="small" (click)="undoLastThrow()" [disabled]="!canUndo()">
-      <ion-icon slot="icon-only" name="arrow-undo-outline"></ion-icon>
-    </ion-button>
-    <ion-button size="small" (click)="confirmThrow()" [disabled]="inputLocked()">
-      <ion-icon slot="icon-only" name="checkmark-outline"></ion-icon>
+      </span>
     </ion-button>
   </div>
 </div>
@@ -114,7 +108,7 @@
 </ion-modal>
 
 <ng-template #scoreShortcuts>
-  <ion-button size="small" (click)="recordStrike()" [disabled]="!canStrike() || inputLocked()"> X </ion-button>
-  <ion-button size="small" (click)="recordSpare()" [disabled]="!canSpare() || inputLocked()"> / </ion-button>
-  <ion-button size="small" (click)="recordGutter()" [disabled]="inputLocked()"> - </ion-button>
+  <ion-button (click)="recordStrike()" [disabled]="!canStrike() || inputLocked()"> X </ion-button>
+  <ion-button (click)="recordSpare()" [disabled]="!canSpare() || inputLocked()"> / </ion-button>
+  <ion-button (click)="recordGutter()" [disabled]="inputLocked()"> - </ion-button>
 </ng-template>

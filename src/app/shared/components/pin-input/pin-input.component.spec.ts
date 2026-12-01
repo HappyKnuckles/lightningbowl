@@ -212,21 +212,21 @@ describe('PinInputComponent', () => {
       expect(readoutText()).toBe('Strike 10 down');
     });
 
-    it('says which pins to tap before the first tap', () => {
+    it('says what confirming records before the first tap', () => {
       fixture.componentRef.setInput('selectHitPins', true);
       fixture.detectChanges();
-      expect(readoutText()).toBe('Tap the pins knocked down');
+      expect(readoutText()).toBe('Miss 0 down');
 
       fixture.componentRef.setInput('selectHitPins', false);
       fixture.detectChanges();
-      expect(readoutText()).toBe('Tap the pins left standing');
+      expect(readoutText()).toBe('Strike 10 down');
     });
 
-    it('is hidden once the game is complete', () => {
+    it('shows only the tick once the game is complete', () => {
       fixture.componentRef.setInput('inputLocked', true);
       fixture.detectChanges();
 
-      expect(host().querySelector('.throw-readout')).toBeNull();
+      expect(readoutText()).toBe('');
     });
   });
 
@@ -474,41 +474,39 @@ describe('PinInputComponent', () => {
     });
   });
 
-  describe('sheet layout', () => {
-    /** The `.quick-actions` row that holds the "X" / "/" / "-" shortcuts. */
-    const shortcutRowIndex = (): number => {
-      const rows = Array.from(host().querySelectorAll<HTMLElement>('.quick-actions'));
-      return rows.findIndex((row) => Array.from(row.querySelectorAll('ion-button')).some((el) => el.textContent?.trim() === 'X'));
-    };
+  describe('layout', () => {
+    /** Each button by its `-btn` class, or by its text for the shortcuts (Ionic moves aria-label into its shadow root). */
+    const labels = (container: Element | null): string[] =>
+      Array.from(container?.querySelectorAll<HTMLElement>(':scope > ion-button') ?? []).map(
+        (el) => Array.from(el.classList).find((c) => c.endsWith('-btn')) ?? el.textContent?.trim() ?? '',
+      );
 
-    it('keeps everything in the single row below the deck inline', () => {
-      expect(host().querySelector('.pin-input-container')!.classList).not.toContain('sheet');
-      expect(host().querySelectorAll('.quick-actions').length).toBe(1);
-      expect(shortcutRowIndex()).toBe(0);
+    it('keeps the shortcuts and clear beside the rack, in either layout', () => {
+      for (const sheet of [false, true]) {
+        fixture.componentRef.setInput('sheet', sheet);
+        fixture.detectChanges();
+
+        expect(host().querySelector('.pin-input-container')!.classList.contains('sheet')).toBe(sheet);
+        expect(labels(host().querySelector('.pin-deck .deck-tools'))).toEqual(['X', '/', '-', 'clear-btn']);
+      }
     });
 
-    it('lifts the shortcuts into their own row above the deck as a sheet', () => {
-      fixture.componentRef.setInput('sheet', true);
-      fixture.detectChanges();
+    it('puts only undo next to confirm, below the rack', () => {
+      const bar = host().querySelector('.confirm-bar');
 
-      const rows = host().querySelectorAll<HTMLElement>('.quick-actions');
-
-      expect(host().querySelector('.pin-input-container')!.classList).toContain('sheet');
-      expect(rows.length).toBe(2);
-      expect(shortcutRowIndex()).toBe(0);
-      expect(rows[0].compareDocumentPosition(host().querySelector('.pin-deck')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(labels(bar)).toEqual(['undo-btn', 'confirm-btn']);
+      expect(host().querySelector('.pin-deck')!.compareDocumentPosition(bar!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('renders the shortcuts exactly once in either layout', () => {
-      const shortcutCount = (): number =>
-        Array.from(host().querySelectorAll<HTMLElement>('ion-button')).filter((el) => ['X', '/', '-'].includes(el.textContent?.trim() ?? '')).length;
+    it('confirms the throw from the confirm bar', () => {
+      const emitted: ThrowConfirmedEvent[] = [];
+      component.throwConfirmed.subscribe((event) => emitted.push(event));
 
-      expect(shortcutCount()).toBe(3);
-
-      fixture.componentRef.setInput('sheet', true);
+      component.togglePin(1);
       fixture.detectChanges();
+      host().querySelector<HTMLElement>('.confirm-btn')!.click();
 
-      expect(shortcutCount()).toBe(3);
+      expect(emitted).toEqual([{ pinsKnockedDown: [1] }]);
     });
 
     it('drives the same throws from the sheet layout', () => {

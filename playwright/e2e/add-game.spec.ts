@@ -45,7 +45,7 @@ test.describe('add game — pin input', () => {
 
     const thumb = pinInput.locator('.ball-selector-corner img.selected-ball-thumb');
     const gutterThrow = async () => {
-      await pinInput.locator('.quick-actions ion-button', { hasText: /^\s*-\s*$/ }).click();
+      await pinInput.locator('.deck-tools ion-button', { hasText: /^\s*-\s*$/ }).click();
       await settle(app.page, 250);
     };
 

@@ -256,6 +256,10 @@ ion-item {
   .input-col {
     --ion-grid-column-padding: 0;
 
+    // Ionic 9 gives the native input a 2ch minimum width, which a narrow frame can't fit three of:
+    // the tenth frame's third box wrapped onto a new line. Let the cells share the frame's width.
+    min-width: 0;
+
     .is-split {
       position: relative;
       z-index: 2;

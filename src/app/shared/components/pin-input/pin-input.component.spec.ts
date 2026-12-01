@@ -182,6 +182,54 @@ describe('PinInputComponent', () => {
     });
   });
 
+  describe('readout', () => {
+    const readoutText = (): string | undefined => host().querySelector('.throw-readout')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it('shows the leave and how many pins go down before the ball is confirmed', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      fixture.componentRef.setInput('pinsLeftStanding', [4, 6, 7, 8, 9, 10]);
+      component.togglePin(4);
+      component.togglePin(9);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('Leave 6 · 7 · 8 · 10 2 down');
+    });
+
+    it('tags a split left on a full rack', () => {
+      fixture.componentRef.setInput('selectHitPins', false);
+      component.togglePin(7);
+      component.togglePin(10);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('Leave 7 · 10 8 down Split');
+    });
+
+    it('calls a full rack with nothing left a strike', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      for (const pin of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) component.togglePin(pin);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('Strike 10 down');
+    });
+
+    it('says which pins to tap before the first tap', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      fixture.detectChanges();
+      expect(readoutText()).toBe('Tap the pins knocked down');
+
+      fixture.componentRef.setInput('selectHitPins', false);
+      fixture.detectChanges();
+      expect(readoutText()).toBe('Tap the pins left standing');
+    });
+
+    it('is hidden once the game is complete', () => {
+      fixture.componentRef.setInput('inputLocked', true);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.throw-readout')).toBeNull();
+    });
+  });
+
   describe('togglePin', () => {
     it('selects and deselects a standing pin', () => {
       component.togglePin(3);

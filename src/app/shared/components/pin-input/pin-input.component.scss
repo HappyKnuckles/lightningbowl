@@ -102,8 +102,6 @@
   width: 50px;
   min-height: 0;
   height: 50px;
-  --background: rgb(226, 226, 226);
-  --background-activated: var(--ion-color-quartiary);
   --padding-top: 0;
   --padding-bottom: 0;
   --padding-start: 0;
@@ -113,22 +111,53 @@
   transition:
     color 0.3s ease,
     background-color 0.3s ease;
-  color: black;
   font-size: 1.25rem;
   margin: 0;
 
+  // Goes down with this ball: an empty ring.
+  --background: transparent;
+  --background-activated: var(--ion-color-medium);
+  --border-width: 2px;
+  --border-style: solid;
+  --border-color: var(--ion-color-medium);
+  color: var(--ion-color-medium);
+
+  // Still standing after this ball: lit, the same in every theme.
   &.active {
-    --background: var(--ion-color-quartiary);
-    color: white;
+    --background: var(--ion-color-primary);
+    --border-color: var(--ion-color-primary);
+    --box-shadow: 0 0 12px rgb(255 255 255 / 30%);
+    color: var(--background-color);
     font-weight: bold;
   }
 
+  // Down from an earlier ball: an empty slot.
   &.knocked-down {
-    --background: var(--ion-color-medium);
-    color: var(--ion-color-medium-contrast);
-    opacity: 0.4;
-    text-decoration: line-through;
+    --border-style: dashed;
+    --border-color: var(--ion-color-step-250);
+    color: transparent;
+    opacity: 1;
   }
+}
+
+.throw-readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+  font-size: 0.875rem;
+  color: var(--ion-color-medium);
+
+  strong {
+    color: var(--ion-color-primary);
+  }
+}
+
+.throw-readout-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .quick-actions {

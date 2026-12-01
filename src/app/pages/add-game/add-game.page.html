@@ -164,6 +164,8 @@
         [selectedBall]="sheetVm.selectedBall"
         [showBallSelector]="sheetVm.showBallSelector"
         [statsEnabled]="hasLiveStats()"
+        [selectedPins]="pinSheetSelection()"
+        (selectedPinsChange)="onPinSheetSelectionChange($event)"
         (throwConfirmed)="onPinThrowConfirmed($event, activeSegmentIndex())"
         (undoRequested)="handlePinUndoRequested(activeSegmentIndex())"
         (ballSelected)="onSheetBallSelected($event, activeSegmentIndex())"

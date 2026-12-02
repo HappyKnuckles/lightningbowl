@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { IonButton, IonIcon, IonModal } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowUndoOutline, barChartOutline, bowlingBallOutline, checkmarkOutline } from 'ionicons/icons';
+import { arrowUndoOutline, barChartOutline, bowlingBallOutline, checkmarkOutline, closeCircleOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Ball } from 'src/app/core/models/ball.model';
@@ -94,6 +94,8 @@ export class PinInputComponent {
   /** Pins tapped but not confirmed. A model, so a parent that destroys the deck (the mobile sheet) can keep them. */
   readonly selectedPins = model<number[]>([]);
 
+  readonly hasSelection = computed(() => this.selectedPins().length > 0);
+
   /** Pins the ball being entered knocks down, given what is tapped. */
   readonly pinsKnockedDown = computed(() => pinsKnockedDownByThrow(this.pinsLeftStanding(), this.selectedPins(), this.selectHitPins()));
 
@@ -136,7 +138,7 @@ export class PinInputComponent {
   });
 
   constructor() {
-    addIcons({ checkmarkOutline, arrowUndoOutline, barChartOutline, bowlingBallOutline });
+    addIcons({ checkmarkOutline, arrowUndoOutline, closeCircleOutline, barChartOutline, bowlingBallOutline });
   }
 
   openBallSelector(): void {
@@ -195,6 +197,10 @@ export class PinInputComponent {
     if (!this.pinsLeftStanding().includes(pinNumber)) return;
 
     this.selectedPins.update((pins) => (pins.includes(pinNumber) ? pins.filter((p) => p !== pinNumber) : [...pins, pinNumber]));
+  }
+
+  clearSelectedPins(): void {
+    this.selectedPins.set([]);
   }
 
   undoLastThrow(): void {

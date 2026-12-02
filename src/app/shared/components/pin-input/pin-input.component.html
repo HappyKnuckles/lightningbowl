@@ -50,6 +50,14 @@
       (click)="recordShortcut()">
       {{ shortcutLabel().text }}
     </ion-button>
+    <ion-button
+      class="clear-btn corner-btn"
+      fill="outline"
+      aria-label="Clear selection"
+      [disabled]="!hasSelection() || inputLocked()"
+      (click)="clearSelectedPins()">
+      <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
+    </ion-button>
     <ion-button class="undo-btn corner-btn" fill="outline" aria-label="Undo last throw" [disabled]="!canUndo()" (click)="undoLastThrow()">
       <ion-icon slot="icon-only" name="arrow-undo-outline"></ion-icon>
     </ion-button>

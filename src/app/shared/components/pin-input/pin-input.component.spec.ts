@@ -235,9 +235,11 @@ describe('PinInputComponent', () => {
     it('selects and deselects a standing pin', () => {
       component.togglePin(3);
       expect(component.selectedPins()).toEqual([3]);
+      expect(component.hasSelection()).toBe(true);
 
       component.togglePin(3);
       expect(component.selectedPins()).toEqual([]);
+      expect(component.hasSelection()).toBe(false);
     });
 
     it('ignores pins that are already down', () => {
@@ -445,7 +447,27 @@ describe('PinInputComponent', () => {
     });
   });
 
-  describe('undo', () => {
+  describe('clear and undo', () => {
+    it('clears the selection without emitting a throw', () => {
+      const emitted: ThrowConfirmedEvent[] = [];
+      component.throwConfirmed.subscribe((event) => emitted.push(event));
+
+      component.togglePin(2);
+      host().querySelector<HTMLElement>('.clear-btn')!.click();
+
+      expect(component.selectedPins()).toEqual([]);
+      expect(emitted).toEqual([]);
+    });
+
+    it('disables clear while nothing is tapped', () => {
+      fixture.detectChanges();
+      expect(isDisabled(host().querySelector<HTMLElement>('.clear-btn')!)).toBe(true);
+
+      component.togglePin(2);
+      fixture.detectChanges();
+      expect(isDisabled(host().querySelector<HTMLElement>('.clear-btn')!)).toBe(false);
+    });
+
     it('drops the selection and asks the parent to undo', () => {
       let undos = 0;
       component.undoRequested.subscribe(() => undos++);
@@ -492,13 +514,14 @@ describe('PinInputComponent', () => {
   });
 
   describe('layout', () => {
-    it('puts the shortcut and undo in the corners beside the rack, in either layout', () => {
+    it('puts the shortcut, clear and undo in the corners beside the rack, in either layout', () => {
       for (const sheet of [false, true]) {
         fixture.componentRef.setInput('sheet', sheet);
         fixture.detectChanges();
 
         expect(host().querySelector('.pin-input-container')!.classList.contains('sheet')).toBe(sheet);
         expect(host().querySelector('.pin-deck > .shortcut-btn')).not.toBeNull();
+        expect(host().querySelector('.pin-deck > .clear-btn')).not.toBeNull();
         expect(host().querySelector('.pin-deck > .undo-btn')).not.toBeNull();
       }
     });

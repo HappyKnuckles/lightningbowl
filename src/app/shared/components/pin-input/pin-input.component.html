@@ -41,64 +41,64 @@
       </div>
     }
 
-    <!-- In the corners the triangle leaves free beside its narrow end. -->
+    <!-- Clear and undo, the two ways to take something back, share the corner beside the narrow end. -->
     <ion-button
-      class="shortcut-btn corner-btn"
-      fill="outline"
-      [attr.aria-label]="shortcutLabel().aria"
-      [disabled]="!shortcut() || inputLocked()"
-      (click)="recordShortcut()">
-      {{ shortcutLabel().text }}
-    </ion-button>
-    <ion-button
-      class="clear-btn corner-btn"
+      class="clear-btn round-btn corner-btn"
       fill="outline"
       aria-label="Clear selection"
       [disabled]="!hasSelection() || inputLocked()"
       (click)="clearSelectedPins()">
       <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
     </ion-button>
-    <ion-button class="undo-btn corner-btn" fill="outline" aria-label="Undo last throw" [disabled]="!canUndo()" (click)="undoLastThrow()">
+    <ion-button class="undo-btn round-btn corner-btn" fill="outline" aria-label="Undo last throw" [disabled]="!canUndo()" (click)="undoLastThrow()">
       <ion-icon slot="icon-only" name="arrow-undo-outline"></ion-icon>
     </ion-button>
   </div>
 
-  <!-- Alone in its row, and says what it records, so the result is checked as it is tapped. -->
-  <ion-button class="confirm-btn" aria-label="Confirm throw" [disabled]="inputLocked()" (click)="confirmThrow()">
-    <span aria-live="polite" class="throw-readout">
+  <!-- The shortcut, what confirming records, and confirm, in one line. -->
+  <div class="throw-row">
+    <ion-button
+      class="shortcut-btn round-btn"
+      fill="outline"
+      [attr.aria-label]="shortcutLabel().aria"
+      [disabled]="!shortcut() || inputLocked()"
+      (click)="recordShortcut()">
+      {{ shortcutLabel().text }}
+    </ion-button>
+    <div aria-live="polite" class="throw-readout">
       @if (!inputLocked()) {
-        <span class="throw-readout-text">
-          <strong class="throw-readout-main">
-            @switch (readout().result) {
-              @case ("strike") {
-                Strike
-              }
-              @case ("spare") {
-                Spare
-              }
-              @case ("miss") {
-                Miss
-              }
-              @default {
-                @if (readout().leaveLabel) {
-                  <span class="leave-word">Leave</span> {{ readout().leaveLabel }}
-                } @else {
-                  {{ readout().standing }} standing
-                }
+        <strong class="throw-readout-main">
+          @switch (readout().result) {
+            @case ("strike") {
+              Strike
+            }
+            @case ("spare") {
+              Spare
+            }
+            @case ("miss") {
+              Miss
+            }
+            @default {
+              @if (readout().leaveLabel) {
+                <span class="leave-word">Leave</span> {{ readout().leaveLabel }}
+              } @else {
+                {{ readout().standing }} standing
               }
             }
-          </strong>
-          <span class="throw-readout-sub">
-            {{ readout().down }} down
-            @if (readout().split) {
-              <span class="split">Split</span>
-            }
-          </span>
+          }
+        </strong>
+        <span class="throw-readout-sub">
+          {{ readout().down }} down
+          @if (readout().split) {
+            <span class="split">Split</span>
+          }
         </span>
       }
-      <ion-icon name="checkmark-outline"></ion-icon>
-    </span>
-  </ion-button>
+    </div>
+    <ion-button class="confirm-btn round-btn" aria-label="Confirm throw" [disabled]="inputLocked()" (click)="confirmThrow()">
+      <ion-icon slot="icon-only" name="checkmark-outline"></ion-icon>
+    </ion-button>
+  </div>
 </div>
 
 <ion-modal

@@ -514,23 +514,23 @@ describe('PinInputComponent', () => {
   });
 
   describe('layout', () => {
-    it('puts the shortcut, clear and undo in the corners beside the rack, in either layout', () => {
+    it('puts clear and undo in the corner beside the rack, in either layout', () => {
       for (const sheet of [false, true]) {
         fixture.componentRef.setInput('sheet', sheet);
         fixture.detectChanges();
 
         expect(host().querySelector('.pin-input-container')!.classList.contains('sheet')).toBe(sheet);
-        expect(host().querySelector('.pin-deck > .shortcut-btn')).not.toBeNull();
         expect(host().querySelector('.pin-deck > .clear-btn')).not.toBeNull();
         expect(host().querySelector('.pin-deck > .undo-btn')).not.toBeNull();
       }
     });
 
-    it('gives confirm a row of its own below the rack', () => {
-      const confirm = host().querySelector('.pin-input-container > .confirm-btn');
+    it('lines up the shortcut, the readout and confirm in one row below the rack', () => {
+      const row = host().querySelector('.pin-input-container > .throw-row');
+      const classes = Array.from(row?.children ?? []).map((el) => el.classList[0]);
 
-      expect(confirm).not.toBeNull();
-      expect(host().querySelector('.pin-deck')!.compareDocumentPosition(confirm!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(classes).toEqual(['shortcut-btn', 'throw-readout', 'confirm-btn']);
+      expect(host().querySelector('.pin-deck')!.compareDocumentPosition(row!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('confirms the throw from the confirm button', () => {

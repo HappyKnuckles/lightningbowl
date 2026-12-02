@@ -96,7 +96,7 @@
     @if (patterns().length <= 0) {
       <ion-text class="no-game-text"> No patterns found! </ion-text>
     } @else {
-      @for (pattern of displayedPatterns(); track pattern.url; let i = $index) {
+      @for (pattern of displayedPatterns(); track pattern.id; let i = $index) {
         <ion-card
           [ngClass]="{
             'red-card': getRatioValue(pattern.ratio ?? '0') >= 1 && getRatioValue(pattern.ratio ?? '0') < 4,
@@ -118,7 +118,7 @@
               <span>{{ pattern.title }}</span>
               <ion-button fill="clear" size="default" (click)="toggleFavorite($event, pattern)" style="margin: 0; height: auto; min-height: auto">
                 <ion-icon
-                  [name]="favoritesService.isFavorite(pattern.url) ? 'heart' : 'heart-outline'"
+                  [name]="favoritesService.isFavorite(pattern.id) ? 'heart' : 'heart-outline'"
                   slot="icon-only"
                   style="color: var(--ion-color-primary); font-size: 24px">
                 </ion-icon>

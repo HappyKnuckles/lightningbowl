@@ -248,9 +248,9 @@ export class PatternPage implements OnInit {
   async openPattern(pattern: PatternSummary): Promise<void> {
     this.selectedPatternDetail.set(null);
     this.selectedPattern.set(pattern);
-    const detail = await this.patternService.getPatternData(pattern.url);
-    if (this.selectedPattern()?.url !== pattern.url) return;
-    if (detail?.url) {
+    const detail = await this.patternService.getPatternData(pattern.id);
+    if (this.selectedPattern()?.id !== pattern.id) return;
+    if (detail?.id) {
       this.selectedPatternDetail.set(detail);
     } else {
       this.selectedPattern.set(null);

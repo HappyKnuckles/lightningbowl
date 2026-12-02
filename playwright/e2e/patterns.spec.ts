@@ -30,8 +30,8 @@ test.describe('pattern library (mocked API)', () => {
 
     await expect(app.page.locator('ion-modal.show-modal app-pattern-info')).toBeVisible();
     expect(details).toHaveLength(1);
-    // The pattern's id is a URL. A "//" in the path gets redirected by the real server, and the browser
-    // blocks that redirect; the mocked API here would answer it anyway, so check the path itself.
-    expect(new URL(details[0]).pathname).not.toContain('//');
+    // Requested by id. A full URL in the path (with its "//") gets redirected by the real server and the
+    // browser blocks that; the mocked API here would answer it anyway, so check the path itself.
+    expect(new URL(details[0]).pathname).toBe('/api/patterns/kegel-main-street');
   });
 });

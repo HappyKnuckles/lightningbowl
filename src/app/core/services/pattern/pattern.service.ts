@@ -132,18 +132,17 @@ export class PatternService {
     }
   }
 
-  /** A pattern with its oil rows; kept for offline use, since a list only has the summary. */
-  async getPatternData(url: string): Promise<Pattern> {
-    const cacheKey = `pattern_${encodeURIComponent(url)}`;
+  /** A pattern with its oil rows, by id; kept for offline use, since a list only has the summary. */
+  async getPatternData(id: string): Promise<Pattern> {
+    const cacheKey = `pattern_${encodeURIComponent(id)}`;
     try {
       const cached = await this.cacheService.get<Pattern>(cacheKey);
       if (cached && ((await this.cacheService.isValid(cacheKey)) || this.networkService.isOffline)) {
         return cached;
       }
-      // A pattern's id is its Kegel URL. Sent as one encoded path segment: raw, its "//" made the server
-      // in front of the API redirect the request, and browsers block a cross-origin redirect.
-      const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}patterns/${encodeURIComponent(url)}`));
-      if (response?.url) await this.cacheService.set(cacheKey, response);
+      // An id is a UUID; encoded anyway, so nothing in it can turn into a path of its own.
+      const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}patterns/${encodeURIComponent(id)}`));
+      if (response?.id) await this.cacheService.set(cacheKey, response);
       return response;
     } catch (error) {
       console.error('Error fetching pattern data:', error);

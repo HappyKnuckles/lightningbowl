@@ -7,6 +7,7 @@ import { StorageKeys } from 'src/app/core/services/storage/storage-keys';
 import { StorageRepository } from 'src/app/core/services/storage/storage.repository';
 import { countPatternUsage, rankByUsage } from 'src/app/core/utils/game-utils/usage.utils';
 import { isResolvedPattern, patternTitleKey, titleOnlyPattern, toPatternSummary } from 'src/app/core/utils/pattern-utils/known-pattern.utils';
+import { withPatternId } from 'src/app/core/utils/pattern-utils/pattern-id.utils';
 import { GamesStore } from './games.store';
 
 /** Parallel API searches while resolving the patterns named in games. */
@@ -79,7 +80,8 @@ export class PatternsStore {
   async loadPatternCache(): Promise<void> {
     try {
       const cached = await this.#storageRepository.get<PatternSummary[]>(StorageKeys.patternCache);
-      this.#known.set(cached ?? []);
+      // Patterns remembered before the API sent ids have only their url; the id comes from it.
+      this.#known.set((cached ?? []).map(withPatternId));
       await Promise.all(LEGACY_CACHE_KEYS.map((key) => this.#cacheService.delete(key)));
     } catch (error) {
       console.error('Error loading pattern cache:', error);

@@ -15,9 +15,9 @@ describe('PatternSortService', () => {
   let favoritesService: SpyObj<FavoritesService>;
 
   const patterns: Pattern[] = [
-    makePattern({ url: 'p1', title: 'Shark', distance: '48', ratio: '3:1', volume: '30' }),
-    makePattern({ url: 'p2', title: 'cheetah', distance: '35', ratio: '10:1', volume: '20' }),
-    makePattern({ url: 'p3', title: 'Scorpion', distance: '42', ratio: '5:1', volume: '25' }),
+    makePattern({ id: 'p1', url: 'p1', title: 'Shark', distance: '48', ratio: '3:1', volume: '30' }),
+    makePattern({ id: 'p2', url: 'p2', title: 'cheetah', distance: '35', ratio: '10:1', volume: '20' }),
+    makePattern({ id: 'p3', url: 'p3', title: 'Scorpion', distance: '42', ratio: '5:1', volume: '25' }),
   ];
 
   beforeEach(() => {
@@ -71,7 +71,7 @@ describe('PatternSortService', () => {
     });
 
     it('treats a missing value as an empty one', () => {
-      const nameless = makePattern({ url: 'p4', title: undefined as unknown as string });
+      const nameless = makePattern({ id: 'p4', url: 'p4', title: undefined as unknown as string });
       favoritesService.getFavoritePatterns.mockReturnValue([patterns[0], nameless]);
 
       const sorted = service.sortPatterns([...patterns, nameless], option(PatternSortField.TITLE), true);

@@ -7,12 +7,12 @@ export function patternTitleKey(title: string): string {
 
 /** A pattern only known by its title, for a title no known pattern has (yet). */
 export function titleOnlyPattern(title: string): Partial<Pattern> {
-  return { title, url: title };
+  return { title };
 }
 
 /** Whether this is a real pattern from the API rather than a `titleOnlyPattern`. */
 export function isResolvedPattern(pattern: Partial<Pattern>): boolean {
-  return !!pattern.title && !!pattern.url && pattern.url !== pattern.title;
+  return !!pattern.title && !!pattern.id;
 }
 
 /** The pattern without its oil rows, as lists and the known patterns keep it. */

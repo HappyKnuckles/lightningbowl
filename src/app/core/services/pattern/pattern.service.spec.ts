@@ -122,15 +122,14 @@ describe('PatternService', () => {
   });
 
   it('keeps an opened pattern for offline use', async () => {
-    const pattern = { url: 'https://patternlibrary.kegel.net/pattern/abc', title: 'Badger', forwards_data: [], reverse_data: [] };
-    const first = service.getPatternData(pattern.url);
-    const req = await request(`patterns/${encodeURIComponent(pattern.url)}`);
-    expect(new URL(req.request.url).pathname).not.toContain('//');
+    const pattern = { id: 'abc', url: 'https://patternlibrary.kegel.net/pattern/abc', title: 'Badger', forwards_data: [], reverse_data: [] };
+    const first = service.getPatternData(pattern.id);
+    const req = await request(`patterns/${pattern.id}`);
     req.flush(pattern);
     expect(await first).toEqual(pattern);
 
     network.isOffline = true;
     store.set('unrelated', true);
-    expect(await service.getPatternData(pattern.url)).toEqual(pattern);
+    expect(await service.getPatternData(pattern.id)).toEqual(pattern);
   });
 });

@@ -30,6 +30,9 @@ export interface ReverseData {
 }
 
 export interface Pattern {
+  /** Always a UUID: the GUID of the Kegel page for scraped patterns, a random one for custom patterns. */
+  id: string;
+  /** The Kegel page of a scraped pattern; for a custom pattern the same UUID as `id`. */
   url: string;
   title: string;
   category: string;

@@ -12,7 +12,7 @@ export function createPatternTypeaheadConfig(searchFn: (term: string) => Promise
       { key: 'title', isPrimary: true },
     ],
     searchKeys: [], // Not used for API search
-    identifierKey: 'url',
+    identifierKey: 'id',
     valueKey: 'title',
     maxSelections: 2,
     searchMode: 'api',
@@ -52,7 +52,8 @@ export function createPartialPatternTypeaheadConfig(
       { key: 'title', isPrimary: true },
     ],
     searchKeys: [], // Not used for API search
-    identifierKey: 'url',
+    // By title: games store titles, and the bowler's patterns may include ones only known by title.
+    identifierKey: 'title',
     valueKey: 'title',
     maxSelections: 2,
     searchMode: 'api',

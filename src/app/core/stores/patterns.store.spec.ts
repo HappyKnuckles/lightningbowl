@@ -75,7 +75,7 @@ describe('PatternsStore', () => {
 
   describe('loadPatternCache', () => {
     it('loads the persisted patterns and drops the old full-list caches', async () => {
-      const shark = summary({ url: 'shark', title: 'Shark', chart_standard: 'shark.png' });
+      const shark = summary({ id: 'shark', url: 'shark', title: 'Shark', chart_standard: 'shark.png' });
       storage.get.mockResolvedValue([shark]);
 
       await store.loadPatternCache();
@@ -85,6 +85,16 @@ describe('PatternsStore', () => {
       expect(store.patternImageMap()).toEqual({ Shark: 'shark.png' });
       expect(cacheService.delete).toHaveBeenCalledWith('all_patterns');
       expect(cacheService.delete).toHaveBeenCalledWith('pattern_image_map');
+    });
+
+    it('gives patterns remembered before ids existed the id from their url', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { id, ...saved } = summary({ url: 'https://patternlibrary.kegel.net/pattern/abc-1', title: 'Shark' });
+      storage.get.mockResolvedValue([saved]);
+
+      await store.loadPatternCache();
+
+      expect(store.myPatterns()[0].id).toBe('abc-1');
     });
 
     it('starts empty when storage fails', async () => {
@@ -99,19 +109,22 @@ describe('PatternsStore', () => {
   describe('myPatterns', () => {
     it('lists played patterns by usage, then the other known ones, with unresolved titles as the title alone', async () => {
       online.set(false);
-      storage.get.mockResolvedValue([summary({ url: 'picked', title: 'Picked' }), summary({ url: 'shark', title: 'Shark' })]);
+      storage.get.mockResolvedValue([
+        summary({ id: 'picked', url: 'picked', title: 'Picked' }),
+        summary({ id: 'shark', url: 'shark', title: 'Shark' }),
+      ]);
       await store.loadPatternCache();
       played(['Cheetah'], ['Shark'], ['Shark']);
 
       expect(store.myPatterns().map((p) => p.title)).toEqual(['Shark', 'Cheetah', 'Picked']);
-      expect(store.myPatterns()[1]).toEqual({ title: 'Cheetah', url: 'Cheetah' });
+      expect(store.myPatterns()[1]).toEqual({ title: 'Cheetah' });
     });
   });
 
   describe('rememberPatterns', () => {
     it('persists picked patterns without oil rows and replaces older copies', async () => {
-      await store.rememberPatterns([makePattern({ url: 'shark', title: 'Shark', chart_standard: 'old.png' })]);
-      await store.rememberPatterns([makePattern({ url: 'shark', title: 'Shark', chart_standard: 'new.png' })]);
+      await store.rememberPatterns([makePattern({ id: 'shark', url: 'shark', title: 'Shark', chart_standard: 'old.png' })]);
+      await store.rememberPatterns([makePattern({ id: 'shark', url: 'shark', title: 'Shark', chart_standard: 'new.png' })]);
 
       const saved = storage.set.mock.lastCall![1] as PatternSummary[];
       expect(saved).toHaveLength(1);
@@ -120,7 +133,7 @@ describe('PatternsStore', () => {
     });
 
     it('skips patterns that are only a title', async () => {
-      await store.rememberPatterns([{ title: 'Cheetah', url: 'Cheetah' }]);
+      await store.rememberPatterns([{ title: 'Cheetah' }]);
 
       expect(storage.set).not.toHaveBeenCalled();
     });
@@ -128,7 +141,7 @@ describe('PatternsStore', () => {
 
   describe('resolving the patterns named in games', () => {
     it('looks up unknown titles once loaded and remembers what it finds', async () => {
-      catalog = [summary({ url: 'shark', title: 'Shark', chart_standard: 'shark.png' })];
+      catalog = [summary({ id: 'shark', url: 'shark', title: 'Shark', chart_standard: 'shark.png' })];
       played(['Shark', 'Gone']);
       await settle();
       expect(patternService.findPatternByTitle).not.toHaveBeenCalled();

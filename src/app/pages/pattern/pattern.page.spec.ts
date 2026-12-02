@@ -35,7 +35,7 @@ describe('PatternPage', () => {
     });
     const networkServiceSpy = createSpyObj([], { isOffline: false, isOnline: true });
     const favoritesServiceSpy = createSpyObj(['toggleFavorite', 'isFavorite'], {
-      favoritePatterns: signal(new Map([['fav-1', { url: 'fav-1', title: 'Favorite' }]])),
+      favoritePatterns: signal(new Map([['fav-1', { id: 'fav-1', url: 'fav-1', title: 'Favorite' }]])),
     });
     const analyticsServiceSpy = createSpyObj(['trackEvent', 'trackPatternLookup']);
 
@@ -72,7 +72,7 @@ describe('PatternPage', () => {
   });
 
   describe('loading the list from the API', () => {
-    const summary = (n: number): PatternSummary => ({ url: `u${n}`, title: `Pattern ${n}` }) as PatternSummary;
+    const summary = (n: number): PatternSummary => ({ id: `u${n}`, url: `u${n}`, title: `Pattern ${n}` }) as PatternSummary;
     const page = (total: number, from: number, count: number) => ({
       total,
       patterns: Array.from({ length: count }, (_, i) => summary(from + i)),
@@ -95,7 +95,7 @@ describe('PatternPage', () => {
       await component.loadPatterns({ target: { complete } } as never);
       now.mockRestore();
       expect(patternService.getPatterns).toHaveBeenLastCalledWith(2, false, 'relevance', 'desc', 'shark', []);
-      expect(component.patterns().map((p) => p.url)).toEqual(['u1', 'u2', 'u3']);
+      expect(component.patterns().map((p) => p.id)).toEqual(['u1', 'u2', 'u3']);
       expect(component.hasMoreData).toBe(false);
       expect(complete).toHaveBeenCalled();
     });
@@ -109,7 +109,7 @@ describe('PatternPage', () => {
       answerOld(page(50, 1, 50));
       await old;
 
-      expect(component.patterns().map((p) => p.url)).toEqual(['u9']);
+      expect(component.patterns().map((p) => p.id)).toEqual(['u9']);
     });
 
     it('sorts a search by best match, and goes back to the previous sort when it is cleared', async () => {

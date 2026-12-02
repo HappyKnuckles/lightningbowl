@@ -18,12 +18,12 @@ import { createSpyObj } from '../../../testing/spy-obj';
 describe('PatternPage', () => {
   let component: PatternPage;
   let fixture: ComponentFixture<PatternPage>;
-  let allPatterns: ReturnType<typeof signal<Partial<Pattern>[]>>;
+  let myPatterns: ReturnType<typeof signal<Partial<Pattern>[]>>;
   let patternService: ReturnType<typeof createSpyObj<PatternService>>;
 
   beforeEach(async () => {
-    allPatterns = signal<Partial<Pattern>[]>([]);
-    const mockPatternsStore = { allPatterns };
+    myPatterns = signal<Partial<Pattern>[]>([]);
+    const mockPatternsStore = { myPatterns };
     const patternServiceSpy = createSpyObj<PatternService>(['getPatterns', 'searchPattern', 'getPatternData']);
     patternService = patternServiceSpy;
     const toastServiceSpy = createSpyObj(['showToast']);
@@ -35,7 +35,7 @@ describe('PatternPage', () => {
     });
     const networkServiceSpy = createSpyObj([], { isOffline: false, isOnline: true });
     const favoritesServiceSpy = createSpyObj(['toggleFavorite', 'isFavorite'], {
-      favoritePatterns: signal(new Map([['fav-1', { url: 'fav-1', title: 'Favorite' }]])),
+      favoritePatterns: signal(new Map([['fav-1', { id: 'fav-1', url: 'fav-1', title: 'Favorite' }]])),
     });
     const analyticsServiceSpy = createSpyObj(['trackEvent', 'trackPatternLookup']);
 
@@ -63,16 +63,8 @@ describe('PatternPage', () => {
     expect(component).toBeTruthy();
   });
 
-  it('disables the search until the pattern library has loaded', () => {
-    expect(component.searchDisabled()).toBe(true);
-
-    allPatterns.set([{ title: 'PBA Shark' }]);
-
-    expect(component.searchDisabled()).toBe(false);
-  });
-
-  it('builds search suggestions from the loaded pattern titles', () => {
-    allPatterns.set([{ title: 'PBA Shark' }, { title: 'Kegel Main Street' }, { title: 'PBA Cheetah 35' }]);
+  it("builds search suggestions from the bowler's pattern titles", () => {
+    myPatterns.set([{ title: 'PBA Shark' }, { title: 'Kegel Main Street' }, { title: 'PBA Cheetah 35' }]);
 
     component.searchTerm.set('pba');
 
@@ -80,7 +72,7 @@ describe('PatternPage', () => {
   });
 
   describe('loading the list from the API', () => {
-    const summary = (n: number): PatternSummary => ({ url: `u${n}`, title: `Pattern ${n}` }) as PatternSummary;
+    const summary = (n: number): PatternSummary => ({ id: `u${n}`, url: `u${n}`, title: `Pattern ${n}` }) as PatternSummary;
     const page = (total: number, from: number, count: number) => ({
       total,
       patterns: Array.from({ length: count }, (_, i) => summary(from + i)),
@@ -103,7 +95,7 @@ describe('PatternPage', () => {
       await component.loadPatterns({ target: { complete } } as never);
       now.mockRestore();
       expect(patternService.getPatterns).toHaveBeenLastCalledWith(2, false, 'relevance', 'desc', 'shark', []);
-      expect(component.patterns().map((p) => p.url)).toEqual(['u1', 'u2', 'u3']);
+      expect(component.patterns().map((p) => p.id)).toEqual(['u1', 'u2', 'u3']);
       expect(component.hasMoreData).toBe(false);
       expect(complete).toHaveBeenCalled();
     });
@@ -117,7 +109,7 @@ describe('PatternPage', () => {
       answerOld(page(50, 1, 50));
       await old;
 
-      expect(component.patterns().map((p) => p.url)).toEqual(['u9']);
+      expect(component.patterns().map((p) => p.id)).toEqual(['u9']);
     });
 
     it('sorts a search by best match, and goes back to the previous sort when it is cleared', async () => {

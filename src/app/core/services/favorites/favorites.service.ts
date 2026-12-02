@@ -3,6 +3,7 @@ import { Ball } from '../../models/ball.model';
 import { PatternSummary } from '../../models/pattern.model';
 import { BallService } from '../ball/ball.service';
 import { PatternService } from '../pattern/pattern.service';
+import { patternIdFromUrl, withPatternId } from '../../utils/pattern-utils/pattern-id.utils';
 import { ballKey as keyOf, SavedBall, toStoredBall } from '../../utils/ball-utils/stored-ball.utils';
 
 @Injectable({
@@ -28,19 +29,19 @@ export class FavoritesService {
   }
 
   // Pattern methods
-  isFavorite(patternUrl: string): boolean {
-    return this._favoritePatterns().has(patternUrl);
+  isFavorite(patternId: string): boolean {
+    return this._favoritePatterns().has(patternId);
   }
 
   toggleFavorite(pattern: PatternSummary): boolean {
     const currentFavorites = new Map(this._favoritePatterns());
     let isFavorited: boolean;
 
-    if (currentFavorites.has(pattern.url)) {
-      currentFavorites.delete(pattern.url);
+    if (currentFavorites.has(pattern.id)) {
+      currentFavorites.delete(pattern.id);
       isFavorited = false;
     } else {
-      currentFavorites.set(pattern.url, pattern);
+      currentFavorites.set(pattern.id, pattern);
       isFavorited = true;
     }
 
@@ -52,19 +53,19 @@ export class FavoritesService {
 
   addFavorite(pattern: PatternSummary): void {
     const currentFavorites = new Map(this._favoritePatterns());
-    currentFavorites.set(pattern.url, pattern);
+    currentFavorites.set(pattern.id, pattern);
     this._favoritePatterns.set(currentFavorites);
     this.saveFavoritesToStorage();
   }
 
-  removeFavorite(patternUrl: string): void {
+  removeFavorite(patternId: string): void {
     const currentFavorites = new Map(this._favoritePatterns());
-    currentFavorites.delete(patternUrl);
+    currentFavorites.delete(patternId);
     this._favoritePatterns.set(currentFavorites);
     this.saveFavoritesToStorage();
   }
 
-  getFavoritePatternUrls(): string[] {
+  getFavoritePatternIds(): string[] {
     return Array.from(this._favoritePatterns().keys());
   }
 
@@ -144,7 +145,8 @@ export class FavoritesService {
           // Old format — return URLs for async migration
           return parsed as string[];
         } else if (typeof parsed[0] === 'object' && parsed[0] !== null) {
-          const map = new Map<string, PatternSummary>((parsed as PatternSummary[]).map((p) => [p.url, p]));
+          // Saved before the API sent ids, they have only their url; the id comes from it.
+          const map = new Map<string, PatternSummary>((parsed as PatternSummary[]).map(withPatternId).map((p) => [p.id, p]));
           this._favoritePatterns.set(map);
         }
       }
@@ -178,9 +180,9 @@ export class FavoritesService {
   }
 
   private async migrateOldPatternFavorites(urls: string[]): Promise<void> {
-    const results = await Promise.all(urls.map((url) => this.patternService.getPatternData(url)));
-    const valid = results.filter((p) => !!p.url);
-    this._favoritePatterns.set(new Map(valid.map((p) => [p.url, p])));
+    const results = await Promise.all(urls.map((url) => this.patternService.getPatternData(patternIdFromUrl(url))));
+    const valid = results.filter((p) => !!p.id);
+    this._favoritePatterns.set(new Map(valid.map((p) => [p.id, p])));
     this.saveFavoritesToStorage();
   }
 

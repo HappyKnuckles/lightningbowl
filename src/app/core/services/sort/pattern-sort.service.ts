@@ -28,9 +28,9 @@ export class PatternSortService {
     }
 
     const favoritePatterns = this.favoritesService.getFavoritePatterns();
-    const favoriteUrlSet = new Set(favoritePatterns.map((p) => p.url));
+    const favoriteIds = new Set(favoritePatterns.map((p) => p.id));
 
-    const nonFavoritePatterns = patterns.filter((pattern) => !favoriteUrlSet.has(pattern.url));
+    const nonFavoritePatterns = patterns.filter((pattern) => !favoriteIds.has(pattern.id));
 
     const sortedFavorites = this.applySortToPatterns([...favoritePatterns], sortOption);
 

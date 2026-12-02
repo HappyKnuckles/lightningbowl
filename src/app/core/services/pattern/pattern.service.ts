@@ -140,7 +140,9 @@ export class PatternService {
       if (cached && ((await this.cacheService.isValid(cacheKey)) || this.networkService.isOffline)) {
         return cached;
       }
-      const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}patterns/${url}`));
+      // A pattern's id is its Kegel URL. Sent as one encoded path segment: raw, its "//" made the server
+      // in front of the API redirect the request, and browsers block a cross-origin redirect.
+      const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}patterns/${encodeURIComponent(url)}`));
       if (response?.url) await this.cacheService.set(cacheKey, response);
       return response;
     } catch (error) {

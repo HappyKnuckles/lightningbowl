@@ -12,7 +12,9 @@ export const PATTERNS: Pattern[] = [
   pattern('kegel-stone-street', 'Kegel Stone Street', 'Challenge', '39', '5.2', '23.10'),
 ];
 
-function pattern(url: string, title: string, category: string, distance: string, ratio: string, volume: string): Pattern {
+/** Like the real ones, a pattern's id is its full Kegel URL, "//" included. */
+function pattern(slug: string, title: string, category: string, distance: string, ratio: string, volume: string): Pattern {
+  const url = `https://patternlibrary.kegel.net/pattern/${slug}`;
   return {
     url,
     title,
@@ -24,8 +26,8 @@ function pattern(url: string, title: string, category: string, distance: string,
     reverse: '10.5',
     pump: '40',
     tanks: '3',
-    pdf_url: `https://example.test/${url}.pdf`,
-    kosi_url: `https://example.test/${url}.kosi`,
+    pdf_url: `https://example.test/${slug}.pdf`,
+    kosi_url: `https://example.test/${slug}.kosi`,
     forwards_data: [],
     reverse_data: [],
     chart_standard: '',

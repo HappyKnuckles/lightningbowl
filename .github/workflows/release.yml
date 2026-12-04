@@ -1,6 +1,7 @@
 name: Release
 
-# Releases test: moves master to test's head, tags vX.Y.Z and publishes the release notes.
+# Releases test: moves master to test's head and drafts release vX.Y.Z. Edit its notes and publish it
+# on GitHub, which creates the tag.
 # See https://github.com/HappyKnuckles/github-workflows#promote-release
 
 on:

@@ -19,15 +19,15 @@
 }
 
 /**
- * Both deck-flanking buttons get the same square box with no padding of their own, so
- * their glyphs stay centred the same distance from their edge and the pair reads as a
- * mirrored pair — the icons inside are then free to differ in size.
+ * Both deck-flanking buttons get the same 44px box as the round buttons below them, with no
+ * padding of their own, so every glyph on a side sits on one vertical line — the icons
+ * inside are then free to differ in size.
  */
 .stats-btn,
 .ball-icon-button {
   margin: 0;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
 
   --padding-start: 0;
   --padding-end: 0;
@@ -248,10 +248,10 @@
   --color: var(--ion-color-primary);
 }
 
-// In the corner the triangle leaves free beside its narrow end.
+// In the corner the triangle leaves free beside its narrow end, under the ball button.
 .corner-btn {
   position: absolute;
-  right: 8px;
+  right: 0;
 }
 
 .clear-btn {
@@ -268,8 +268,6 @@
   gap: 12px;
   width: 100%;
   max-width: 400px;
-  padding: 0 8px;
-  box-sizing: border-box;
 }
 
 .shortcut-btn {

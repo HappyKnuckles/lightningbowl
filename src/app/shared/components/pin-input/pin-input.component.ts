@@ -1,5 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { IonButton, IonIcon, IonModal } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowUndoOutline, barChartOutline, bowlingBallOutline, checkmarkOutline, closeCircleOutline } from 'ionicons/icons';
@@ -11,6 +10,7 @@ import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { findBall, formatThrowBall } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { pinsKnockedDownByThrow, throwReadout } from 'src/app/core/utils/game-utils/pin.utils';
 import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
 import { BallSelectComponent } from '../ball-select/ball-select.component';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
@@ -19,6 +19,15 @@ import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 export interface ThrowConfirmedEvent {
   pinsKnockedDown: number[];
 }
+
+/** The score shortcuts. Only one is offered at a time, see `PinInputComponent.shortcut`. */
+export type PinShortcut = 'gutter' | 'spare' | 'strike';
+
+const SHORTCUT_LABELS: Record<PinShortcut, { aria: string; text: string }> = {
+  gutter: { aria: 'Gutter', text: '-' },
+  spare: { aria: 'Spare', text: '/' },
+  strike: { aria: 'Strike', text: 'X' },
+};
 
 interface PinView {
   number: number;
@@ -34,7 +43,7 @@ const PIN_LAYOUT: readonly number[][] = [[7, 8, 9, 10], [4, 5, 6], [2, 3], [1]];
   templateUrl: './pin-input.component.html',
   styleUrls: ['./pin-input.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonButton, IonIcon, IonModal, NgTemplateOutlet, BallSelectComponent, GenericTypeaheadComponent],
+  imports: [IonButton, IonIcon, IonModal, BallSelectComponent, GenericTypeaheadComponent],
 })
 export class PinInputComponent {
   ballsStore = inject(BallsStore);
@@ -82,8 +91,30 @@ export class PinInputComponent {
 
   readonly selectedBallDisplayName = computed(() => formatThrowBall(this.selectedBall()));
 
+  /** Pins tapped but not confirmed. A model, so a parent that destroys the deck (the mobile sheet) can keep them. */
+  readonly selectedPins = model<number[]>([]);
+
   readonly hasSelection = computed(() => this.selectedPins().length > 0);
-  readonly selectedPins = signal<number[]>([]);
+
+  /** Pins the ball being entered knocks down, given what is tapped. */
+  readonly pinsKnockedDown = computed(() => pinsKnockedDownByThrow(this.pinsLeftStanding(), this.selectedPins(), this.selectHitPins()));
+
+  /**
+   * The one shortcut that confirming an empty deck doesn't already cover. Tapping the pins knocked down,
+   * an empty deck records a miss, so the shortcut is a strike (first ball) or a spare. Tapping the pins
+   * left standing, an empty deck records the strike or spare, so the shortcut is a gutter.
+   */
+  readonly shortcut = computed<PinShortcut | undefined>(() => {
+    if (!this.selectHitPins()) return 'gutter';
+    if (this.canStrike()) return 'strike';
+    if (this.canSpare()) return 'spare';
+    return undefined;
+  });
+
+  readonly shortcutLabel = computed(() => SHORTCUT_LABELS[this.shortcut() ?? 'strike']);
+
+  /** Leave, pins down and split for the ball being entered, so it can be checked before confirming. */
+  readonly readout = computed(() => throwReadout(this.pinsLeftStanding(), this.pinsKnockedDown()));
 
   readonly pinRows = computed<PinView[][]>(() => {
     const standing = this.pinsLeftStanding();
@@ -180,12 +211,15 @@ export class PinInputComponent {
   confirmThrow(): void {
     if (this.inputLocked()) return;
 
-    const available = this.pinsLeftStanding();
-    const selected = this.selectedPins();
-    const pinsKnockedDown = this.selectHitPins() ? [...selected] : available.filter((pin) => !selected.includes(pin));
-
-    this.throwConfirmed.emit({ pinsKnockedDown });
+    this.throwConfirmed.emit({ pinsKnockedDown: [...this.pinsKnockedDown()] });
     this.selectedPins.set([]);
+  }
+
+  recordShortcut(): void {
+    const shortcut = this.shortcut();
+    if (shortcut === 'strike') this.recordStrike();
+    else if (shortcut === 'spare') this.recordSpare();
+    else if (shortcut === 'gutter') this.recordGutter();
   }
 
   recordStrike(): void {

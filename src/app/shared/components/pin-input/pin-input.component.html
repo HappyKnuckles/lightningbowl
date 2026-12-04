@@ -1,10 +1,4 @@
 <div class="pin-input-container" [class.sheet]="sheet()">
-  @if (sheet()) {
-    <div class="quick-actions">
-      <ng-container [ngTemplateOutlet]="scoreShortcuts"></ng-container>
-    </div>
-  }
-
   <div class="pin-deck">
     @if (showStatsButton()) {
       <ion-button class="stats-btn" [disabled]="!statsEnabled()" fill="clear" size="small" (click)="statsClick.emit()">
@@ -32,24 +26,76 @@
             [class.knocked-down]="pin.knockedDown"
             [disabled]="pin.disabled"
             (click)="togglePin(pin.number)">
-            {{ pin.number }}
+            <span class="pin-body">
+              <svg class="pin-shape" viewBox="0 0 40 64" aria-hidden="true">
+                <path
+                  class="pin-fill"
+                  d="M20 1C25.5 1 28.5 5 28.5 10.5C28.5 15 26 18 25.3 22C25 25 30 29 34.5 35C38.5 40.5 38.5 48 36 54C34.5 58 32 61 30 64L10 64C8 61 5.5 58 4 54C1.5 48 1.5 40.5 5.5 35C10 29 15 25 14.7 22C14 18 11.5 15 11.5 10.5C11.5 5 14.5 1 20 1Z" />
+                <rect class="pin-stripe" x="14.3" y="18" width="11.4" height="1.8" />
+                <rect class="pin-stripe" x="14.7" y="21.6" width="10.6" height="1.8" />
+              </svg>
+              <span class="pin-number">{{ pin.number }}</span>
+            </span>
           </ion-button>
         }
       </div>
     }
-  </div>
 
-  <div class="quick-actions">
-    @if (!sheet()) {
-      <ng-container [ngTemplateOutlet]="scoreShortcuts"></ng-container>
-    }
-    <ion-button size="small" (click)="clearSelectedPins()" [disabled]="!hasSelection() || inputLocked()">
+    <!-- Clear and undo, the two ways to take something back, share the corner beside the narrow end. -->
+    <ion-button
+      class="clear-btn round-btn corner-btn"
+      fill="outline"
+      aria-label="Clear selection"
+      [disabled]="!hasSelection() || inputLocked()"
+      (click)="clearSelectedPins()">
       <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
     </ion-button>
-    <ion-button size="small" (click)="undoLastThrow()" [disabled]="!canUndo()">
+    <ion-button class="undo-btn round-btn corner-btn" fill="outline" aria-label="Undo last throw" [disabled]="!canUndo()" (click)="undoLastThrow()">
       <ion-icon slot="icon-only" name="arrow-undo-outline"></ion-icon>
     </ion-button>
-    <ion-button size="small" (click)="confirmThrow()" [disabled]="inputLocked()">
+  </div>
+
+  <!-- The shortcut, what confirming records, and confirm, in one line. -->
+  <div class="throw-row">
+    <ion-button
+      class="shortcut-btn round-btn"
+      fill="outline"
+      [attr.aria-label]="shortcutLabel().aria"
+      [disabled]="!shortcut() || inputLocked()"
+      (click)="recordShortcut()">
+      {{ shortcutLabel().text }}
+    </ion-button>
+    <div aria-live="polite" class="throw-readout">
+      @if (!inputLocked()) {
+        <strong class="throw-readout-main">
+          @switch (readout().result) {
+            @case ("strike") {
+              Strike
+            }
+            @case ("spare") {
+              Spare
+            }
+            @case ("miss") {
+              Miss
+            }
+            @default {
+              @if (readout().leaveLabel) {
+                <span class="leave-word">Leave</span> {{ readout().leaveLabel }}
+              } @else {
+                {{ readout().standing }} standing
+              }
+            }
+          }
+        </strong>
+        <span class="throw-readout-sub">
+          {{ readout().down }} down
+          @if (readout().split) {
+            <span class="split">Split</span>
+          }
+        </span>
+      }
+    </div>
+    <ion-button class="confirm-btn round-btn" aria-label="Confirm throw" [disabled]="inputLocked()" (click)="confirmThrow()">
       <ion-icon slot="icon-only" name="checkmark-outline"></ion-icon>
     </ion-button>
   </div>
@@ -72,9 +118,3 @@
     </app-generic-typeahead>
   </ng-template>
 </ion-modal>
-
-<ng-template #scoreShortcuts>
-  <ion-button size="small" (click)="recordStrike()" [disabled]="!canStrike() || inputLocked()"> X </ion-button>
-  <ion-button size="small" (click)="recordSpare()" [disabled]="!canSpare() || inputLocked()"> / </ion-button>
-  <ion-button size="small" (click)="recordGutter()" [disabled]="inputLocked()"> - </ion-button>
-</ng-template>

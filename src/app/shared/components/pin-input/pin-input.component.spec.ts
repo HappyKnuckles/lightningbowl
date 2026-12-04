@@ -35,13 +35,6 @@ describe('PinInputComponent', () => {
    */
   const isDisabled = (el: HTMLElement): boolean => (el as HTMLElement & { disabled?: boolean }).disabled === true;
 
-  /** The shortcut buttons ("X", "/", "-"), wherever the template outlet put them. */
-  const shortcutButton = (label: string): HTMLElement => {
-    const button = Array.from(host().querySelectorAll<HTMLElement>('ion-button')).find((el) => el.textContent?.trim() === label);
-    if (!button) throw new Error(`No shortcut button rendered for "${label}"`);
-    return button;
-  };
-
   beforeEach(async () => {
     arsenal.set([]);
     saveBallsToArsenal.mockReset().mockResolvedValue([]);
@@ -179,6 +172,62 @@ describe('PinInputComponent', () => {
       expect(pins.find((pin) => pin.number === 5)?.active).toBe(true);
       expect(pins.find((pin) => pin.number === 1)?.active).toBe(false);
       expect(pinButton(5).classList).toContain('active');
+    });
+  });
+
+  describe('readout', () => {
+    const readoutText = (): string | undefined => host().querySelector('.throw-readout')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it('shows the leave and how many pins go down before the ball is confirmed', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      fixture.componentRef.setInput('pinsLeftStanding', [4, 6, 7, 8, 9, 10]);
+      component.togglePin(4);
+      component.togglePin(9);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('Leave 6 · 7 · 8 · 10 2 down');
+    });
+
+    it('tags a split left on a full rack', () => {
+      fixture.componentRef.setInput('selectHitPins', false);
+      component.togglePin(7);
+      component.togglePin(10);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('Leave 7 · 10 8 down Split');
+    });
+
+    it('calls a full rack with nothing left a strike', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      for (const pin of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) component.togglePin(pin);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('Strike 10 down');
+    });
+
+    it('counts the pins when the leave is too long to list', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      component.togglePin(1);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('9 standing 1 down');
+    });
+
+    it('says what confirming records before the first tap', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      fixture.detectChanges();
+      expect(readoutText()).toBe('Miss 0 down');
+
+      fixture.componentRef.setInput('selectHitPins', false);
+      fixture.detectChanges();
+      expect(readoutText()).toBe('Strike 10 down');
+    });
+
+    it('shows only the tick once the game is complete', () => {
+      fixture.componentRef.setInput('inputLocked', true);
+      fixture.detectChanges();
+
+      expect(readoutText()).toBe('');
     });
   });
 
@@ -358,14 +407,43 @@ describe('PinInputComponent', () => {
       expect(emitted).toEqual([]);
     });
 
-    it('disables the shortcuts the frame does not allow', () => {
-      expect(isDisabled(shortcutButton('X'))).toBe(true);
-      expect(isDisabled(shortcutButton('/'))).toBe(true);
+    it('offers only the shortcut an empty confirm does not cover', () => {
+      const shortcut = (): HTMLElement => host().querySelector<HTMLElement>('.shortcut-btn')!;
 
+      fixture.componentRef.setInput('selectHitPins', true);
+      fixture.componentRef.setInput('canStrike', true);
+      fixture.detectChanges();
+      expect(shortcut().textContent?.trim()).toBe('X');
+
+      fixture.componentRef.setInput('canStrike', false);
+      fixture.componentRef.setInput('canSpare', true);
+      fixture.detectChanges();
+      expect(shortcut().textContent?.trim()).toBe('/');
+
+      // Tapping the pins left standing, an empty confirm is the strike or spare; the shortcut is the gutter.
+      fixture.componentRef.setInput('selectHitPins', false);
+      fixture.detectChanges();
+      expect(shortcut().textContent?.trim()).toBe('-');
+    });
+
+    it('records the shortcut on offer', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
       fixture.componentRef.setInput('canStrike', true);
       fixture.detectChanges();
 
-      expect(isDisabled(shortcutButton('X'))).toBe(false);
+      const emitted: ThrowConfirmedEvent[] = [];
+      component.throwConfirmed.subscribe((event) => emitted.push(event));
+      host().querySelector<HTMLElement>('.shortcut-btn')!.click();
+
+      expect(emitted).toEqual([{ pinsKnockedDown: PINS }]);
+    });
+
+    it('disables the shortcut when the frame allows neither strike nor spare', () => {
+      fixture.componentRef.setInput('selectHitPins', true);
+      fixture.detectChanges();
+
+      expect(component.shortcut()).toBeUndefined();
+      expect(isDisabled(host().querySelector<HTMLElement>('.shortcut-btn')!)).toBe(true);
     });
   });
 
@@ -375,10 +453,19 @@ describe('PinInputComponent', () => {
       component.throwConfirmed.subscribe((event) => emitted.push(event));
 
       component.togglePin(2);
-      component.clearSelectedPins();
+      host().querySelector<HTMLElement>('.clear-btn')!.click();
 
       expect(component.selectedPins()).toEqual([]);
       expect(emitted).toEqual([]);
+    });
+
+    it('disables clear while nothing is tapped', () => {
+      fixture.detectChanges();
+      expect(isDisabled(host().querySelector<HTMLElement>('.clear-btn')!)).toBe(true);
+
+      component.togglePin(2);
+      fixture.detectChanges();
+      expect(isDisabled(host().querySelector<HTMLElement>('.clear-btn')!)).toBe(false);
     });
 
     it('drops the selection and asks the parent to undo', () => {
@@ -426,41 +513,35 @@ describe('PinInputComponent', () => {
     });
   });
 
-  describe('sheet layout', () => {
-    /** The `.quick-actions` row that holds the "X" / "/" / "-" shortcuts. */
-    const shortcutRowIndex = (): number => {
-      const rows = Array.from(host().querySelectorAll<HTMLElement>('.quick-actions'));
-      return rows.findIndex((row) => Array.from(row.querySelectorAll('ion-button')).some((el) => el.textContent?.trim() === 'X'));
-    };
+  describe('layout', () => {
+    it('puts clear and undo in the corner beside the rack, in either layout', () => {
+      for (const sheet of [false, true]) {
+        fixture.componentRef.setInput('sheet', sheet);
+        fixture.detectChanges();
 
-    it('keeps everything in the single row below the deck inline', () => {
-      expect(host().querySelector('.pin-input-container')!.classList).not.toContain('sheet');
-      expect(host().querySelectorAll('.quick-actions').length).toBe(1);
-      expect(shortcutRowIndex()).toBe(0);
+        expect(host().querySelector('.pin-input-container')!.classList.contains('sheet')).toBe(sheet);
+        expect(host().querySelector('.pin-deck > .clear-btn')).not.toBeNull();
+        expect(host().querySelector('.pin-deck > .undo-btn')).not.toBeNull();
+      }
     });
 
-    it('lifts the shortcuts into their own row above the deck as a sheet', () => {
-      fixture.componentRef.setInput('sheet', true);
-      fixture.detectChanges();
+    it('lines up the shortcut, the readout and confirm in one row below the rack', () => {
+      const row = host().querySelector('.pin-input-container > .throw-row');
+      const classes = Array.from(row?.children ?? []).map((el) => el.classList[0]);
 
-      const rows = host().querySelectorAll<HTMLElement>('.quick-actions');
-
-      expect(host().querySelector('.pin-input-container')!.classList).toContain('sheet');
-      expect(rows.length).toBe(2);
-      expect(shortcutRowIndex()).toBe(0);
-      expect(rows[0].compareDocumentPosition(host().querySelector('.pin-deck')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(classes).toEqual(['shortcut-btn', 'throw-readout', 'confirm-btn']);
+      expect(host().querySelector('.pin-deck')!.compareDocumentPosition(row!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('renders the shortcuts exactly once in either layout', () => {
-      const shortcutCount = (): number =>
-        Array.from(host().querySelectorAll<HTMLElement>('ion-button')).filter((el) => ['X', '/', '-'].includes(el.textContent?.trim() ?? '')).length;
+    it('confirms the throw from the confirm button', () => {
+      const emitted: ThrowConfirmedEvent[] = [];
+      component.throwConfirmed.subscribe((event) => emitted.push(event));
 
-      expect(shortcutCount()).toBe(3);
-
-      fixture.componentRef.setInput('sheet', true);
+      component.togglePin(1);
       fixture.detectChanges();
+      host().querySelector<HTMLElement>('.confirm-btn')!.click();
 
-      expect(shortcutCount()).toBe(3);
+      expect(emitted).toEqual([{ pinsKnockedDown: [1] }]);
     });
 
     it('drives the same throws from the sheet layout', () => {

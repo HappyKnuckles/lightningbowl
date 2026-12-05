@@ -52,28 +52,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-
-  // On a wide screen the side buttons stay next to the rack instead of drifting to the edges.
   max-width: 400px;
-
-  // Flank the back row: stats left of the 7, ball right of the 10.
-  .stats-btn,
-  .ball-selector-corner {
-    position: absolute;
-    top: 30px;
-    transform: translateY(-50%);
-  }
-
-  .stats-btn {
-    left: 0;
-  }
-
-  .ball-selector-corner {
-    right: 0;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
 }
 
 .selected-ball-thumb {
@@ -92,13 +71,31 @@
   --max-height: auto;
 }
 
+.rack-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+
+  .stats-btn {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .ball-selector-corner {
+    grid-column: 3;
+    justify-self: end;
+    display: flex;
+  }
+}
+
 .pin-row {
+  grid-column: 2;
   display: flex;
   justify-content: center;
   gap: 12px;
 }
 
-// The tap target is the whole button; the pin is drawn inside it.
 .pin-body {
   position: relative;
   display: block;
@@ -126,7 +123,6 @@
   }
 }
 
-// The number sits on the belly and stays upright when the pin tips over.
 .pin-number {
   position: absolute;
   top: 30px;
@@ -162,8 +158,6 @@
     contain: none;
   }
 
-  // Goes down with this ball: tipped over, a light outline and fill. Translucent white reads on every
-  // theme's background, the gray one included.
   .pin-body {
     transform: rotate(-28deg) scale(0.88);
   }
@@ -183,7 +177,6 @@
     fill: rgb(255 255 255 / 30%);
   }
 
-  // Still standing after this ball: upright and lit, with the neck stripes.
   &.active {
     .pin-body {
       transform: none;
@@ -206,7 +199,6 @@
     }
   }
 
-  // Down from an earlier ball: a dashed outline without a number.
   &.knocked-down {
     opacity: 1;
 
@@ -248,18 +240,13 @@
   --color: var(--ion-color-primary);
 }
 
-// In the corner the triangle leaves free beside its narrow end, under the ball button.
-.corner-btn {
+.corner-actions {
   position: absolute;
   right: 0;
-}
-
-.clear-btn {
-  bottom: 56px;
-}
-
-.undo-btn {
   bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .throw-row {
@@ -275,7 +262,6 @@
   font-weight: 700;
 }
 
-// The only filled button below the rack.
 .confirm-btn ion-icon {
   font-size: 1.375rem;
 }

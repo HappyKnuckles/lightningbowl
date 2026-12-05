@@ -520,8 +520,8 @@ describe('PinInputComponent', () => {
         fixture.detectChanges();
 
         expect(host().querySelector('.pin-input-container')!.classList.contains('sheet')).toBe(sheet);
-        expect(host().querySelector('.pin-deck > .clear-btn')).not.toBeNull();
-        expect(host().querySelector('.pin-deck > .undo-btn')).not.toBeNull();
+        expect(host().querySelector('.pin-deck > .corner-actions > .clear-btn')).not.toBeNull();
+        expect(host().querySelector('.pin-deck > .corner-actions > .undo-btn')).not.toBeNull();
       }
     });
 

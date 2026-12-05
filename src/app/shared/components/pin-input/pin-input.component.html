@@ -1,58 +1,62 @@
 <div class="pin-input-container" [class.sheet]="sheet()">
   <div class="pin-deck">
-    @if (showStatsButton()) {
-      <ion-button class="stats-btn" [disabled]="!statsEnabled()" fill="clear" size="small" (click)="statsClick.emit()">
-        <ion-icon slot="icon-only" name="bar-chart-outline"></ion-icon>
-      </ion-button>
-    }
-    @if (showBallSelector()) {
-      <div class="ball-selector-corner">
-        <ion-button class="ball-icon-button" fill="clear" size="small" (click)="openBallSelector()">
-          @if (selectedBallThumbnail(); as thumbnail) {
-            <img slot="icon-only" class="selected-ball-thumb" [src]="thumbnail" [alt]="selectedBallDisplayName() + ' thumbnail'" />
-          } @else {
-            <ion-icon slot="icon-only" name="bowling-ball-outline"></ion-icon>
-          }
-        </ion-button>
-      </div>
-    }
-
-    @for (row of pinRows(); track $index) {
-      <div class="pin-row">
-        @for (pin of row; track pin.number) {
-          <ion-button
-            class="pin"
-            [class.active]="pin.active"
-            [class.knocked-down]="pin.knockedDown"
-            [disabled]="pin.disabled"
-            (click)="togglePin(pin.number)">
-            <span class="pin-body">
-              <svg class="pin-shape" viewBox="0 0 40 64" aria-hidden="true">
-                <path
-                  class="pin-fill"
-                  d="M20 1C25.5 1 28.5 5 28.5 10.5C28.5 15 26 18 25.3 22C25 25 30 29 34.5 35C38.5 40.5 38.5 48 36 54C34.5 58 32 61 30 64L10 64C8 61 5.5 58 4 54C1.5 48 1.5 40.5 5.5 35C10 29 15 25 14.7 22C14 18 11.5 15 11.5 10.5C11.5 5 14.5 1 20 1Z" />
-                <rect class="pin-stripe" x="14.3" y="18" width="11.4" height="1.8" />
-                <rect class="pin-stripe" x="14.7" y="21.6" width="10.6" height="1.8" />
-              </svg>
-              <span class="pin-number">{{ pin.number }}</span>
-            </span>
+    <!-- Each line of the rack is three columns; the back row has stats on its left and the ball on its right. -->
+    @for (row of pinRows(); track $index; let first = $first) {
+      <div class="rack-line">
+        @if (first && showStatsButton()) {
+          <ion-button class="stats-btn" [disabled]="!statsEnabled()" fill="clear" size="small" (click)="statsClick.emit()">
+            <ion-icon slot="icon-only" name="bar-chart-outline"></ion-icon>
           </ion-button>
+        }
+        <div class="pin-row">
+          @for (pin of row; track pin.number) {
+            <ion-button
+              class="pin"
+              [class.active]="pin.active"
+              [class.knocked-down]="pin.knockedDown"
+              [disabled]="pin.disabled"
+              (click)="togglePin(pin.number)">
+              <span class="pin-body">
+                <svg class="pin-shape" viewBox="0 0 40 64" aria-hidden="true">
+                  <path
+                    class="pin-fill"
+                    d="M20 1C25.5 1 28.5 5 28.5 10.5C28.5 15 26 18 25.3 22C25 25 30 29 34.5 35C38.5 40.5 38.5 48 36 54C34.5 58 32 61 30 64L10 64C8 61 5.5 58 4 54C1.5 48 1.5 40.5 5.5 35C10 29 15 25 14.7 22C14 18 11.5 15 11.5 10.5C11.5 5 14.5 1 20 1Z" />
+                  <rect class="pin-stripe" x="14.3" y="18" width="11.4" height="1.8" />
+                  <rect class="pin-stripe" x="14.7" y="21.6" width="10.6" height="1.8" />
+                </svg>
+                <span class="pin-number">{{ pin.number }}</span>
+              </span>
+            </ion-button>
+          }
+        </div>
+        @if (first && showBallSelector()) {
+          <div class="ball-selector-corner">
+            <ion-button class="ball-icon-button" fill="clear" size="small" (click)="openBallSelector()">
+              @if (selectedBallThumbnail(); as thumbnail) {
+                <img slot="icon-only" class="selected-ball-thumb" [src]="thumbnail" [alt]="selectedBallDisplayName() + ' thumbnail'" />
+              } @else {
+                <ion-icon slot="icon-only" name="bowling-ball-outline"></ion-icon>
+              }
+            </ion-button>
+          </div>
         }
       </div>
     }
 
     <!-- Clear and undo, the two ways to take something back, share the corner beside the narrow end. -->
-    <ion-button
-      class="clear-btn round-btn corner-btn"
-      fill="outline"
-      aria-label="Clear selection"
-      [disabled]="!hasSelection() || inputLocked()"
-      (click)="clearSelectedPins()">
-      <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
-    </ion-button>
-    <ion-button class="undo-btn round-btn corner-btn" fill="outline" aria-label="Undo last throw" [disabled]="!canUndo()" (click)="undoLastThrow()">
-      <ion-icon slot="icon-only" name="arrow-undo-outline"></ion-icon>
-    </ion-button>
+    <div class="corner-actions">
+      <ion-button
+        class="clear-btn round-btn"
+        fill="outline"
+        aria-label="Clear selection"
+        [disabled]="!hasSelection() || inputLocked()"
+        (click)="clearSelectedPins()">
+        <ion-icon slot="icon-only" name="close-circle-outline"></ion-icon>
+      </ion-button>
+      <ion-button class="undo-btn round-btn" fill="outline" aria-label="Undo last throw" [disabled]="!canUndo()" (click)="undoLastThrow()">
+        <ion-icon slot="icon-only" name="arrow-undo-outline"></ion-icon>
+      </ion-button>
+    </div>
   </div>
 
   <!-- The shortcut, what confirming records, and confirm, in one line. -->

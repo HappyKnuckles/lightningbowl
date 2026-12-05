@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ModalController } from '@ionic/angular/standalone';
+import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';

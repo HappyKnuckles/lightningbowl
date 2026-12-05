@@ -7,7 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import Fuse from 'fuse.js';
 import { debounceTime } from 'rxjs';
 import { ImpactStyle } from '@capacitor/haptics';
-import { InfiniteScrollCustomEvent, RefresherCustomEvent } from '@ionic/angular';
+import { InfiniteScrollCustomEvent, RefresherCustomEvent } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -34,7 +34,7 @@ import {
   IonMenuButton,
   IonToolbar,
   ModalController,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   add,

@@ -16,6 +16,7 @@ import { sortGameHistoryByDate } from '../../utils/sort-utils/sort.utils';
 import { ToastService } from '../toast/toast.service';
 import { ballKey } from 'src/app/core/utils/ball-utils/stored-ball.utils';
 import { patternTitleKey } from 'src/app/core/utils/pattern-utils/known-pattern.utils';
+import { mapWithConcurrency } from 'src/app/core/utils/async-utils/concurrency.utils';
 
 interface GameRow {
   pk: number;
@@ -277,19 +278,16 @@ export class PinpalService {
     const unknown = unique.filter((name) => !knownNames.has(name.toLowerCase()));
     if (unknown.length === 0 || this.networkService.isOffline) return known;
 
-    const found: Ball[] = [];
-    let next = 0;
-    const worker = async () => {
-      while (next < unknown.length) {
-        const name = unknown[next++];
+    const found = (
+      await mapWithConcurrency(unknown, PinpalService.SEARCH_CONCURRENCY, async (name) => {
         try {
-          found.push(...(await this.ballService.findBallsByText(name, undefined, 10)));
+          return await this.ballService.findBallsByText(name, undefined, 10);
         } catch (error) {
           console.warn(`PinPal import: ball search for "${name}" failed`, error);
+          return [];
         }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(PinpalService.SEARCH_CONCURRENCY, unknown.length) }, worker));
+      })
+    ).flat();
 
     const seen = new Set(known.map(ballKey));
     return [...known, ...found.filter((b) => !seen.has(ballKey(b)))];
@@ -303,20 +301,13 @@ export class PinpalService {
     const unknown = unique.filter((name) => !knownTitles.has(patternTitleKey(name)));
     if (unknown.length === 0 || this.networkService.isOffline) return known;
 
-    const found: string[] = [];
-    let next = 0;
-    const worker = async () => {
-      while (next < unknown.length) {
-        const name = unknown[next++];
-        try {
-          const { items } = await this.patternService.findPatternsPage(name, 0);
-          found.push(...items.slice(0, PinpalService.PATTERN_CANDIDATES).map((pattern) => pattern.title));
-        } catch (error) {
-          console.warn(`PinPal import: pattern search for "${name}" failed`, error);
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(PinpalService.SEARCH_CONCURRENCY, unknown.length) }, worker));
+    // findPatternsPage never throws: a failed search just finds nothing
+    const found = (
+      await mapWithConcurrency(unknown, PinpalService.SEARCH_CONCURRENCY, async (name) => {
+        const { items } = await this.patternService.findPatternsPage(name, 0);
+        return items.slice(0, PinpalService.PATTERN_CANDIDATES).map((pattern) => pattern.title);
+      })
+    ).flat();
     return [...new Set([...known, ...found])];
   }
 

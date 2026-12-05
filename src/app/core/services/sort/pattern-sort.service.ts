@@ -22,19 +22,13 @@ export class PatternSortService {
     { field: PatternSortField.VOLUME, direction: SortDirection.DESC, label: 'Volume (High to Low)' },
   ];
 
+  /** Sorts the given patterns; with `favoritesFirst`, the favorites among them come first. */
   sortPatterns(patterns: PatternSummary[], sortOption: PatternSortOption, favoritesFirst = false): PatternSummary[] {
-    if (!favoritesFirst) {
-      return [...patterns];
-    }
+    const sorted = this.applySortToPatterns([...patterns], sortOption);
+    if (!favoritesFirst) return sorted;
 
-    const favoritePatterns = this.favoritesService.getFavoritePatterns();
-    const favoriteIds = new Set(favoritePatterns.map((p) => p.id));
-
-    const nonFavoritePatterns = patterns.filter((pattern) => !favoriteIds.has(pattern.id));
-
-    const sortedFavorites = this.applySortToPatterns([...favoritePatterns], sortOption);
-
-    return [...sortedFavorites, ...nonFavoritePatterns];
+    const isFavorite = (pattern: PatternSummary) => this.favoritesService.isFavorite(pattern.id);
+    return [...sorted.filter(isFavorite), ...sorted.filter((pattern) => !isFavorite(pattern))];
   }
 
   private applySortToPatterns(patterns: PatternSummary[], sortOption: PatternSortOption): PatternSummary[] {

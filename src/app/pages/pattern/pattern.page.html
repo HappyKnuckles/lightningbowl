@@ -25,6 +25,7 @@
       historyKey="patterns"
       #search="appSearchHistory"
       [value]="searchTerm()"
+      [disabled]="searchDisabled()"
       (ionInput)="searchPatterns($event)"
       placeholder="Search for a pattern"
       showCancelButton="focus"
@@ -93,7 +94,7 @@
       </ion-card>
     }
   } @else {
-    @if (patterns().length <= 0) {
+    @if (displayedPatterns().length === 0) {
       <ion-text class="no-game-text"> No patterns found! </ion-text>
     } @else {
       @for (pattern of displayedPatterns(); track pattern.id; let i = $index) {
@@ -184,8 +185,8 @@
         </ion-card>
       }
     }
-    @if (hasMoreData) {
-      <ion-infinite-scroll threshold="100px" (ionInfinite)="loadPatterns($event)">
+    @if (hasMoreData()) {
+      <ion-infinite-scroll threshold="100px" (ionInfinite)="loadMore($event)">
         <ion-infinite-scroll-content loadingSpinner="crescent" loadingText="Loading more patterns..."></ion-infinite-scroll-content>
       </ion-infinite-scroll>
     }

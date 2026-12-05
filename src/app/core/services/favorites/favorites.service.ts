@@ -1,9 +1,10 @@
 import { inject, Injectable, signal, Signal } from '@angular/core';
 import { Ball } from '../../models/ball.model';
-import { PatternSummary } from '../../models/pattern.model';
+import { Pattern, PatternSummary } from '../../models/pattern.model';
 import { BallService } from '../ball/ball.service';
 import { PatternService } from '../pattern/pattern.service';
 import { patternIdFromUrl, withPatternId } from '../../utils/pattern-utils/pattern-id.utils';
+import { toPatternSummary } from '../../utils/pattern-utils/known-pattern.utils';
 import { ballKey as keyOf, SavedBall, toStoredBall } from '../../utils/ball-utils/stored-ball.utils';
 
 @Injectable({
@@ -41,7 +42,7 @@ export class FavoritesService {
       currentFavorites.delete(pattern.id);
       isFavorited = false;
     } else {
-      currentFavorites.set(pattern.id, pattern);
+      currentFavorites.set(pattern.id, toPatternSummary(pattern));
       isFavorited = true;
     }
 
@@ -49,24 +50,6 @@ export class FavoritesService {
     this.saveFavoritesToStorage();
 
     return isFavorited;
-  }
-
-  addFavorite(pattern: PatternSummary): void {
-    const currentFavorites = new Map(this._favoritePatterns());
-    currentFavorites.set(pattern.id, pattern);
-    this._favoritePatterns.set(currentFavorites);
-    this.saveFavoritesToStorage();
-  }
-
-  removeFavorite(patternId: string): void {
-    const currentFavorites = new Map(this._favoritePatterns());
-    currentFavorites.delete(patternId);
-    this._favoritePatterns.set(currentFavorites);
-    this.saveFavoritesToStorage();
-  }
-
-  getFavoritePatternIds(): string[] {
-    return Array.from(this._favoritePatterns().keys());
   }
 
   getFavoritePatterns(): PatternSummary[] {
@@ -145,9 +128,14 @@ export class FavoritesService {
           // Old format — return URLs for async migration
           return parsed as string[];
         } else if (typeof parsed[0] === 'object' && parsed[0] !== null) {
-          // Saved before the API sent ids, they have only their url; the id comes from it.
-          const map = new Map<string, PatternSummary>((parsed as PatternSummary[]).map(withPatternId).map((p) => [p.id, p]));
-          this._favoritePatterns.set(map);
+          // Saved before the API sent ids, they have only their url (the id comes from it) and still carry their oil rows.
+          const saved = parsed as Partial<Pattern>[];
+          const summaries = saved.map((p) => toPatternSummary(withPatternId(p)));
+          this._favoritePatterns.set(new Map(summaries.map((p) => [p.id, p])));
+          // rewrite them once in the new shape (only this key: the ball favorites aren't loaded yet)
+          if (saved.some((p) => !p.id || p.forwards_data || p.reverse_data)) {
+            localStorage.setItem('favoritePatterns', JSON.stringify(summaries));
+          }
         }
       }
     } catch (error) {
@@ -182,7 +170,7 @@ export class FavoritesService {
   private async migrateOldPatternFavorites(urls: string[]): Promise<void> {
     const results = await Promise.all(urls.map((url) => this.patternService.getPatternData(patternIdFromUrl(url))));
     const valid = results.filter((p) => !!p.id);
-    this._favoritePatterns.set(new Map(valid.map((p) => [p.id, p])));
+    this._favoritePatterns.set(new Map(valid.map((p) => [p.id, toPatternSummary(p)])));
     this.saveFavoritesToStorage();
   }
 

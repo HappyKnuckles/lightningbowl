@@ -9,58 +9,74 @@ import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { NetworkService } from 'src/app/core/services/network/network.service';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
-import { PatternSortService } from 'src/app/core/services/sort/pattern-sort.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
+import { makePattern } from 'src/testing/fixtures';
 import { PatternPage } from './pattern.page';
 import { createSpyObj } from '../../../testing/spy-obj';
+
+const summary = (n: number, overrides: Partial<Pattern> = {}): PatternSummary => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { forwards_data, reverse_data, ...rest } = makePattern({ id: `u${n}`, url: `u${n}`, title: `Pattern ${n}`, ...overrides });
+  return rest;
+};
+const page = (total: number, from: number, count: number) => ({
+  total,
+  patterns: Array.from({ length: count }, (_, i) => summary(from + i)),
+});
+const search = (value: string) => new CustomEvent('ionInput', { detail: { value } });
 
 describe('PatternPage', () => {
   let component: PatternPage;
   let fixture: ComponentFixture<PatternPage>;
   let myPatterns: ReturnType<typeof signal<Partial<Pattern>[]>>;
+  let knownPatterns: ReturnType<typeof signal<PatternSummary[]>>;
+  let online: ReturnType<typeof signal<boolean>>;
   let patternService: ReturnType<typeof createSpyObj<PatternService>>;
 
   beforeEach(async () => {
     myPatterns = signal<Partial<Pattern>[]>([]);
-    const mockPatternsStore = { myPatterns };
-    const patternServiceSpy = createSpyObj<PatternService>(['getPatterns', 'searchPattern', 'getPatternData']);
-    patternService = patternServiceSpy;
-    const toastServiceSpy = createSpyObj(['showToast']);
-    const loadingServiceSpy = createSpyObj(['setLoading']);
-    const hapticServiceSpy = createSpyObj(['vibrate']);
-    const sortServiceSpy = createSpyObj(['sortPatterns'], {
-      PATTERN_SORT_OPTIONS: [{ field: 'title', direction: 'asc', label: 'Title (A-Z)' }],
-      BEST_MATCH_OPTION: { field: 'relevance', direction: 'desc', label: 'Best Match' },
-    });
-    const networkServiceSpy = createSpyObj([], { isOffline: false, isOnline: true });
-    const favoritesServiceSpy = createSpyObj(['toggleFavorite', 'isFavorite'], {
-      favoritePatterns: signal(new Map([['fav-1', { id: 'fav-1', url: 'fav-1', title: 'Favorite' }]])),
-    });
-    const analyticsServiceSpy = createSpyObj(['trackEvent', 'trackPatternLookup']);
+    knownPatterns = signal<PatternSummary[]>([]);
+    online = signal(true);
+    patternService = createSpyObj<PatternService>(['searchPatterns', 'getPatternData']);
+    patternService.searchPatterns.mockResolvedValue(page(0, 1, 0));
+    const favoriteIds = new Set(['fav-1']);
 
     await TestBed.configureTestingModule({
       imports: [PatternPage],
       providers: [
-        { provide: PatternService, useValue: patternServiceSpy },
-        { provide: PatternsStore, useValue: mockPatternsStore },
-        { provide: ToastService, useValue: toastServiceSpy },
-        { provide: LoadingService, useValue: loadingServiceSpy },
-        { provide: HapticService, useValue: hapticServiceSpy },
-        { provide: PatternSortService, useValue: sortServiceSpy },
-        { provide: NetworkService, useValue: networkServiceSpy },
-        { provide: FavoritesService, useValue: favoritesServiceSpy },
-        { provide: AnalyticsService, useValue: analyticsServiceSpy },
+        { provide: PatternService, useValue: patternService },
+        { provide: PatternsStore, useValue: { myPatterns, knownPatterns } },
+        { provide: ToastService, useValue: createSpyObj(['showToast']) },
+        { provide: LoadingService, useValue: { isLoading: signal(false) } },
+        { provide: HapticService, useValue: createSpyObj(['vibrate']) },
+        {
+          provide: NetworkService,
+          useValue: {
+            get isOnline() {
+              return online();
+            },
+            get isOffline() {
+              return !online();
+            },
+          },
+        },
+        {
+          provide: FavoritesService,
+          useValue: {
+            favoritePatterns: signal(new Map([['fav-1', summary(1, { id: 'fav-1' })]])),
+            isFavorite: (id: string) => favoriteIds.has(id),
+            toggleFavorite: vi.fn(),
+          },
+        },
+        { provide: AnalyticsService, useValue: createSpyObj(['trackEvent', 'trackPatternLookup']) },
         ModalController,
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PatternPage);
     component = fixture.componentInstance;
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    component.content = { scrollToTop: vi.fn() } as never;
   });
 
   it("builds search suggestions from the bowler's pattern titles", () => {
@@ -71,78 +87,121 @@ describe('PatternPage', () => {
     expect(component.searchSuggestions()).toEqual(['PBA Shark', 'PBA Cheetah 35']);
   });
 
-  describe('loading the list from the API', () => {
-    const summary = (n: number): PatternSummary => ({ id: `u${n}`, url: `u${n}`, title: `Pattern ${n}` }) as PatternSummary;
-    const page = (total: number, from: number, count: number) => ({
-      total,
-      patterns: Array.from({ length: count }, (_, i) => summary(from + i)),
+  describe('online: the API searches, sorts and pages', () => {
+    it('reloads the list when the search changes', async () => {
+      fixture.detectChanges();
+      component.searchPatterns(search('shark'));
+      fixture.detectChanges();
+
+      await vi.waitFor(() =>
+        expect(patternService.searchPatterns).toHaveBeenLastCalledWith({
+          page: 1,
+          search: 'shark',
+          sortField: 'relevance',
+          sortDirection: 'desc',
+          favorites: [],
+        }),
+      );
     });
 
-    beforeEach(() => {
-      component.content = { scrollToTop: vi.fn() } as never;
-    });
+    it('loads more pages for the same query, and knows when all matches are there', async () => {
+      patternService.searchPatterns.mockResolvedValueOnce(page(3, 1, 2)).mockResolvedValueOnce(page(3, 3, 1));
+      component.searchTerm.set('shark');
 
-    it('searches page by page, and knows when all matches are there', async () => {
-      patternService.getPatterns.mockResolvedValueOnce(page(3, 1, 2)).mockResolvedValueOnce(page(3, 3, 1));
-
-      await component.searchPatterns(new CustomEvent('ionInput', { detail: { value: 'shark' } }));
-      expect(patternService.getPatterns).toHaveBeenLastCalledWith(1, false, 'relevance', 'desc', 'shark', []);
-      expect(component.hasMoreData).toBe(true);
+      await component.loadFirstPage();
+      expect(component.hasMoreData()).toBe(true);
 
       const complete = vi.fn();
-      // past the guard against infinite scroll firing twice in a row
-      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
-      await component.loadPatterns({ target: { complete } } as never);
-      now.mockRestore();
-      expect(patternService.getPatterns).toHaveBeenLastCalledWith(2, false, 'relevance', 'desc', 'shark', []);
-      expect(component.patterns().map((p) => p.id)).toEqual(['u1', 'u2', 'u3']);
-      expect(component.hasMoreData).toBe(false);
+      await component.loadMore({ target: { complete } } as never);
+      expect(patternService.searchPatterns).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, search: 'shark' }));
+      expect(component.displayedPatterns().map((p) => p.id)).toEqual(['u1', 'u2', 'u3']);
+      expect(component.hasMoreData()).toBe(false);
       expect(complete).toHaveBeenCalled();
     });
 
-    it('drops an answer that comes in after a newer search', async () => {
+    it('drops an answer that comes in after a newer query', async () => {
       let answerOld!: (value: ReturnType<typeof page>) => void;
-      patternService.getPatterns.mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve))).mockResolvedValueOnce(page(1, 9, 1));
+      patternService.searchPatterns.mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve))).mockResolvedValueOnce(page(1, 9, 1));
 
-      const old = component.searchPatterns(new CustomEvent('ionInput', { detail: { value: 'sh' } }));
-      await component.searchPatterns(new CustomEvent('ionInput', { detail: { value: 'shark' } }));
+      const old = component.loadFirstPage();
+      await component.loadFirstPage();
       answerOld(page(50, 1, 50));
       await old;
 
       expect(component.patterns().map((p) => p.id)).toEqual(['u9']);
     });
 
-    it('sorts a search by best match, and goes back to the previous sort when it is cleared', async () => {
-      patternService.getPatterns.mockResolvedValue(page(1, 1, 1));
+    it('sorts a search by best match, and goes back to the previous sort when it is cleared', () => {
       component.currentSortOption.set({ field: 'distance', direction: 'desc', label: 'Distance (High to Low)' } as never);
 
-      await component.searchPatterns(new CustomEvent('ionInput', { detail: { value: 'shark' } }));
+      component.searchPatterns(search('shark'));
       expect(component.currentSortOption().label).toBe('Best Match');
       expect(component.sortOptions()[0].label).toBe('Best Match');
 
-      await component.searchPatterns(new CustomEvent('ionInput', { detail: { value: '' } }));
+      component.searchPatterns(search(''));
       expect(component.currentSortOption().label).toBe('Distance (High to Low)');
-      expect(patternService.getPatterns).toHaveBeenLastCalledWith(1, false, 'distance', 'desc', '', []);
-      expect(component.sortOptions().map((o) => o.label)).toEqual(['Title (A-Z)']);
+      expect(component.sortOptions().some((o) => o.label === 'Best Match')).toBe(false);
     });
 
-    it('asks the API to put the favorites first', async () => {
-      patternService.getPatterns.mockResolvedValue(page(1, 1, 1));
+    it('asks the API to put the favorites first, also while searching', async () => {
+      await component.loadFirstPage();
+      expect(patternService.searchPatterns).toHaveBeenLastCalledWith(expect.objectContaining({ favorites: [] }));
 
       component.onFavoritesFirstChange(true);
-      await vi.waitFor(() => expect(patternService.getPatterns).toHaveBeenCalled());
+      component.searchTerm.set('shark');
+      await component.loadFirstPage();
+      expect(patternService.searchPatterns).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'shark', favorites: ['fav-1'] }));
+    });
+  });
 
-      expect(patternService.getPatterns).toHaveBeenLastCalledWith(1, false, 'title', 'asc', '', ['fav-1']);
+  describe('offline: search and sort run over the known patterns', () => {
+    beforeEach(() => {
+      online.set(false);
+      knownPatterns.set([
+        summary(1, { title: 'Shark', distance: '48' }),
+        summary(2, { id: 'fav-1', title: 'Cheetah', distance: '35' }),
+        summary(3, { title: 'Scorpion', distance: '42' }),
+      ]);
     });
 
-    it('loads the oil rows when a pattern is opened', async () => {
-      const full = { ...summary(1), forwards_data: [], reverse_data: [] } as Pattern;
-      patternService.getPatternData.mockResolvedValue(full);
+    it('lists the known patterns sorted, favorites first when asked', () => {
+      expect(component.displayedPatterns().map((p) => p.title)).toEqual(['Cheetah', 'Scorpion', 'Shark']);
 
-      await component.openPattern(summary(1));
-
-      expect(patternService.getPatternData).toHaveBeenCalledWith('u1');
-      expect(component.selectedPatternDetail()).toBe(full);
+      component.favoritesFirst.set(true);
+      component.currentSortOption.set({ field: 'distance', direction: 'desc', label: 'Distance (High to Low)' } as never);
+      expect(component.displayedPatterns().map((p) => p.title)).toEqual(['Cheetah', 'Shark', 'Scorpion']);
+      expect(component.hasMoreData()).toBe(false);
     });
+
+    it('searches them without the API, matching favorites first when asked', () => {
+      knownPatterns.set([
+        summary(1, { title: 'PBA Shark' }),
+        summary(2, { id: 'fav-1', title: 'USBC Shark Modified' }),
+        summary(3, { title: 'Cheetah' }),
+      ]);
+
+      component.searchPatterns(search('shark'));
+      expect(component.displayedPatterns().map((p) => p.title)).toEqual(['PBA Shark', 'USBC Shark Modified']);
+
+      component.favoritesFirst.set(true);
+      expect(component.displayedPatterns().map((p) => p.title)).toEqual(['USBC Shark Modified', 'PBA Shark']);
+      expect(patternService.searchPatterns).not.toHaveBeenCalled();
+    });
+
+    it('disables the search when nothing is known', () => {
+      expect(component.searchDisabled()).toBe(false);
+      knownPatterns.set([]);
+      expect(component.searchDisabled()).toBe(true);
+    });
+  });
+
+  it('loads the oil rows when a pattern is opened', async () => {
+    const full = { ...summary(1), forwards_data: [], reverse_data: [] } as Pattern;
+    patternService.getPatternData.mockResolvedValue(full);
+
+    await component.openPattern(summary(1));
+
+    expect(patternService.getPatternData).toHaveBeenCalledWith('u1');
+    expect(component.selectedPatternDetail()).toBe(full);
   });
 });

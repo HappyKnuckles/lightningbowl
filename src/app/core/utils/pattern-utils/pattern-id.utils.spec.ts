@@ -1,4 +1,4 @@
-import { patternId, patternIdFromUrl, withPatternId } from './pattern-id.utils';
+import { patternIdFromUrl, withPatternId } from './pattern-id.utils';
 
 describe('pattern ids', () => {
   it('takes the GUID that ends a Kegel URL', () => {
@@ -9,7 +9,7 @@ describe('pattern ids', () => {
   });
 
   it('takes the id of a custom pattern, which has no url', () => {
-    expect(patternId({ id: '6f1c2f7e-8a59-4b8e-9d0a-0d1c6d2b9b11', url: null })).toBe('6f1c2f7e-8a59-4b8e-9d0a-0d1c6d2b9b11');
+    expect(withPatternId({ id: '6f1c2f7e-8a59-4b8e-9d0a-0d1c6d2b9b11', url: null }).id).toBe('6f1c2f7e-8a59-4b8e-9d0a-0d1c6d2b9b11');
   });
 
   it("keeps a custom pattern's UUID as it is", () => {
@@ -17,7 +17,7 @@ describe('pattern ids', () => {
   });
 
   it('prefers the id the API sent, and fills it in for patterns saved before', () => {
-    expect(patternId({ id: 'x', url: 'https://patternlibrary.kegel.net/pattern/y' })).toBe('x');
+    expect(withPatternId({ id: 'x', url: 'https://patternlibrary.kegel.net/pattern/y' }).id).toBe('x');
     expect(withPatternId({ url: 'https://patternlibrary.kegel.net/pattern/y', title: 'Y' })).toEqual({
       id: 'y',
       url: 'https://patternlibrary.kegel.net/pattern/y',

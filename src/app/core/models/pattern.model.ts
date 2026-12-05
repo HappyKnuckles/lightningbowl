@@ -50,4 +50,4 @@ export interface Pattern {
 }
 
 /** A pattern as lists get it: everything but the oil rows, which only a pattern's detail has. */
-export type PatternSummary = Omit<Pattern, 'forwards_data' | 'reverse_data'> & { score?: number };
+export type PatternSummary = Omit<Pattern, 'forwards_data' | 'reverse_data'>;

@@ -82,15 +82,10 @@ export async function installBowwwlMocks(page: Page, balls: Ball[]): Promise<voi
   await page.route(/bowwwl\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1x1 }));
 }
 
-/** Mock the pattern API: paged library list + title search. */
+/** Mock the pattern API: paged library list and search, and a pattern's detail. */
 export async function installPatternMocks(page: Page, patterns: Pattern[]): Promise<void> {
-  // Catch-all (lowest priority): a shape that satisfies both list + search readers.
-  await page.route(/pattern\.lightningbowl\.de\/api\//, (route) => json(route, { patterns: [], total: 0, count: 0 }));
-  // The full stripped catalogue drives the facade boot: `allPatterns` gates the
-  // searchbar (`searchDisabled()` is true while empty) and feeds the typeahead.
-  // Its URL carries no query string, so without this it fell to the catch-all
-  // above and the search input stayed [disabled] forever.
-  await page.route(/\/patterns\/all-stripped/, (route) => json(route, { count: patterns.length, patterns }));
+  // Catch-all (lowest priority): an empty list.
+  await page.route(/pattern\.lightningbowl\.de\/api\//, (route) => json(route, { patterns: [], total: 0 }));
   // Library list and search, paged, without the oil rows (as the app asks for them).
   await page.route(/\/patterns\?page=/, (route) => {
     const url = route.request().url();
@@ -104,11 +99,5 @@ export async function installPatternMocks(page: Page, patterns: Pattern[]): Prom
     const key = decodeURIComponent(route.request().url().split('/api/patterns/')[1] ?? '');
     const pattern = patterns.find((p) => p.id === key);
     return pattern ? json(route, pattern) : route.fallback();
-  });
-  // Title search.
-  await page.route(/\/search\?q=/, (route) => {
-    const q = (new URL(route.request().url()).searchParams.get('q') ?? '').toLowerCase();
-    const matched = patterns.filter((p) => p.title.toLowerCase().includes(q));
-    return json(route, { patterns: matched, count: matched.length, query: q, numeric_query: false, threshold: 0 });
   });
 }

@@ -49,7 +49,7 @@ describe('PatternService', () => {
   afterEach(() => http.verify());
 
   it('loads a page of the list without the oil rows', async () => {
-    const result = service.getPatterns(2, false, 'distance', 'desc');
+    const result = service.searchPatterns({ page: 2, sortField: 'distance', sortDirection: 'desc' });
 
     const req = await request('patterns');
     expect(req.request.params.get('page')).toBe('2');
@@ -58,34 +58,29 @@ describe('PatternService', () => {
     expect(req.request.params.get('sort_direction')).toBe('desc');
     expect(req.request.params.get('include_oil')).toBe('false');
     expect(req.request.params.has('q')).toBe(false);
+    expect(req.request.params.has('favorite')).toBe(false);
     req.flush({ total: 120, page: 2, per_page: 50, patterns: [{ url: 'u1', title: 'Badger' }] });
 
     expect(await result).toMatchObject({ total: 120, patterns: [{ title: 'Badger' }] });
   });
 
-  it('searches through the same paged list, and keeps each search page apart', async () => {
-    const first = service.getPatterns(1, false, 'title', 'asc', ' Shark ');
+  it('sends the trimmed search and the favorites to be listed first', async () => {
+    const result = service.searchPatterns({ page: 1, sortField: 'title', sortDirection: 'asc', search: ' Shark ', favorites: ['u2', 'u1'] });
+
     const req = await request('patterns');
     expect(req.request.params.get('q')).toBe('Shark');
+    expect(req.request.params.getAll('favorite')).toEqual(['u2', 'u1']);
     req.flush({ total: 1, patterns: [{ url: 'u2', title: 'Shark' }] });
-    await first;
-
-    // the same search again comes from the cache; the plain list doesn't
-    expect((await service.getPatterns(1, false, 'title', 'asc', 'shark')).patterns[0].title).toBe('Shark');
-    const list = service.getPatterns(1, false, 'title', 'asc');
-    (await request('patterns')).flush({ total: 0, patterns: [] });
-    await list;
+    await result;
   });
 
-  it('sends the favorites to be listed first, and caches that list apart', async () => {
-    const result = service.getPatterns(1, false, 'title', 'asc', '', ['u2', 'u1']);
+  it('gives a picker nothing offline or when the API fails, instead of an error', async () => {
+    const failing = service.findPatternsPage('shark', 0);
+    (await request('patterns')).flush('down', { status: 500, statusText: 'Server Error' });
+    expect(await failing).toEqual({ items: [], hasMore: false });
 
-    const req = await request('patterns');
-    expect(req.request.params.getAll('favorite')).toEqual(['u2', 'u1']);
-    req.flush({ total: 2, patterns: [{ url: 'u2' }, { url: 'u1' }] });
-    await result;
-
-    expect([...store.keys()]).toEqual(['patterns_page_1_title_asc_fav_u1,u2']);
+    network.isOffline = true;
+    expect(await service.findPatternsPage('shark', 0)).toEqual({ items: [], hasMore: false });
   });
 
   it('pages a picker through the list by title, or through the best matches of a search', async () => {

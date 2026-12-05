@@ -23,7 +23,7 @@ test.describe('pattern library (mocked API)', () => {
 
   test("opens a pattern with its oil data, which the list doesn't load", async ({ app }) => {
     const details: string[] = [];
-    app.page.on('request', (r) => /\/api\/patterns\/(?!all-stripped|charts)/.test(r.url()) && details.push(r.url()));
+    app.page.on('request', (r) => /\/api\/patterns\/[^?]+$/.test(r.url()) && details.push(r.url()));
     await app.boot('/tabs/pattern', { mockApi: 'patterns' });
 
     await new PatternPage(app.page).openFirstPattern();

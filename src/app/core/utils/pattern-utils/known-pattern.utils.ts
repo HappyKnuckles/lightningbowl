@@ -5,12 +5,7 @@ export function patternTitleKey(title: string): string {
   return title.trim().toLowerCase();
 }
 
-/** A pattern only known by its title, for a title no known pattern has (yet). */
-export function titleOnlyPattern(title: string): Partial<Pattern> {
-  return { title };
-}
-
-/** Whether this is a real pattern from the API rather than a `titleOnlyPattern`. */
+/** Whether this is a real pattern from the API rather than one only known by its title. */
 export function isResolvedPattern(pattern: Partial<Pattern>): boolean {
   return !!pattern.title && !!pattern.id;
 }

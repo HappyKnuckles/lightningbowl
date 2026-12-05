@@ -94,8 +94,8 @@ describe('FavoritesService', () => {
       const pattern1 = makePattern('pattern-1');
       const pattern2 = makePattern('pattern-2');
 
-      service.addFavorite(pattern1);
-      service.addFavorite(pattern2);
+      service.toggleFavorite(pattern1);
+      service.toggleFavorite(pattern2);
 
       // Create new instance to test persistence
       const newService = TestBed.runInInjectionContext(() => new FavoritesService());
@@ -108,7 +108,7 @@ describe('FavoritesService', () => {
       localStorage.setItem('favoritePatterns', 'invalid-json');
 
       const newService = TestBed.runInInjectionContext(() => new FavoritesService());
-      expect(newService.getFavoritePatternIds()).toEqual([]);
+      expect(newService.getFavoritePatterns()).toEqual([]);
     });
 
     it('keys favorites saved before patterns had ids by the id in their url', () => {
@@ -120,6 +120,30 @@ describe('FavoritesService', () => {
 
       expect(newService.isFavorite('0404b357-cf52-ec11-8c62-000d3a5afd36')).toBe(true);
       expect(newService.getFavoritePatterns()[0].id).toBe('0404b357-cf52-ec11-8c62-000d3a5afd36');
+    });
+
+    it('keeps favorites without their oil rows, and rewrites old ones that have them', () => {
+      localStorage.setItem('favoritePatterns', JSON.stringify([makePattern('old')]));
+
+      const newService = TestBed.runInInjectionContext(() => new FavoritesService());
+      newService.toggleFavorite(makePattern('new'));
+
+      expect(newService.getFavoritePatterns().map((p) => 'forwards_data' in p)).toEqual([false, false]);
+      const stored = JSON.parse(localStorage.getItem('favoritePatterns')!) as Partial<Pattern>[];
+      expect(stored.map((p) => [p.id, 'forwards_data' in p])).toEqual([
+        ['old', false],
+        ['new', false],
+      ]);
+    });
+
+    it('rewriting old pattern favorites leaves the ball favorites alone', () => {
+      localStorage.setItem('favoriteBalls', JSON.stringify([makeBall('ball-1', '15')]));
+      localStorage.setItem('favoritePatterns', JSON.stringify([makePattern('old')]));
+
+      const newService = TestBed.runInInjectionContext(() => new FavoritesService());
+
+      expect(newService.isBallFavorite('ball-1', '15')).toBe(true);
+      expect(JSON.parse(localStorage.getItem('favoriteBalls')!)).toHaveLength(1);
     });
 
     it('loads favorites saved as bare urls by their id', async () => {
@@ -191,13 +215,13 @@ describe('FavoritesService', () => {
     const pattern = makePattern('test-pattern');
     const ball = makeBall('test-ball', '15lb');
 
-    service.addFavorite(pattern);
+    service.toggleFavorite(pattern);
     service.addBallFavorite(ball);
 
     expect(service.isFavorite(pattern.id)).toBe(true);
     expect(service.isBallFavorite(ball.ball_id, ball.core_weight)).toBe(true);
 
-    service.removeFavorite(pattern.id);
+    service.toggleFavorite(pattern);
     expect(service.isFavorite(pattern.id)).toBe(false);
     expect(service.isBallFavorite(ball.ball_id, ball.core_weight)).toBe(true);
   });

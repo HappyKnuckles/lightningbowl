@@ -7,12 +7,7 @@ export function patternIdFromUrl(url: string): string {
   return url.replace(/\/+$/, '').replace(/^.*\//, '');
 }
 
-/** A pattern's id, also for one saved before the API sent ids (it has only its url then). */
-export function patternId(pattern: { id?: string; url?: string | null }): string {
-  return pattern.id || patternIdFromUrl(pattern.url ?? '');
-}
-
 /** The pattern with its id filled in, for patterns saved before the API sent ids. */
 export function withPatternId<T extends { id?: string; url?: string | null }>(pattern: T): T & { id: string } {
-  return { ...pattern, id: patternId(pattern) };
+  return { ...pattern, id: pattern.id || patternIdFromUrl(pattern.url ?? '') };
 }

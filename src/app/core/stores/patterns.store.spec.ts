@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Game } from 'src/app/core/models/game.model';
 import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
 import { CacheService } from 'src/app/core/services/cache/cache.service';
+import { FavoritesService } from 'src/app/core/services/favorites/favorites.service';
 import { NetworkService } from 'src/app/core/services/network/network.service';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { StorageKeys } from 'src/app/core/services/storage/storage-keys';
@@ -25,6 +26,7 @@ describe('PatternsStore', () => {
   let cacheService: SpyObj<CacheService>;
   let games: ReturnType<typeof signal<Game[]>>;
   let online: ReturnType<typeof signal<boolean>>;
+  let favorites: ReturnType<typeof signal<Map<string, PatternSummary>>>;
   /** What the API finds per title; anything else isn't found. */
   let catalog: PatternSummary[];
 
@@ -34,6 +36,7 @@ describe('PatternsStore', () => {
     catalog = [];
     games = signal<Game[]>([]);
     online = signal(true);
+    favorites = signal(new Map<string, PatternSummary>());
 
     patternService = createSpyObj<PatternService>(['findPatternByTitle']);
     patternService.findPatternByTitle.mockImplementation(async (title) => catalog.find((p) => p.title.toLowerCase() === title.toLowerCase()));
@@ -42,8 +45,9 @@ describe('PatternsStore', () => {
     storage.get.mockResolvedValue(null);
     storage.set.mockResolvedValue(undefined);
 
-    cacheService = createSpyObj<CacheService>(['delete']);
+    cacheService = createSpyObj<CacheService>(['delete', 'getCacheInfo']);
     cacheService.delete.mockResolvedValue(undefined);
+    cacheService.getCacheInfo.mockResolvedValue({ count: 0, keys: [] });
 
     TestBed.configureTestingModule({
       providers: [
@@ -51,6 +55,7 @@ describe('PatternsStore', () => {
         { provide: StorageRepository, useValue: storage },
         { provide: CacheService, useValue: cacheService },
         { provide: GamesStore, useValue: { games } },
+        { provide: FavoritesService, useValue: { favoritePatterns: favorites } },
         {
           provide: NetworkService,
           useValue: {
@@ -74,27 +79,25 @@ describe('PatternsStore', () => {
   }
 
   describe('loadPatternCache', () => {
-    it('loads the persisted patterns and drops the old full-list caches', async () => {
+    it('loads the persisted patterns and drops the old list caches, but not opened patterns', async () => {
       const shark = summary({ id: 'shark', url: 'shark', title: 'Shark', chart_standard: 'shark.png' });
       storage.get.mockResolvedValue([shark]);
+      cacheService.getCacheInfo.mockResolvedValue({
+        count: 6,
+        keys: ['all_patterns', 'pattern_image_map', 'patterns_page_1_title_asc', 'pattern_search_shark_title_asc', 'pattern_abc', 'balls_x'],
+      });
 
       await store.loadPatternCache();
 
       expect(storage.get).toHaveBeenCalledWith(StorageKeys.patternCache);
       expect(store.myPatterns()).toEqual([shark]);
       expect(store.patternImageMap()).toEqual({ Shark: 'shark.png' });
-      expect(cacheService.delete).toHaveBeenCalledWith('all_patterns');
-      expect(cacheService.delete).toHaveBeenCalledWith('pattern_image_map');
-    });
-
-    it('gives patterns remembered before ids existed the id from their url', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { id, ...saved } = summary({ url: 'https://patternlibrary.kegel.net/pattern/abc-1', title: 'Shark' });
-      storage.get.mockResolvedValue([saved]);
-
-      await store.loadPatternCache();
-
-      expect(store.myPatterns()[0].id).toBe('abc-1');
+      expect(cacheService.delete.mock.calls.map(([key]) => key)).toEqual([
+        'all_patterns',
+        'pattern_image_map',
+        'patterns_page_1_title_asc',
+        'pattern_search_shark_title_asc',
+      ]);
     });
 
     it('starts empty when storage fails', async () => {
@@ -106,9 +109,20 @@ describe('PatternsStore', () => {
     });
   });
 
+  describe('knownPatterns', () => {
+    it('are the favorites, then the cached patterns, one per title', async () => {
+      favorites.set(new Map([['fav', summary({ id: 'fav', title: 'Shark' })]]));
+      storage.get.mockResolvedValue([summary({ id: 'cached-shark', title: 'shark' }), summary({ id: 'picked', title: 'Picked' })]);
+      await store.loadPatternCache();
+
+      expect(store.knownPatterns().map((p) => p.id)).toEqual(['fav', 'picked']);
+    });
+  });
+
   describe('myPatterns', () => {
     it('lists played patterns by usage, then the other known ones, with unresolved titles as the title alone', async () => {
       online.set(false);
+      favorites.set(new Map([['fav', summary({ id: 'fav', title: 'Favorite' })]]));
       storage.get.mockResolvedValue([
         summary({ id: 'picked', url: 'picked', title: 'Picked' }),
         summary({ id: 'shark', url: 'shark', title: 'Shark' }),
@@ -116,7 +130,7 @@ describe('PatternsStore', () => {
       await store.loadPatternCache();
       played(['Cheetah'], ['Shark'], ['Shark']);
 
-      expect(store.myPatterns().map((p) => p.title)).toEqual(['Shark', 'Cheetah', 'Picked']);
+      expect(store.myPatterns().map((p) => p.title)).toEqual(['Shark', 'Cheetah', 'Favorite', 'Picked']);
       expect(store.myPatterns()[1]).toEqual({ title: 'Cheetah' });
     });
   });

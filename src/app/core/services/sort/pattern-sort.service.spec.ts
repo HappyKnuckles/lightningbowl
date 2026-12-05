@@ -1,9 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { Pattern } from 'src/app/core/models/pattern.model';
+import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
 import { PatternSortField, PatternSortOption, SortDirection } from 'src/app/core/models/sort.model';
 import { FavoritesService } from 'src/app/core/services/favorites/favorites.service';
 import { makePattern } from 'src/testing/fixtures';
-import { createSpyObj, SpyObj } from 'src/testing/spy-obj';
 import { PatternSortService } from './pattern-sort.service';
 
 function option(field: PatternSortField, direction = SortDirection.ASC): PatternSortOption {
@@ -12,7 +11,7 @@ function option(field: PatternSortField, direction = SortDirection.ASC): Pattern
 
 describe('PatternSortService', () => {
   let service: PatternSortService;
-  let favoritesService: SpyObj<FavoritesService>;
+  let favoritesService: { patterns: { has: (pattern: PatternSummary) => boolean } };
 
   const patterns: Pattern[] = [
     makePattern({ id: 'p1', url: 'p1', title: 'Shark', distance: '48', ratio: '3:1', volume: '30' }),
@@ -24,8 +23,7 @@ describe('PatternSortService', () => {
 
   beforeEach(() => {
     favoriteIds = [];
-    favoritesService = createSpyObj<FavoritesService>(['isFavorite']);
-    favoritesService.isFavorite.mockImplementation((id) => favoriteIds.includes(id));
+    favoritesService = { patterns: { has: (pattern: PatternSummary) => favoriteIds.includes(pattern.id) } };
 
     TestBed.configureTestingModule({
       providers: [{ provide: FavoritesService, useValue: favoritesService }],

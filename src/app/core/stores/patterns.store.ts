@@ -38,7 +38,7 @@ export class PatternsStore {
 
   /** Favorites, then the cached patterns, one per title. */
   readonly knownPatterns = computed<PatternSummary[]>(() => {
-    const favorites = [...this.#favoritesService.favoritePatterns().values()];
+    const favorites = this.#favoritesService.patterns.all();
     const favoriteKeys = new Set(favorites.map((pattern) => patternTitleKey(pattern.title)));
     return [...favorites, ...this.#cached().filter((pattern) => !favoriteKeys.has(patternTitleKey(pattern.title)))];
   });

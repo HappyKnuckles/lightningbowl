@@ -1,0 +1,133 @@
+import { vi } from 'vitest';
+import { FavoriteCollection, FavoriteCollectionOptions } from './favorite-collection';
+
+interface Item {
+  id: string;
+  name: string;
+  /** A field the kept shape drops. */
+  extra?: string;
+}
+
+const KEY = 'test-favorites';
+
+function collection(options: Partial<FavoriteCollectionOptions<Item>> = {}): FavoriteCollection<Item> {
+  return new FavoriteCollection<Item>({
+    storageKey: KEY,
+    keyOf: (item) => item.id,
+    normalize: (saved) => {
+      const { id, name } = saved as Item;
+      return { id, name };
+    },
+    ...options,
+  });
+}
+
+const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown;
+
+describe('FavoriteCollection', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it('toggles an item and saves it under its own key only', () => {
+    localStorage.setItem('other-favorites', '["untouched"]');
+    const favorites = collection();
+
+    expect(favorites.toggle({ id: 'a', name: 'A' })).toBe(true);
+    expect(favorites.has({ id: 'a', name: 'renamed' })).toBe(true);
+    expect(stored()).toEqual([{ id: 'a', name: 'A' }]);
+
+    expect(favorites.toggle({ id: 'a', name: 'A' })).toBe(false);
+    expect(favorites.has({ id: 'a', name: 'A' })).toBe(false);
+    expect(stored()).toEqual([]);
+    expect(localStorage.getItem('other-favorites')).toBe('["untouched"]');
+  });
+
+  it('keeps added items in the kept shape', () => {
+    const favorites = collection();
+
+    favorites.toggle({ id: 'a', name: 'A', extra: 'big' });
+
+    expect(favorites.all()).toEqual([{ id: 'a', name: 'A' }]);
+  });
+
+  it('loads the saved items, and lists them and their keys in the order they were added', () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify([
+        { id: 'b', name: 'B' },
+        { id: 'a', name: 'A' },
+      ]),
+    );
+
+    const favorites = collection();
+
+    expect(favorites.all().map((item) => item.name)).toEqual(['B', 'A']);
+    expect(favorites.keys()).toEqual(['b', 'a']);
+    expect(favorites.items().get('a')).toEqual({ id: 'a', name: 'A' });
+  });
+
+  it('writes items saved in an older shape back once in the current one', () => {
+    localStorage.setItem(KEY, JSON.stringify([{ id: 'a', name: 'A', extra: 'big' }]));
+
+    collection();
+
+    expect(stored()).toEqual([{ id: 'a', name: 'A' }]);
+  });
+
+  it("doesn't write items that are already in the current shape", () => {
+    localStorage.setItem(KEY, JSON.stringify([{ id: 'a', name: 'A' }]));
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+    collection();
+
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+  });
+
+  it('starts empty on unreadable data', () => {
+    localStorage.setItem(KEY, 'not json');
+
+    expect(collection().all()).toEqual([]);
+  });
+
+  it('swaps in fresher copies of favorites and ignores other items', () => {
+    const favorites = collection();
+    favorites.toggle({ id: 'a', name: 'A' });
+
+    favorites.update([
+      { id: 'a', name: 'A fresh' },
+      { id: 'b', name: 'B' },
+    ]);
+
+    expect(favorites.all()).toEqual([{ id: 'a', name: 'A fresh' }]);
+    expect(stored()).toEqual([{ id: 'a', name: 'A fresh' }]);
+  });
+
+  describe('favorites saved as plain keys', () => {
+    it('migrates them in the background', async () => {
+      localStorage.setItem(KEY, JSON.stringify(['a']));
+      const migrateLegacy = vi.fn(async (keys: string[]) => keys.map((id) => ({ id, name: id.toUpperCase(), extra: 'big' })));
+
+      const favorites = collection({ migrateLegacy });
+
+      await vi.waitFor(() => expect(favorites.all()).toEqual([{ id: 'a', name: 'A' }]));
+      expect(migrateLegacy).toHaveBeenCalledWith(['a']);
+      expect(stored()).toEqual([{ id: 'a', name: 'A' }]);
+    });
+
+    it('keeps the old keys when nothing is found or the lookup fails, to try again next time', async () => {
+      localStorage.setItem(KEY, JSON.stringify(['a']));
+      const nothing = vi.fn(async () => []);
+      collection({ migrateLegacy: nothing });
+      await vi.waitFor(() => expect(nothing).toHaveBeenCalled());
+
+      const failing = vi.fn(async () => {
+        throw new Error('offline');
+      });
+      collection({ migrateLegacy: failing });
+      await vi.waitFor(() => expect(failing).toHaveBeenCalled());
+
+      expect(stored()).toEqual(['a']);
+    });
+  });
+});

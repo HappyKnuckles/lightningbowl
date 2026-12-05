@@ -27,7 +27,7 @@ export class PatternSortService {
     const sorted = this.applySortToPatterns([...patterns], sortOption);
     if (!favoritesFirst) return sorted;
 
-    const isFavorite = (pattern: PatternSummary) => this.favoritesService.isFavorite(pattern.id);
+    const isFavorite = (pattern: PatternSummary) => this.favoritesService.patterns.has(pattern);
     return [...sorted.filter(isFavorite), ...sorted.filter((pattern) => !isFavorite(pattern))];
   }
 

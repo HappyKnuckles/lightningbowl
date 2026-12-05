@@ -2,7 +2,6 @@ import { inject, Injectable } from '@angular/core';
 import { Ball } from '../../models/ball.model';
 import { BallSortOption, BallSortField, SortDirection } from '../../models/sort.model';
 import { FavoritesService } from '../favorites/favorites.service';
-import { ballKey } from 'src/app/core/utils/ball-utils/stored-ball.utils';
 
 @Injectable({
   providedIn: 'root',
@@ -35,8 +34,7 @@ export class BallSortService {
     const sorted = this.applySortToBalls([...balls], sortOption);
     if (!favoritesFirst) return sorted;
 
-    const favoriteKeys = new Set(this.favoritesService.getFavoriteBalls().map(ballKey));
-    const isFavorite = (b: Ball) => favoriteKeys.has(ballKey(b));
+    const isFavorite = (b: Ball) => this.favoritesService.balls.has(b);
     return [...sorted.filter(isFavorite), ...sorted.filter((b) => !isFavorite(b))];
   }
 

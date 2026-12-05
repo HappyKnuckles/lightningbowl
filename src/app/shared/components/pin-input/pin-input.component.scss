@@ -19,15 +19,15 @@
 }
 
 /**
- * Both deck-flanking buttons get the same square box with no padding of their own, so
- * their glyphs stay centred the same distance from their edge and the pair reads as a
- * mirrored pair — the icons inside are then free to differ in size.
+ * Both deck-flanking buttons get the same 44px box as the round buttons below them, with no
+ * padding of their own, so every glyph on a side sits on one vertical line — the icons
+ * inside are then free to differ in size.
  */
 .stats-btn,
 .ball-icon-button {
   margin: 0;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
 
   --padding-start: 0;
   --padding-end: 0;
@@ -35,14 +35,14 @@
   --padding-bottom: 0;
 
   ion-icon {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
   }
 }
 
 .ball-icon-button ion-icon {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 
 .pin-deck {
@@ -50,33 +50,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 8px;
   width: 100%;
-
-  // Flank the back row: stats left of the 7, ball right of the 10.
-  .stats-btn,
-  .ball-selector-corner {
-    position: absolute;
-    top: 25px;
-    transform: translateY(-50%);
-  }
-
-  .stats-btn {
-    left: 0;
-  }
-
-  .ball-selector-corner {
-    right: 0;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
+  max-width: 400px;
 }
 
 .selected-ball-thumb {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -89,57 +71,231 @@
   --max-height: auto;
 }
 
+.rack-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+
+  .stats-btn {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .ball-selector-corner {
+    grid-column: 3;
+    justify-self: end;
+    display: flex;
+  }
+}
+
 .pin-row {
+  grid-column: 2;
   display: flex;
   justify-content: center;
-  gap: 20px;
+  gap: 12px;
+}
+
+.pin-body {
+  position: relative;
+  display: block;
+  width: 36px;
+  height: 58px;
+
+  // Tips around its middle, so it stays clear of the pins next to it.
+  transform-origin: 50% 55%;
+  transition: transform 0.25s ease;
+}
+
+.pin-shape {
+  display: block;
+  width: 36px;
+  height: 58px;
+
+  // The outline is drawn half outside the path.
+  overflow: visible;
+
+  * {
+    transition:
+      fill 0.25s ease,
+      stroke 0.25s ease,
+      opacity 0.25s ease;
+  }
+}
+
+.pin-number {
+  position: absolute;
+  top: 30px;
+  left: 0;
+  right: 0;
+  line-height: 20px;
+  text-align: center;
+  transition:
+    transform 0.25s ease,
+    color 0.25s ease;
 }
 
 .pin {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 50px;
+  width: 44px;
   min-height: 0;
-  height: 50px;
-  --background: rgb(226, 226, 226);
-  --background-activated: var(--ion-color-quartiary);
+  height: 60px;
   --padding-top: 0;
   --padding-bottom: 0;
   --padding-start: 0;
   --padding-end: 0;
-  --border-radius: 100%;
+  --background: transparent;
+  --background-activated: transparent;
+  --background-hover: transparent;
+  --box-shadow: none;
   cursor: pointer;
-  transition:
-    color 0.3s ease,
-    background-color 0.3s ease;
-  color: black;
-  font-size: 1.25rem;
+  font-size: 0.875rem;
   margin: 0;
 
+  // A tipped-over pin reaches past the button's edges. Ionic's inner button hides overflow and sets
+  // layout containment, and either one cuts the pin off at the button's box.
+  &::part(native) {
+    overflow: visible;
+    contain: none;
+  }
+
+  .pin-body {
+    transform: rotate(-28deg) scale(0.88);
+  }
+
+  .pin-number {
+    transform: rotate(28deg);
+    color: rgb(255 255 255 / 85%);
+  }
+
+  .pin-fill {
+    fill: rgb(255 255 255 / 22%);
+    stroke: rgb(255 255 255 / 60%);
+    stroke-width: 1.5px;
+  }
+
+  .pin-stripe {
+    fill: rgb(255 255 255 / 30%);
+  }
+
   &.active {
-    --background: var(--ion-color-quartiary);
-    color: white;
-    font-weight: bold;
+    .pin-body {
+      transform: none;
+      filter: drop-shadow(0 0 4px rgb(255 255 255 / 20%));
+    }
+
+    .pin-number {
+      transform: none;
+      color: var(--background-color);
+      font-weight: bold;
+    }
+
+    .pin-fill {
+      fill: var(--ion-color-primary);
+      stroke: transparent;
+    }
+
+    .pin-stripe {
+      fill: var(--ion-color-danger);
+    }
   }
 
   &.knocked-down {
-    --background: var(--ion-color-medium);
-    color: var(--ion-color-medium-contrast);
-    opacity: 0.4;
-    text-decoration: line-through;
+    opacity: 1;
+
+    .pin-body {
+      transform: none;
+    }
+
+    .pin-number {
+      color: transparent;
+    }
+
+    .pin-fill {
+      fill: transparent;
+      stroke: rgb(255 255 255 / 30%);
+      stroke-dasharray: 3 3;
+    }
+
+    .pin-stripe {
+      opacity: 0;
+    }
   }
 }
 
-.quick-actions {
-  display: flex;
-  width: 100%;
-  gap: 8px;
+.round-btn {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  flex: none;
 
-  ion-button {
-    min-width: 0;
-    min-height: 35px;
-    flex: 1 1 0;
-    margin: 0;
+  --border-radius: 50%;
+  --padding-start: 0;
+  --padding-end: 0;
+}
+
+.round-btn[fill="outline"] {
+  --border-width: 1px;
+  --border-color: rgb(255 255 255 / 30%);
+  --color: var(--ion-color-primary);
+}
+
+.corner-actions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.throw-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.shortcut-btn {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.confirm-btn ion-icon {
+  font-size: 1.375rem;
+}
+
+.throw-outcome {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ion-color-primary);
+  white-space: nowrap;
+}
+
+.throw-outcome-main {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.leave-word {
+  font-weight: 500;
+}
+
+.throw-outcome-sub {
+  display: flex;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  opacity: 0.7;
+
+  .split {
+    color: var(--ion-color-danger);
+    font-weight: 700;
+    opacity: 1;
   }
 }

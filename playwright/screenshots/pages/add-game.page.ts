@@ -36,9 +36,12 @@ export class AddGamePage extends BasePage {
     await settle(this.page, 600);
   }
 
-  /** The pin deck's "gutter" (−) quick-action button. */
+  /**
+   * The pin deck's "gutter" (−) shortcut. The deck offers it when the user taps the pins left
+   * standing, which is the default the seeds leave in place.
+   */
   private gutterButton(): Locator {
-    return this.page.locator('app-pin-input .quick-actions ion-button', { hasText: /^\s*-\s*$/ });
+    return this.page.locator('app-pin-input .shortcut-btn', { hasText: /^\s*-\s*$/ });
   }
 
   /**
@@ -86,7 +89,9 @@ export class AddGamePage extends BasePage {
   async isGameComplete(): Promise<boolean> {
     const gutter = this.gutterButton();
     if (!(await gutter.isVisible())) return true;
-    return (await gutter.getAttribute('aria-disabled')) === 'true';
+    // The sheet can go away between the two checks; a button that vanished means the same as a locked one.
+    const disabled = await gutter.getAttribute('aria-disabled', { timeout: 1000 }).catch(() => 'true');
+    return disabled === 'true';
   }
 
   /** Persist the current single game via the "Save Score" button. */

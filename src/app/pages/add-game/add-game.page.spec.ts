@@ -129,6 +129,33 @@ describe('AddGamePage', () => {
       expect(component.pinSheetOpen()).toBe(false);
     });
 
+    it('keeps pins tapped but not confirmed while the sheet is put away', () => {
+      component.onPinSheetSelectionChange([4, 9]);
+      component.pinSheetOpen.set(false);
+      component.pinSheetOpen.set(true);
+
+      expect(component.pinSheetSelection()).toEqual([4, 9]);
+    });
+
+    it('starts the next throw with nothing tapped', () => {
+      component.onPinSheetSelectionChange([1, 2, 3]);
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3] }, 0);
+
+      expect(component.pinSheetSelection()).toEqual([]);
+    });
+
+    it('gives a draft back when the user returns to its throw', () => {
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3] }, 0);
+      component.onPinSheetSelectionChange([4]);
+      component.onScoreCellClick({ frameIndex: 0, throwIndex: 0 }, 0);
+
+      expect(component.pinSheetSelection()).toEqual([]);
+
+      component.onScoreCellClick({ frameIndex: 0, throwIndex: 1 }, 0);
+
+      expect(component.pinSheetSelection()).toEqual([4]);
+    });
+
     it('closes when the series switches to another game', () => {
       component.pinSheetOpen.set(true);
 

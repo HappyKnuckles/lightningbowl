@@ -113,7 +113,6 @@ export class PatternPage implements OnInit {
   hasMoreData = true;
   isPageLoading = signal(false);
   searchTerm = signal('');
-  /** Suggestions from the bowler's patterns; the search itself runs on the API. */
   searchSuggestions = computed(() =>
     buildSearchSuggestions(
       this.patternsStore.myPatterns().map((pattern) => pattern.title),
@@ -122,7 +121,6 @@ export class PatternPage implements OnInit {
   );
   favoritesFirst = signal(false);
   selectedPattern = signal<PatternSummary | null>(null);
-  /** The open pattern with its oil rows, which the list doesn't load. */
   selectedPatternDetail = signal<Pattern | null>(null);
   currentSortOption = signal<PatternSortOption>({
     field: PatternSortField.TITLE,
@@ -130,25 +128,21 @@ export class PatternPage implements OnInit {
     label: 'Title (A-Z)',
   });
   imagesUrl = environment.imagesUrl;
-  /** "Best Match" is offered only while searching. */
   readonly sortOptions = computed(() =>
     this.searchTerm().trim() !== ''
       ? [this.sortService.BEST_MATCH_OPTION, ...this.sortService.PATTERN_SORT_OPTIONS]
       : this.sortService.PATTERN_SORT_OPTIONS,
   );
-  // Online, the API already searched, sorted and put favorites first. Offline (cached pages), the
-  // favorites are put first here.
+
   displayedPatterns = computed(() => {
     if (this.networkService.isOnline) {
       return this.patterns();
     }
     return this.sortService.sortPatterns(this.patterns(), this.currentSortOption(), this.favoritesFirst());
   });
-  /** The sort before a search switched to "Best Match", restored when the search is cleared. */
   private sortBeforeSearch: PatternSortOption | null = null;
   private lastLoadTime = 0;
   private debounceMs = 300;
-  /** Bumped for every new list (search, sort, refresh), so a slower answer to an older one is dropped. */
   private listVersion = 0;
   constructor(
     private patternService: PatternService,
@@ -281,7 +275,7 @@ export class PatternPage implements OnInit {
 
   /**
    * Starting a search switches to "Best Match"; clearing it restores the previous sort unless another
-   * sort was picked meanwhile (as on the ball page).
+   * sort was picked meanwhile.
    */
   private setSearchTerm(term: string): void {
     const wasSearching = this.searchTerm().trim() !== '';

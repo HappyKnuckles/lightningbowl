@@ -37,7 +37,6 @@ interface RawFrameRow {
 export class PinpalService {
   private static readonly SQLITE_HEADER = 'SQLite format 3';
   private static readonly SEARCH_CONCURRENCY = 4;
-  /** Search results per imported pattern name that the name is matched against. */
   private static readonly PATTERN_CANDIDATES = 10;
   private sqlInstance: SqlJsStatic | null = null;
 

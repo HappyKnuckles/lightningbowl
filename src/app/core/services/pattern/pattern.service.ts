@@ -23,7 +23,6 @@ interface AllPatternsResult {
   per_page?: number;
 }
 
-/** Patterns per page of the pattern list, browsing or searching. */
 export const PATTERN_PAGE_SIZE = 50;
 
 @Injectable({
@@ -37,7 +36,7 @@ export class PatternService {
   ) {}
 
   /**
-   * One page of the pattern list, without the oil rows (`getPatternData` has them): every pattern,
+   * One page of the pattern list, without the oil rows: every pattern,
    * or the matches of `searchTerm`, with `favorites` first. The API searches, sorts and pages, so a
    * search never loads more than a page.
    */
@@ -78,14 +77,12 @@ export class PatternService {
         include_oil: 'false',
       };
       if (term) params['q'] = term;
-      // the API lists them first, on every page
       if (favorites.length) params['favorite'] = favorites;
       const response = await firstValueFrom(
         this.http.get<AllPatternsResult>(`${environment.patternEndpoint}patterns`, { params }).pipe(retry({ count: 3, delay: 2000 })),
       );
 
       if (response.total !== 0) {
-        // a search goes stale sooner than the list it narrows
         await this.cacheService.set(cacheKey, response, (term ? 2 : 24) * 60 * 60 * 1000);
       }
 
@@ -115,7 +112,7 @@ export class PatternService {
     return { items: response.patterns, hasMore: (page + 1) * PATTERN_PAGE_SIZE < response.total };
   }
 
-  /** The pattern with exactly this title (ignoring case), found by searching the API; undefined when there is none or the API can't be reached. */
+  /** Searching the API; undefined when there is none or the API can't be reached. */
   async findPatternByTitle(title: string): Promise<PatternSummary | undefined> {
     const wanted = patternTitleKey(title);
     const { items } = await this.findPatternsPage(title, 0);
@@ -140,7 +137,6 @@ export class PatternService {
       if (cached && ((await this.cacheService.isValid(cacheKey)) || this.networkService.isOffline)) {
         return cached;
       }
-      // An id is a UUID; encoded anyway, so nothing in it can turn into a path of its own.
       const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}patterns/${encodeURIComponent(id)}`));
       if (response?.id) await this.cacheService.set(cacheKey, response);
       return response;

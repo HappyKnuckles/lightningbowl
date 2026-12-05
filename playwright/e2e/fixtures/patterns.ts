@@ -12,7 +12,6 @@ export const PATTERNS: Pattern[] = [
   pattern('kegel-stone-street', 'Kegel Stone Street', 'Challenge', '39', '5.2', '23.10'),
 ];
 
-/** Like the real ones: the id is what ends the Kegel URL. */
 function pattern(slug: string, title: string, category: string, distance: string, ratio: string, volume: string): Pattern {
   const url = `https://patternlibrary.kegel.net/pattern/${slug}`;
   return {

@@ -17,8 +17,7 @@ const RESOLVE_CONCURRENCY = 4;
 const LEGACY_CACHE_KEYS = ['all_patterns', 'pattern_image_map'];
 
 /**
- * Patterns the app works with offline. There is no full catalog on the device: the pattern page and
- * the pickers page through the pattern API, and everything else uses the known patterns: patterns
+ * Patterns the app works with offline. The pattern page and the pickers page through the pattern API, and everything else uses the known patterns: patterns
  * picked in pickers and patterns named in games (resolved on demand), which are persisted.
  */
 @Injectable({ providedIn: 'root' })
@@ -108,7 +107,7 @@ export class PatternsStore {
   }
 
   /**
-   * Looks up titles that aren't known yet on the pattern API (exact title) and remembers what it finds,
+   * Looks up titles that aren't known yet on the pattern API and remembers what it finds,
    * so pickers and charts have them, also offline afterwards. Each title is searched once while online.
    */
   async resolvePatternTitles(titles: readonly string[]): Promise<void> {

@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Ball } from '../../models/ball.model';
+import { vi } from 'vitest';
 import { Pattern } from '../../models/pattern.model';
+import { PatternService } from '../pattern/pattern.service';
 import { FavoritesService } from './favorites.service';
 
 function makeBall(ballId: string, coreWeight: string): Ball {
@@ -32,10 +34,11 @@ function makeBall(ballId: string, coreWeight: string): Ball {
   };
 }
 
-function makePattern(url: string): Pattern {
+function makePattern(id: string): Pattern {
   return {
-    url,
-    title: url,
+    id,
+    url: `https://patternlibrary.kegel.net/pattern/${id}`,
+    title: id,
     category: '',
     distance: '',
     volume: '',
@@ -74,38 +77,84 @@ describe('FavoritesService', () => {
       const pattern = makePattern('test-pattern-url');
 
       // Initially should not be favorite
-      expect(service.isFavorite(pattern.url)).toBe(false);
+      expect(service.isFavorite(pattern.id)).toBe(false);
 
       // Toggle to favorite
       const firstToggle = service.toggleFavorite(pattern);
       expect(firstToggle).toBe(true);
-      expect(service.isFavorite(pattern.url)).toBe(true);
+      expect(service.isFavorite(pattern.id)).toBe(true);
 
       // Toggle back to not favorite
       const secondToggle = service.toggleFavorite(pattern);
       expect(secondToggle).toBe(false);
-      expect(service.isFavorite(pattern.url)).toBe(false);
+      expect(service.isFavorite(pattern.id)).toBe(false);
     });
 
     it('should persist favorites in localStorage', () => {
       const pattern1 = makePattern('pattern-1');
       const pattern2 = makePattern('pattern-2');
 
-      service.addFavorite(pattern1);
-      service.addFavorite(pattern2);
+      service.toggleFavorite(pattern1);
+      service.toggleFavorite(pattern2);
 
       // Create new instance to test persistence
       const newService = TestBed.runInInjectionContext(() => new FavoritesService());
 
-      expect(newService.isFavorite(pattern1.url)).toBe(true);
-      expect(newService.isFavorite(pattern2.url)).toBe(true);
+      expect(newService.isFavorite(pattern1.id)).toBe(true);
+      expect(newService.isFavorite(pattern2.id)).toBe(true);
     });
 
     it('should handle invalid localStorage data gracefully', () => {
       localStorage.setItem('favoritePatterns', 'invalid-json');
 
       const newService = TestBed.runInInjectionContext(() => new FavoritesService());
-      expect(newService.getFavoritePatternUrls()).toEqual([]);
+      expect(newService.getFavoritePatterns()).toEqual([]);
+    });
+
+    it('keys favorites saved before patterns had ids by the id in their url', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { id, ...savedWithoutId } = makePattern('0404b357-cf52-ec11-8c62-000d3a5afd36');
+      localStorage.setItem('favoritePatterns', JSON.stringify([savedWithoutId]));
+
+      const newService = TestBed.runInInjectionContext(() => new FavoritesService());
+
+      expect(newService.isFavorite('0404b357-cf52-ec11-8c62-000d3a5afd36')).toBe(true);
+      expect(newService.getFavoritePatterns()[0].id).toBe('0404b357-cf52-ec11-8c62-000d3a5afd36');
+    });
+
+    it('keeps favorites without their oil rows, and rewrites old ones that have them', () => {
+      localStorage.setItem('favoritePatterns', JSON.stringify([makePattern('old')]));
+
+      const newService = TestBed.runInInjectionContext(() => new FavoritesService());
+      newService.toggleFavorite(makePattern('new'));
+
+      expect(newService.getFavoritePatterns().map((p) => 'forwards_data' in p)).toEqual([false, false]);
+      const stored = JSON.parse(localStorage.getItem('favoritePatterns')!) as Partial<Pattern>[];
+      expect(stored.map((p) => [p.id, 'forwards_data' in p])).toEqual([
+        ['old', false],
+        ['new', false],
+      ]);
+    });
+
+    it('rewriting old pattern favorites leaves the ball favorites alone', () => {
+      localStorage.setItem('favoriteBalls', JSON.stringify([makeBall('ball-1', '15')]));
+      localStorage.setItem('favoritePatterns', JSON.stringify([makePattern('old')]));
+
+      const newService = TestBed.runInInjectionContext(() => new FavoritesService());
+
+      expect(newService.isBallFavorite('ball-1', '15')).toBe(true);
+      expect(JSON.parse(localStorage.getItem('favoriteBalls')!)).toHaveLength(1);
+    });
+
+    it('loads favorites saved as bare urls by their id', async () => {
+      const patternService = TestBed.inject(PatternService);
+      const getPatternData = vi.spyOn(patternService, 'getPatternData').mockImplementation(async (id) => makePattern(id));
+      localStorage.setItem('favoritePatterns', JSON.stringify(['https://patternlibrary.kegel.net/pattern/abc-1']));
+
+      const newService = TestBed.runInInjectionContext(() => new FavoritesService());
+
+      await vi.waitFor(() => expect(newService.isFavorite('abc-1')).toBe(true));
+      expect(getPatternData).toHaveBeenCalledWith('abc-1');
     });
   });
 
@@ -166,14 +215,14 @@ describe('FavoritesService', () => {
     const pattern = makePattern('test-pattern');
     const ball = makeBall('test-ball', '15lb');
 
-    service.addFavorite(pattern);
+    service.toggleFavorite(pattern);
     service.addBallFavorite(ball);
 
-    expect(service.isFavorite(pattern.url)).toBe(true);
+    expect(service.isFavorite(pattern.id)).toBe(true);
     expect(service.isBallFavorite(ball.ball_id, ball.core_weight)).toBe(true);
 
-    service.removeFavorite(pattern.url);
-    expect(service.isFavorite(pattern.url)).toBe(false);
+    service.toggleFavorite(pattern);
+    expect(service.isFavorite(pattern.id)).toBe(false);
     expect(service.isBallFavorite(ball.ball_id, ball.core_weight)).toBe(true);
   });
 });

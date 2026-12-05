@@ -30,7 +30,8 @@ export interface ReverseData {
 }
 
 export interface Pattern {
-  url: string;
+  id: string;
+  url: string | null;
   title: string;
   category: string;
   distance: string;
@@ -47,3 +48,6 @@ export interface Pattern {
   chart_standard: string;
   chart_horizontal: string;
 }
+
+/** A pattern as lists get it: everything but the oil rows, which only a pattern's detail has. */
+export type PatternSummary = Omit<Pattern, 'forwards_data' | 'reverse_data'>;

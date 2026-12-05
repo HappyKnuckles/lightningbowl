@@ -1,8 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, computed, OnInit, signal, untracked, ViewChild } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
+import Fuse from 'fuse.js';
+import { debounceTime } from 'rxjs';
 import { ImpactStyle } from '@capacitor/haptics';
 import { InfiniteScrollCustomEvent, RefresherCustomEvent } from '@ionic/angular/lazy';
 import {
@@ -25,6 +28,7 @@ import {
   IonRefresher,
   IonSearchbar,
   IonSkeletonText,
+  IonSpinner,
   IonText,
   IonTitle,
   IonMenuButton,
@@ -47,14 +51,14 @@ import {
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { SearchBlurDirective } from 'src/app/core/directives/search-blur/search-blur.directive';
 import { SearchHistoryDirective } from 'src/app/core/directives/search-history/search-history.directive';
-import { Pattern } from 'src/app/core/models/pattern.model';
+import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
 import { PatternSortField, PatternSortOption, SortDirection } from 'src/app/core/models/sort.model';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { FavoritesService } from 'src/app/core/services/favorites/favorites.service';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { NetworkService } from 'src/app/core/services/network/network.service';
-import { PatternService } from 'src/app/core/services/pattern/pattern.service';
+import { PatternQuery, PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { PatternSortService } from 'src/app/core/services/sort/pattern-sort.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
@@ -81,6 +85,7 @@ import { BowlingRefresherComponent } from '../../shared/components/bowling-refre
     IonText,
     IonSearchbar,
     IonSkeletonText,
+    IonSpinner,
     IonRefresher,
     IonInfiniteScrollContent,
     IonInfiniteScroll,
@@ -106,34 +111,79 @@ import { BowlingRefresherComponent } from '../../shared/components/bowling-refre
 })
 export class PatternPage implements OnInit {
   @ViewChild(IonContent, { static: false }) content!: IonContent;
-  patterns = signal<Pattern[]>([]);
-  currentPage = 1;
-  hasMoreData = true;
+  /** The list loaded from the API (online). */
+  patterns = signal<PatternSummary[]>([]);
   isPageLoading = signal(false);
   searchTerm = signal('');
   searchSuggestions = computed(() =>
     buildSearchSuggestions(
-      this.patternsStore.allPatterns().map((pattern) => pattern.title),
+      [...new Set([...this.patternsStore.myPatterns(), ...this.patterns()].map((pattern) => pattern.title ?? ''))],
       this.searchTerm(),
     ),
   );
-  searchDisabled = computed(() => this.patternsStore.allPatterns().length === 0);
+  readonly isOnline = computed(() => this.networkService.isOnline);
+  /** Online, the API searches; offline, search runs over the known patterns. */
+  readonly searchDisabled = computed(() => !this.isOnline() && this.patternsStore.knownPatterns().length === 0);
+  readonly isSearching = computed(() => this.searchTerm().trim() !== '');
   favoritesFirst = signal(false);
-  selectedPattern = signal<Pattern | null>(null);
+  selectedPattern = signal<PatternSummary | null>(null);
+  selectedPatternDetail = signal<Pattern | null>(null);
   currentSortOption = signal<PatternSortOption>({
     field: PatternSortField.TITLE,
     direction: SortDirection.ASC,
     label: 'Title (A-Z)',
   });
   imagesUrl = environment.imagesUrl;
-  displayedPatterns = computed(() => {
-    if (this.searchTerm().trim() !== '') {
-      return this.patterns();
-    }
-    return this.sortService.sortPatterns(this.patterns(), this.currentSortOption(), this.favoritesFirst());
+  /** "Best Match" is offered only while searching. */
+  readonly sortOptions = computed(() =>
+    this.isSearching() ? [this.sortService.BEST_MATCH_OPTION, ...this.sortService.PATTERN_SORT_OPTIONS] : this.sortService.PATTERN_SORT_OPTIONS,
+  );
+
+  // Online: search, sort and paging run on the pattern API.
+  private readonly serverHasMore = signal(false);
+  private nextPage = 1;
+  /** Bumped on every new query so responses to outdated queries are dropped. */
+  private queryVersion = 0;
+  /** The query of the list on screen (without the page): more pages are loaded for it, not for a newer query. */
+  private listQuery: Omit<PatternQuery, 'page'> | null = null;
+  /** While the first page of a new query loads, infinite scroll waits for it. */
+  private firstPageLoading = false;
+  /** The sort that was active when the search started, restored when it's cleared. */
+  private sortBeforeSearch: PatternSortOption | null = null;
+
+  /** Everything that changes which patterns the API should return. */
+  private readonly query = computed(() => ({
+    search: this.searchTerm(),
+    sort: this.currentSortOption(),
+    favoritesFirst: this.favoritesFirst(),
+    online: this.isOnline(),
+  }));
+
+  /** Offline: the known patterns matching the search. */
+  private readonly offlineResult = computed(() => {
+    const search = this.searchTerm().trim();
+    const known = this.patternsStore.knownPatterns();
+    if (search === '') return known;
+    const fuse = new Fuse(known, {
+      keys: [
+        { name: 'title', weight: 1 },
+        { name: 'category', weight: 0.5 },
+      ],
+      threshold: 0.3,
+      ignoreLocation: true,
+    });
+    return fuse.search(search).map((result) => result.item);
   });
-  private lastLoadTime = 0;
-  private debounceMs = 300;
+
+  readonly hasMoreData = computed(() => this.isOnline() && this.serverHasMore());
+
+  // Online, the API already searched, sorted (Best Match = relevance order) and put favorites first.
+  // Offline, the known patterns are sorted here.
+  readonly displayedPatterns = computed(() => {
+    if (this.isOnline()) return this.patterns();
+    return this.sortService.sortPatterns(this.offlineResult(), this.currentSortOption(), this.favoritesFirst());
+  });
+
   constructor(
     private patternService: PatternService,
     private patternsStore: PatternsStore,
@@ -158,104 +208,154 @@ export class PatternPage implements OnInit {
       heartOutline,
       ellipsisVerticalOutline,
     });
+    toObservable(this.query)
+      .pipe(debounceTime(150), takeUntilDestroyed())
+      .subscribe(({ online }) => this.onQueryChange(online));
   }
-  async ngOnInit() {
+
+  ngOnInit(): void {
+    this.isPageLoading.set(this.isOnline());
     this.loadFavoritesFirstSetting();
-    await this.loadPatterns();
-    // this.generateChartImages();
-    // this.renderCharts();
   }
 
   async handleRefresh(event: RefresherCustomEvent): Promise<void> {
     try {
       this.hapticService.vibrate(ImpactStyle.Medium);
-      this.isPageLoading.set(true);
-      this.currentPage = 1;
-      this.hasMoreData = true;
-      this.patterns.set([]);
-      this.searchTerm.set('');
-      await this.loadPatterns(undefined, true);
-    } catch (error) {
-      console.error(error);
-      this.toastService.showToast(TOAST_MESSAGES.ballLoadError, 'bug', true);
+      if (this.isOnline()) {
+        this.isPageLoading.set(true);
+        await this.loadFirstPage();
+      }
     } finally {
       event.target.complete();
       this.isPageLoading.set(false);
     }
   }
 
-  async loadPatterns(event?: InfiniteScrollCustomEvent, forceRefresh = false): Promise<void> {
-    const now = Date.now();
-    if (now - this.lastLoadTime < this.debounceMs) {
-      if (event) event.target.complete();
+  searchPatterns(event: CustomEvent): void {
+    const term: string = event.detail.value || '';
+    this.setSearchTerm(term);
+    if (term.trim() !== '') {
+      void this.analyticsService.trackPatternLookup(term);
+    }
+    this.scrollToTop();
+  }
+
+  onSearchSuggestionSelected(term: string): void {
+    this.setSearchTerm(term);
+    this.scrollToTop();
+  }
+
+  /** A new search, sort or favorites setting (debounced): reload the list online; offline it's computed. */
+  onQueryChange(online: boolean): void {
+    if (online) {
+      void this.loadFirstPage();
+    } else {
+      this.isPageLoading.set(false);
+    }
+  }
+
+  /** Loads the first page for the current query, replacing the list. */
+  async loadFirstPage(): Promise<void> {
+    const version = ++this.queryVersion;
+    const query = this.listQueryNow();
+    this.firstPageLoading = true;
+    try {
+      const response = await this.patternService.searchPatterns({ ...query, page: 1 });
+      if (version !== this.queryVersion) return;
+      this.patterns.set(response.patterns);
+      this.listQuery = query;
+      this.nextPage = 2;
+      this.serverHasMore.set(response.patterns.length < response.total);
+    } catch (error) {
+      if (version !== this.queryVersion) return;
+      console.error('Error fetching patterns:', error);
+      this.listQuery = null;
+      this.serverHasMore.set(false);
+      this.toastService.showToast(TOAST_MESSAGES.patternLoadError, 'bug', true);
+    } finally {
+      if (version === this.queryVersion) {
+        this.firstPageLoading = false;
+        this.isPageLoading.set(false);
+      }
+    }
+  }
+
+  /** Infinite scroll: the next API page. */
+  async loadMore(event: InfiniteScrollCustomEvent): Promise<void> {
+    if (!this.isOnline() || this.firstPageLoading || !this.listQuery) {
+      event.target.complete();
       return;
     }
-    this.lastLoadTime = now;
+    const version = this.queryVersion;
+    const page = this.nextPage;
     try {
-      if (!event) {
-        this.isPageLoading.set(true);
-      }
-      const { field, direction } = this.currentSortOption();
-      const response = await this.patternService.getPatterns(this.currentPage, forceRefresh, field, direction);
-      const patterns = response.patterns;
-      if (response.total > 0) {
-        this.patterns.update((current) => [...current, ...patterns]);
-        this.currentPage++;
-      } else if (this.networkService.isOffline) {
-        this.toastService.showToast('You are offline and no cached data is available.', 'information-circle-outline', true);
-      } else {
-        this.hasMoreData = false;
-      }
+      const response = await this.patternService.searchPatterns({ ...this.listQuery, page });
+      if (version !== this.queryVersion) return;
+      this.patterns.update((patterns) => [...patterns, ...response.patterns]);
+      this.nextPage = page + 1;
+      this.serverHasMore.set(response.patterns.length > 0 && this.patterns().length < response.total);
     } catch (error) {
       console.error('Error fetching patterns:', error);
       this.toastService.showToast(TOAST_MESSAGES.patternLoadError, 'bug', true);
     } finally {
-      if (!event) {
-        this.isPageLoading.set(false);
-      }
-      if (event) {
-        event.target.complete();
-      }
-      // this.generateChartImages();
+      event.target.complete();
     }
   }
 
-  async searchPatterns(event: CustomEvent): Promise<void> {
-    await this.runSearch(event.detail.value || '');
+  /** Opens a pattern and loads its oil rows for the detail. */
+  async openPattern(pattern: PatternSummary): Promise<void> {
+    this.selectedPatternDetail.set(null);
+    this.selectedPattern.set(pattern);
+    const detail = await this.patternService.getPatternData(pattern.id);
+    if (this.selectedPattern()?.id !== pattern.id) return;
+    if (detail?.id) {
+      this.selectedPatternDetail.set(detail);
+    } else {
+      this.selectedPattern.set(null);
+      this.toastService.showToast(TOAST_MESSAGES.patternLoadError, 'bug', true);
+    }
   }
 
-  onSearchSuggestionSelected(term: string): void {
-    void this.runSearch(term);
+  closePattern(): void {
+    this.selectedPattern.set(null);
+    this.selectedPatternDetail.set(null);
   }
 
-  private async runSearch(searchValue: string): Promise<void> {
-    try {
-      this.loadingService.setLoading(true);
-      this.searchTerm.set(searchValue);
-
-      const { field, direction } = this.currentSortOption();
-      if (searchValue === '') {
-        this.hasMoreData = true;
-        const response = await this.patternService.getPatterns(this.currentPage, false, field, direction);
-        this.patterns.set(response.patterns);
-        this.currentPage++;
-      } else {
-        const response = await this.patternService.searchPattern(searchValue, true, field, direction);
-        this.patterns.set(response.patterns);
-        this.hasMoreData = false;
-        this.currentPage = 1;
-
-        void this.analyticsService.trackPatternLookup(searchValue);
+  /**
+   * Starting a search switches to "Best Match"; clearing it restores the previous sort unless another
+   * sort was picked meanwhile.
+   */
+  private setSearchTerm(term: string): void {
+    const wasSearching = this.isSearching();
+    const isSearching = term.trim() !== '';
+    if (!wasSearching && isSearching) {
+      this.sortBeforeSearch = this.currentSortOption();
+      this.currentSortOption.set(this.sortService.BEST_MATCH_OPTION);
+    } else if (wasSearching && !isSearching) {
+      if (this.currentSortOption().field === PatternSortField.RELEVANCE && this.sortBeforeSearch) {
+        this.currentSortOption.set(this.sortBeforeSearch);
       }
+      this.sortBeforeSearch = null;
+    }
+    this.searchTerm.set(term);
+  }
+
+  /** The API query for the current search and sort; favorites among the matches go first when asked. */
+  private listQueryNow(): Omit<PatternQuery, 'page'> {
+    const { field, direction } = this.currentSortOption();
+    return {
+      search: this.searchTerm(),
+      sortField: field,
+      sortDirection: direction,
+      favorites: this.favoritesFirst() ? [...untracked(() => this.favoritesService.favoritePatterns()).keys()] : [],
+    };
+  }
+
+  private scrollToTop(): void {
+    if (this.content) {
       setTimeout(() => {
         this.content.scrollToTop(300);
       }, 300);
-    } catch (error) {
-      console.error('Error searching patterns:', error);
-      this.toastService.showToast(TOAST_MESSAGES.patternLoadError, 'bug', true);
-    } finally {
-      this.loadingService.setLoading(false);
-      // this.generateChartImages();
     }
   }
 
@@ -279,34 +379,8 @@ export class PatternPage implements OnInit {
     }
   }
 
-  // private generateChartImages(): void {
-  //   this.patterns().forEach((pattern) => {
-  //     if (!pattern.chartImageSrc) {
-  //       try {
-  //         const svgDataUri = this.chartService.generatePatternChartDataUri(pattern, 325, 1300, 1300, 400, 20, 1, 7, true);
-  //         const svgDataUriHor = this.chartService.generatePatternChartDataUri(pattern, 375, 1500, 400, 1500, 20, 1, 7, false);
-  //         pattern.chartImageSrcHorizontal = this.sanitizer.bypassSecurityTrustUrl(svgDataUriHor);
-  //         pattern.chartImageSrc = this.sanitizer.bypassSecurityTrustUrl(svgDataUri);
-  //       } catch (error) {
-  //         console.error(`Error generating chart for pattern ${pattern.title}:`, error);
-  //       }
-  //     }
-  //   });
-  // }
-
   onSortChanged(sortOption: PatternSortOption): void {
     this.currentSortOption.set(sortOption);
-    if (this.searchTerm().trim() !== '') {
-      const { field, direction } = sortOption;
-      void this.patternService.searchPattern(this.searchTerm(), true, field, direction).then((response) => {
-        this.patterns.set(response.patterns);
-      });
-    } else {
-      this.currentPage = 1;
-      this.hasMoreData = true;
-      this.patterns.set([]);
-      void this.loadPatterns();
-    }
     if (this.content) {
       setTimeout(() => {
         this.content.scrollToTop(300);
@@ -320,7 +394,7 @@ export class PatternPage implements OnInit {
     });
   }
 
-  toggleFavorite(event: Event, pattern: Pattern): void {
+  toggleFavorite(event: Event, pattern: PatternSummary): void {
     event.stopPropagation();
     const isFavorited = this.favoritesService.toggleFavorite(pattern);
 

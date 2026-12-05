@@ -20,4 +20,16 @@ test.describe('pattern library (mocked API)', () => {
     await expect(patterns.active().locator('ion-card').filter({ hasText: 'PBA Cheetah 35' }).first()).toBeVisible();
     expect(await patterns.active().locator('ion-card').count()).toBeLessThan(total);
   });
+
+  test("opens a pattern with its oil data, which the list doesn't load", async ({ app }) => {
+    const details: string[] = [];
+    app.page.on('request', (r) => /\/api\/patterns\/[^?]+$/.test(r.url()) && details.push(r.url()));
+    await app.boot('/tabs/pattern', { mockApi: 'patterns' });
+
+    await new PatternPage(app.page).openFirstPattern();
+
+    await expect(app.page.locator('ion-modal.show-modal app-pattern-info')).toBeVisible();
+    expect(details).toHaveLength(1);
+    expect(new URL(details[0]).pathname).toBe('/api/patterns/kegel-main-street');
+  });
 });

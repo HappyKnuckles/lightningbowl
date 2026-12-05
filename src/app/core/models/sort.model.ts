@@ -17,6 +17,7 @@ export enum BallSortField {
 }
 
 export enum PatternSortField {
+  RELEVANCE = 'relevance',
   TITLE = 'title',
   CATEGORY = 'category',
   DISTANCE = 'distance',

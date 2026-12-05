@@ -87,9 +87,10 @@
                   <ng-template>
                     <app-generic-typeahead
                       [config]="patternTypeaheadConfig"
-                      [items]="patternsStore.allPatterns()"
+                      [items]="patternsStore.myPatterns()"
                       [prevSelectedItems]="draft.patterns"
-                      (selectedItemsChange)="onSeriesPatternsChanged($event)">
+                      (selectedItemsChange)="onSeriesPatternsChanged($event)"
+                      (selectedObjectsChange)="patternsStore.rememberPatterns($event)">
                     </app-generic-typeahead>
                   </ng-template>
                 </ion-modal>
@@ -262,9 +263,10 @@
                   <ng-template>
                     <app-generic-typeahead
                       [config]="patternTypeaheadConfig"
-                      [items]="patternsStore.allPatterns()"
+                      [items]="patternsStore.myPatterns()"
                       [prevSelectedItems]="game.patterns"
-                      (selectedItemsChange)="game.patterns = $event">
+                      (selectedItemsChange)="game.patterns = $event"
+                      (selectedObjectsChange)="patternsStore.rememberPatterns($event)">
                     </app-generic-typeahead>
                   </ng-template>
                 </ion-modal>

@@ -15,14 +15,17 @@ describe('PatternSortService', () => {
   let favoritesService: SpyObj<FavoritesService>;
 
   const patterns: Pattern[] = [
-    makePattern({ url: 'p1', title: 'Shark', distance: '48', ratio: '3:1', volume: '30' }),
-    makePattern({ url: 'p2', title: 'cheetah', distance: '35', ratio: '10:1', volume: '20' }),
-    makePattern({ url: 'p3', title: 'Scorpion', distance: '42', ratio: '5:1', volume: '25' }),
+    makePattern({ id: 'p1', url: 'p1', title: 'Shark', distance: '48', ratio: '3:1', volume: '30' }),
+    makePattern({ id: 'p2', url: 'p2', title: 'cheetah', distance: '35', ratio: '10:1', volume: '20' }),
+    makePattern({ id: 'p3', url: 'p3', title: 'Scorpion', distance: '42', ratio: '5:1', volume: '25' }),
   ];
 
+  let favoriteIds: string[];
+
   beforeEach(() => {
-    favoritesService = createSpyObj<FavoritesService>(['getFavoritePatterns']);
-    favoritesService.getFavoritePatterns.mockReturnValue([]);
+    favoriteIds = [];
+    favoritesService = createSpyObj<FavoritesService>(['isFavorite']);
+    favoritesService.isFavorite.mockImplementation((id) => favoriteIds.includes(id));
 
     TestBed.configureTestingModule({
       providers: [{ provide: FavoritesService, useValue: favoritesService }],
@@ -36,55 +39,52 @@ describe('PatternSortService', () => {
   });
 
   describe('sortPatterns', () => {
-    // The list itself arrives pre-sorted from the API; only the favorites block is reordered here.
-    it('returns the list unchanged when favorites are not pinned', () => {
+    it('sorts by title, ignoring case', () => {
       const sorted = service.sortPatterns(patterns, option(PatternSortField.TITLE));
 
-      expect(sorted.map((p) => p.url)).toEqual(['p1', 'p2', 'p3']);
-      expect(sorted).not.toBe(patterns);
+      expect(sorted.map((p) => p.title)).toEqual(['cheetah', 'Scorpion', 'Shark']);
     });
 
-    it('pulls favorites to the front and sorts them by title', () => {
-      favoritesService.getFavoritePatterns.mockReturnValue([patterns[0], patterns[1]]);
+    it('keeps the order for Best Match', () => {
+      const sorted = service.sortPatterns(patterns, option(PatternSortField.RELEVANCE, SortDirection.DESC));
+
+      expect(sorted.map((p) => p.id)).toEqual(['p1', 'p2', 'p3']);
+    });
+
+    it('puts the favorites among them first, each block sorted', () => {
+      favoriteIds = ['p1', 'p3', 'not-in-the-list'];
 
       const sorted = service.sortPatterns(patterns, option(PatternSortField.TITLE), true);
 
-      expect(sorted.map((p) => p.title)).toEqual(['cheetah', 'Shark', 'Scorpion']);
+      expect(sorted.map((p) => p.title)).toEqual(['Scorpion', 'Shark', 'cheetah']);
     });
 
-    it('sorts favorites numerically on distance and volume', () => {
-      favoritesService.getFavoritePatterns.mockReturnValue([...patterns]);
-
-      const byDistance = service.sortPatterns(patterns, option(PatternSortField.DISTANCE), true);
-      const byVolume = service.sortPatterns(patterns, option(PatternSortField.VOLUME, SortDirection.DESC), true);
+    it('sorts numerically on distance and volume', () => {
+      const byDistance = service.sortPatterns(patterns, option(PatternSortField.DISTANCE));
+      const byVolume = service.sortPatterns(patterns, option(PatternSortField.VOLUME, SortDirection.DESC));
 
       expect(byDistance.map((p) => p.distance)).toEqual(['35', '42', '48']);
       expect(byVolume.map((p) => p.volume)).toEqual(['30', '25', '20']);
     });
 
-    it('sorts favorites by the numeric value of the oil ratio', () => {
-      favoritesService.getFavoritePatterns.mockReturnValue([...patterns]);
-
-      const sorted = service.sortPatterns(patterns, option(PatternSortField.RATIO), true);
+    it('sorts by the numeric value of the oil ratio', () => {
+      const sorted = service.sortPatterns(patterns, option(PatternSortField.RATIO));
 
       expect(sorted.map((p) => p.ratio)).toEqual(['3:1', '5:1', '10:1']);
     });
 
     it('treats a missing value as an empty one', () => {
-      const nameless = makePattern({ url: 'p4', title: undefined as unknown as string });
-      favoritesService.getFavoritePatterns.mockReturnValue([patterns[0], nameless]);
+      const nameless = makePattern({ id: 'p4', url: 'p4', title: undefined as unknown as string });
 
-      const sorted = service.sortPatterns([...patterns, nameless], option(PatternSortField.TITLE), true);
+      const sorted = service.sortPatterns([...patterns, nameless], option(PatternSortField.TITLE));
 
-      expect(sorted[0].url).toBe('p4');
+      expect(sorted[0].id).toBe('p4');
     });
 
     it('does not mutate the input array', () => {
-      favoritesService.getFavoritePatterns.mockReturnValue([patterns[1]]);
-
       service.sortPatterns(patterns, option(PatternSortField.TITLE), true);
 
-      expect(patterns.map((p) => p.url)).toEqual(['p1', 'p2', 'p3']);
+      expect(patterns.map((p) => p.id)).toEqual(['p1', 'p2', 'p3']);
     });
   });
 });

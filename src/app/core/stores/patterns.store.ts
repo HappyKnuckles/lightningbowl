@@ -1,128 +1,143 @@
-import { Injectable, signal } from '@angular/core';
-import { Pattern } from 'src/app/core/models/pattern.model';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
 import { CacheService } from 'src/app/core/services/cache/cache.service';
 import { NetworkService } from 'src/app/core/services/network/network.service';
+import { FavoritesService } from 'src/app/core/services/favorites/favorites.service';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
+import { StorageKeys } from 'src/app/core/services/storage/storage-keys';
+import { StorageRepository } from 'src/app/core/services/storage/storage.repository';
+import { countPatternUsage, rankByUsage } from 'src/app/core/utils/game-utils/usage.utils';
+import { mapWithConcurrency } from 'src/app/core/utils/async-utils/concurrency.utils';
+import { isResolvedPattern, patternTitleKey, toPatternSummary } from 'src/app/core/utils/pattern-utils/known-pattern.utils';
+import { GamesStore } from './games.store';
 
+/** Parallel API searches while resolving the patterns named in games. */
+const RESOLVE_CONCURRENCY = 4;
+
+/** Caches of the full pattern list and chart map, which the app no longer loads. */
+const LEGACY_CACHE_KEYS = ['all_patterns', 'pattern_image_map'];
+/** Cached list pages and searches (with oil rows), which the app no longer keeps: offline it searches the known patterns. */
+const LEGACY_CACHE_PREFIXES = ['patterns_page_', 'patterns_search_', 'pattern_search_'];
+
+/**
+ * Patterns the app works with offline. Online, the pattern page and the pickers page through the pattern API; offline, and
+ * everywhere else, the app uses the known patterns: favorites, patterns picked in pickers and patterns named in games
+ * (resolved on demand), which are persisted.
+ */
 @Injectable({ providedIn: 'root' })
 export class PatternsStore {
-  readonly allPatterns = signal<Partial<Pattern>[]>([]);
-  readonly patternImageMap = signal<Record<string, string>>({});
-  readonly isUsingCache = signal<boolean>(false);
+  readonly #storageRepository = inject(StorageRepository);
+  readonly #patternService = inject(PatternService);
+  readonly #networkService = inject(NetworkService);
+  readonly #cacheService = inject(CacheService);
+  readonly #gamesStore = inject(GamesStore);
+  readonly #favoritesService = inject(FavoritesService);
 
-  constructor(
-    private patternService: PatternService,
-    private cacheService: CacheService,
-    private networkService: NetworkService,
-  ) {}
+  /** Patterns picked or resolved, persisted under `StorageKeys.patternCache`. */
+  readonly #cached = signal<PatternSummary[]>([]);
 
-  async loadAllPatterns(forceRefresh = false): Promise<void> {
-    const cacheKey = 'all_patterns';
+  /** Favorites, then the cached patterns, one per title. */
+  readonly knownPatterns = computed<PatternSummary[]>(() => {
+    const favorites = [...this.#favoritesService.favoritePatterns().values()];
+    const favoriteKeys = new Set(favorites.map((pattern) => patternTitleKey(pattern.title)));
+    return [...favorites, ...this.#cached().filter((pattern) => !favoriteKeys.has(patternTitleKey(pattern.title)))];
+  });
+  readonly #knownByTitle = computed(() => new Map(this.knownPatterns().map((pattern) => [patternTitleKey(pattern.title), pattern])));
 
-    try {
-      if (!forceRefresh) {
-        const cachedPatterns = await this.cacheService.get<Pattern[]>(cacheKey);
-        const isCacheValid = await this.cacheService.isValid(cacheKey);
+  /** Titles of the patterns played in games, most played first (ties: most recently played). */
+  readonly #playedTitles = computed(() => {
+    const usage = countPatternUsage(this.#gamesStore.games());
+    return rankByUsage([...usage.keys()], usage, (title) => title);
+  });
 
-        if (cachedPatterns && (isCacheValid || this.networkService.isOffline)) {
-          this.allPatterns.set(cachedPatterns);
-          this.isUsingCache.set(true);
-          if (this.networkService.isOnline && (await this.cacheService.isStale(cacheKey))) {
-            this.refreshPatternsInBackground(cacheKey);
-          }
-          return;
-        }
-      }
+  /**
+   * The bowler's patterns for pickers and suggestions: the ones played in games, most played first, then
+   * the other known ones (favorites first, then e.g. one just picked for a game not saved yet). A played
+   * pattern that isn't resolved yet comes as its title alone.
+   */
+  readonly myPatterns = computed<Partial<Pattern>[]>(() => {
+    const known = this.#knownByTitle();
+    const played = this.#playedTitles().map((title): Partial<Pattern> => known.get(patternTitleKey(title)) ?? { title });
+    const playedKeys = new Set(played.map((pattern) => patternTitleKey(pattern.title!)));
+    return [...played, ...this.knownPatterns().filter((pattern) => !playedKeys.has(patternTitleKey(pattern.title)))];
+  });
 
-      if (this.networkService.isOffline) {
-        console.warn('Cannot fetch patterns: offline and no valid cache available');
+  /** Chart image per title, for the known patterns. */
+  readonly patternImageMap = computed<Record<string, string>>(() =>
+    Object.fromEntries(
+      this.knownPatterns()
+        .filter((pattern) => pattern.chart_standard)
+        .map((pattern) => [pattern.title, pattern.chart_standard]),
+    ),
+  );
+
+  readonly #loaded = signal(false);
+
+  /** Titles searched on the API since the app was last online, found or not, so they aren't searched again. */
+  readonly #searched = new Set<string>();
+
+  constructor() {
+    // Resolve the patterns named in games once loaded, again when games name new ones, and after reconnecting.
+    effect(() => {
+      if (!this.#loaded()) return;
+      const titles = this.#playedTitles();
+      if (this.#networkService.isOffline) {
+        this.#searched.clear();
         return;
       }
+      untracked(() => void this.resolvePatternTitles(titles));
+    });
+  }
 
-      const response = await this.patternService.getAllPatternsStripped();
-      this.allPatterns.set(response);
-      this.isUsingCache.set(false);
-      await this.cacheService.set(cacheKey, response);
+  async loadPatternCache(): Promise<void> {
+    try {
+      this.#cached.set((await this.#storageRepository.get<PatternSummary[]>(StorageKeys.patternCache)) ?? []);
+      await this.#deleteLegacyCaches();
     } catch (error) {
-      console.error('Error fetching patterns:', error);
-
-      const cachedPatterns = await this.cacheService.get<Pattern[]>(cacheKey);
-      if (cachedPatterns) {
-        this.allPatterns.set(cachedPatterns);
-        this.isUsingCache.set(true);
-      }
+      console.error('Error loading pattern cache:', error);
+    } finally {
+      this.#loaded.set(true);
     }
   }
 
-  async loadPatternImageMap(forceRefresh = false): Promise<void> {
-    const cacheKey = 'pattern_image_map';
-
+  /**
+   * Adds patterns to the persisted known patterns (replacing older copies of the same title), without
+   * their oil rows. Patterns that are only a title (not resolved yet) are skipped.
+   */
+  async rememberPatterns(patterns: readonly Partial<Pattern>[]): Promise<void> {
+    const fresh = patterns.filter(isResolvedPattern).map(toPatternSummary);
+    if (fresh.length === 0) return;
+    const freshKeys = new Set(fresh.map((pattern) => patternTitleKey(pattern.title)));
+    const merged = [...fresh, ...this.#cached().filter((pattern) => !freshKeys.has(patternTitleKey(pattern.title)))];
+    this.#cached.set(merged);
     try {
-      if (!forceRefresh) {
-        const cached = await this.cacheService.get<Record<string, string>>(cacheKey);
-        const isCacheValid = await this.cacheService.isValid(cacheKey);
-        const arePatternsValid = await this.cacheService.isValid('all_patterns');
-
-        if (cached && (isCacheValid || this.networkService.isOffline) && (arePatternsValid || this.networkService.isOffline)) {
-          this.patternImageMap.set(cached);
-          if (this.networkService.isOnline && (await this.cacheService.isStale(cacheKey))) {
-            this.refreshPatternImageMapInBackground(cacheKey);
-          }
-          return;
-        }
-      }
-
-      if (this.networkService.isOffline) {
-        return;
-      }
-
-      const response = await this.patternService.getAllPatternCharts();
-      const patterns = response.patterns;
-      const imageMap: Record<string, string> = {};
-      for (const pattern of patterns) {
-        if (pattern.title && pattern.chart_standard) {
-          imageMap[pattern.title] = pattern.chart_standard;
-        }
-      }
-      this.patternImageMap.set(imageMap);
-      await this.cacheService.set(cacheKey, imageMap);
+      await this.#storageRepository.set(StorageKeys.patternCache, merged);
     } catch (error) {
-      console.error('Error loading pattern image map:', error);
-      const cached = await this.cacheService.get<Record<string, string>>(cacheKey);
-      if (cached) {
-        this.patternImageMap.set(cached);
-      }
+      console.error('Error saving pattern cache:', error);
     }
   }
 
-  private async refreshPatternsInBackground(cacheKey?: string): Promise<void> {
-    try {
-      const response = await this.patternService.getAllPatternsStripped();
-      this.allPatterns.set(response);
-      this.isUsingCache.set(false);
-      if (cacheKey) {
-        await this.cacheService.set(cacheKey, response);
-      }
-    } catch (error) {
-      console.error('Background refresh failed for patterns:', error);
-    }
+  /**
+   * Looks up titles that aren't known yet on the pattern API and remembers what it finds,
+   * so pickers and charts have them, also offline afterwards. Each title is searched once while online.
+   */
+  async resolvePatternTitles(titles: readonly string[]): Promise<void> {
+    if (this.#networkService.isOffline) return;
+    const known = this.#knownByTitle();
+    const missing = [...new Set(titles.filter((title) => title?.trim()))].filter(
+      (title) => !known.has(patternTitleKey(title)) && !this.#searched.has(patternTitleKey(title)),
+    );
+    if (missing.length === 0) return;
+    missing.forEach((title) => this.#searched.add(patternTitleKey(title)));
+
+    // findPatternByTitle never throws: a failed search finds nothing
+    const found = await mapWithConcurrency(missing, RESOLVE_CONCURRENCY, (title) => this.#patternService.findPatternByTitle(title));
+    await this.rememberPatterns(found.filter((pattern): pattern is PatternSummary => !!pattern));
   }
 
-  private async refreshPatternImageMapInBackground(cacheKey: string): Promise<void> {
-    try {
-      const response = await this.patternService.getAllPatternCharts();
-      const patterns = response.patterns;
-
-      const imageMap: Record<string, string> = {};
-      for (const pattern of patterns) {
-        if (pattern.title && pattern.chart_standard) {
-          imageMap[pattern.title] = pattern.chart_standard;
-        }
-      }
-      this.patternImageMap.set(imageMap);
-      await this.cacheService.set(cacheKey, imageMap);
-    } catch (error) {
-      console.error('Background refresh failed for pattern image map:', error);
-    }
+  async #deleteLegacyCaches(): Promise<void> {
+    const { keys } = await this.#cacheService.getCacheInfo();
+    const legacy = keys.filter((key) => LEGACY_CACHE_KEYS.includes(key) || LEGACY_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix)));
+    await Promise.all(legacy.map((key) => this.#cacheService.delete(key)));
   }
 }

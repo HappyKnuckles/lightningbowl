@@ -82,24 +82,22 @@ export async function installBowwwlMocks(page: Page, balls: Ball[]): Promise<voi
   await page.route(/bowwwl\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1x1 }));
 }
 
-/** Mock the pattern API: paged library list + title search. */
+/** Mock the pattern API: paged library list and search, and a pattern's detail. */
 export async function installPatternMocks(page: Page, patterns: Pattern[]): Promise<void> {
-  // Catch-all (lowest priority): a shape that satisfies both list + search readers.
-  await page.route(/pattern\.lightningbowl\.de\/api\//, (route) => json(route, { patterns: [], total: 0, count: 0 }));
-  // The full stripped catalogue drives the facade boot: `allPatterns` gates the
-  // searchbar (`searchDisabled()` is true while empty) and feeds the typeahead.
-  // Its URL carries no query string, so without this it fell to the catch-all
-  // above and the search input stayed [disabled] forever.
-  await page.route(/\/patterns\/all-stripped/, (route) => json(route, { count: patterns.length, patterns }));
-  // Library list, paged.
+  // Catch-all (lowest priority): an empty list.
+  await page.route(/pattern\.lightningbowl\.de\/api\//, (route) => json(route, { patterns: [], total: 0 }));
+  // Library list and search, paged, without the oil rows (as the app asks for them).
   await page.route(/\/patterns\?page=/, (route) => {
-    const isFirst = firstPage(route.request().url());
-    return json(route, { total: isFirst ? patterns.length : 0, patterns: isFirst ? patterns : [] });
-  });
-  // Title search.
-  await page.route(/\/search\?q=/, (route) => {
-    const q = (new URL(route.request().url()).searchParams.get('q') ?? '').toLowerCase();
+    const url = route.request().url();
+    const q = (new URL(url).searchParams.get('q') ?? '').toLowerCase();
     const matched = patterns.filter((p) => p.title.toLowerCase().includes(q));
-    return json(route, { patterns: matched, count: matched.length, query: q, numeric_query: false, threshold: 0 });
+    const summaries = matched.map(({ forwards_data: _f, reverse_data: _r, ...summary }) => summary);
+    return json(route, { total: matched.length, patterns: firstPage(url) ? summaries : [] });
+  });
+  // A pattern's detail, with its oil rows.
+  await page.route(/\/api\/patterns\/[^?]+$/, (route) => {
+    const key = decodeURIComponent(route.request().url().split('/api/patterns/')[1] ?? '');
+    const pattern = patterns.find((p) => p.id === key);
+    return pattern ? json(route, pattern) : route.fallback();
   });
 }

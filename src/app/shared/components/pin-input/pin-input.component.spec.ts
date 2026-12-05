@@ -175,8 +175,8 @@ describe('PinInputComponent', () => {
     });
   });
 
-  describe('readout', () => {
-    const readoutText = (): string | undefined => host().querySelector('.throw-readout')?.textContent?.replace(/\s+/g, ' ').trim();
+  describe('throw outcome', () => {
+    const outcomeText = (): string | undefined => host().querySelector('.throw-outcome')?.textContent?.replace(/\s+/g, ' ').trim();
 
     it('shows the leave and how many pins go down before the ball is confirmed', () => {
       fixture.componentRef.setInput('selectHitPins', true);
@@ -185,7 +185,7 @@ describe('PinInputComponent', () => {
       component.togglePin(9);
       fixture.detectChanges();
 
-      expect(readoutText()).toBe('Leave 6 · 7 · 8 · 10 2 down');
+      expect(outcomeText()).toBe('Leave 6 · 7 · 8 · 10 2 down');
     });
 
     it('tags a split left on a full rack', () => {
@@ -194,7 +194,7 @@ describe('PinInputComponent', () => {
       component.togglePin(10);
       fixture.detectChanges();
 
-      expect(readoutText()).toBe('Leave 7 · 10 8 down Split');
+      expect(outcomeText()).toBe('Leave 7 · 10 8 down Split');
     });
 
     it('calls a full rack with nothing left a strike', () => {
@@ -202,7 +202,7 @@ describe('PinInputComponent', () => {
       for (const pin of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) component.togglePin(pin);
       fixture.detectChanges();
 
-      expect(readoutText()).toBe('Strike 10 down');
+      expect(outcomeText()).toBe('Strike 10 down');
     });
 
     it('counts the pins when the leave is too long to list', () => {
@@ -210,24 +210,24 @@ describe('PinInputComponent', () => {
       component.togglePin(1);
       fixture.detectChanges();
 
-      expect(readoutText()).toBe('9 standing 1 down');
+      expect(outcomeText()).toBe('9 standing 1 down');
     });
 
     it('says what confirming records before the first tap', () => {
       fixture.componentRef.setInput('selectHitPins', true);
       fixture.detectChanges();
-      expect(readoutText()).toBe('Miss 0 down');
+      expect(outcomeText()).toBe('Miss 0 down');
 
       fixture.componentRef.setInput('selectHitPins', false);
       fixture.detectChanges();
-      expect(readoutText()).toBe('Strike 10 down');
+      expect(outcomeText()).toBe('Strike 10 down');
     });
 
     it('shows only the tick once the game is complete', () => {
       fixture.componentRef.setInput('inputLocked', true);
       fixture.detectChanges();
 
-      expect(readoutText()).toBe('');
+      expect(outcomeText()).toBe('');
     });
   });
 
@@ -525,11 +525,11 @@ describe('PinInputComponent', () => {
       }
     });
 
-    it('lines up the shortcut, the readout and confirm in one row below the rack', () => {
+    it('lines up the shortcut, the throw outcome and confirm in one row below the rack', () => {
       const row = host().querySelector('.pin-input-container > .throw-row');
       const classes = Array.from(row?.children ?? []).map((el) => el.classList[0]);
 
-      expect(classes).toEqual(['shortcut-btn', 'throw-readout', 'confirm-btn']);
+      expect(classes).toEqual(['shortcut-btn', 'throw-outcome', 'confirm-btn']);
       expect(host().querySelector('.pin-deck')!.compareDocumentPosition(row!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 

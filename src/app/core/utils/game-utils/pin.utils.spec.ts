@@ -19,7 +19,7 @@ import {
   isWashout,
   pinsKnockedDownByThrow,
   processPinThrow,
-  throwReadout,
+  getThrowOutcome,
 } from './pin.utils';
 
 /** Ten empty frames, the shape pin mode starts from. */
@@ -160,9 +160,9 @@ describe('pin.utils', () => {
     });
   });
 
-  describe('throwReadout', () => {
+  describe('getThrowOutcome', () => {
     it('lists the leave in number order with how many pins go down', () => {
-      expect(throwReadout([4, 6, 7, 8, 9, 10], [9, 4])).toEqual({
+      expect(getThrowOutcome([4, 6, 7, 8, 9, 10], [9, 4])).toEqual({
         result: 'leave',
         leaveLabel: '6 · 7 · 8 · 10',
         down: 2,
@@ -172,24 +172,24 @@ describe('pin.utils', () => {
     });
 
     it('flags a split on a full rack', () => {
-      expect(throwReadout(PINS, [1, 2, 3, 4, 5, 6, 8, 9])).toEqual({ result: 'leave', leaveLabel: '7 · 10', down: 8, split: true, standing: 2 });
+      expect(getThrowOutcome(PINS, [1, 2, 3, 4, 5, 6, 8, 9])).toEqual({ result: 'leave', leaveLabel: '7 · 10', down: 8, split: true, standing: 2 });
     });
 
     it('never flags a split on the second ball', () => {
-      expect(throwReadout([4, 7, 10], [4]).split).toBe(false);
+      expect(getThrowOutcome([4, 7, 10], [4]).split).toBe(false);
     });
 
     it('calls a full rack knocked down a strike and a cleared leave a spare', () => {
-      expect(throwReadout(PINS, PINS).result).toBe('strike');
-      expect(throwReadout([7, 10], [7, 10]).result).toBe('spare');
+      expect(getThrowOutcome(PINS, PINS).result).toBe('strike');
+      expect(getThrowOutcome([7, 10], [7, 10]).result).toBe('spare');
     });
 
     it('calls a ball that knocks nothing down a miss', () => {
-      expect(throwReadout([7, 10], []).result).toBe('miss');
+      expect(getThrowOutcome([7, 10], []).result).toBe('miss');
     });
 
     it('counts a leave too long to list', () => {
-      expect(throwReadout(PINS, [1])).toMatchObject({ result: 'leave', leaveLabel: '', standing: 9, down: 1 });
+      expect(getThrowOutcome(PINS, [1])).toMatchObject({ result: 'leave', leaveLabel: '', standing: 9, down: 1 });
     });
   });
 

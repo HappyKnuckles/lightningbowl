@@ -149,7 +149,7 @@ export function isMakeableSplit(pinsLeftStanding: number[]): boolean {
 // Pin deck
 
 /** What the pins tapped on the deck mean for this ball, read out under the rack before it is confirmed. */
-export interface ThrowReadout {
+export interface ThrowOutcome {
   /** How many pins this ball knocks down. */
   down: number;
   /**
@@ -165,7 +165,7 @@ export interface ThrowReadout {
   standing: number;
 }
 
-/** Longest leave spelled out pin by pin; beyond it the readout just counts the pins. */
+/** Longest leave spelled out pin by pin; beyond it the outcome just counts the pins. */
 export const MAX_LISTED_LEAVE = 4;
 
 /** Pins this ball knocks down: the tapped pins in hit mode, the standing pins not tapped in leave mode. */
@@ -173,7 +173,7 @@ export function pinsKnockedDownByThrow(pinsLeftStanding: number[], selectedPins:
   return selectHitPins ? [...selectedPins] : pinsLeftStanding.filter((pin) => !selectedPins.includes(pin));
 }
 
-export function throwReadout(pinsLeftStanding: number[], pinsKnockedDown: number[]): ThrowReadout {
+export function getThrowOutcome(pinsLeftStanding: number[], pinsKnockedDown: number[]): ThrowOutcome {
   const leave = pinsLeftStanding.filter((pin) => !pinsKnockedDown.includes(pin)).sort((a, b) => a - b);
   const fullRack = pinsLeftStanding.length === PINS.length;
   return {

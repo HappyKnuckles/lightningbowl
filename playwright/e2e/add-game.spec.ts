@@ -107,7 +107,7 @@ test.describe('add game — pin input', () => {
     await expect(pin(4)).not.toHaveClass(/active/);
     await expect(pin(9)).not.toHaveClass(/active/);
     await expect(pin(1)).toHaveClass(/active/);
-    await expect(deck.locator('.throw-readout')).toContainText('2 down');
+    await expect(deck.locator('.throw-outcome')).toContainText('2 down');
   });
 
   test('restores an in-progress pin-mode draft', async ({ app }) => {

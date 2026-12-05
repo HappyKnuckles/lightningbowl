@@ -65,10 +65,10 @@
       (click)="recordShortcut()">
       {{ shortcutLabel().text }}
     </ion-button>
-    <div aria-live="polite" class="throw-readout">
+    <div aria-live="polite" class="throw-outcome">
       @if (!inputLocked()) {
-        <strong class="throw-readout-main">
-          @switch (readout().result) {
+        <strong class="throw-outcome-main">
+          @switch (throwOutcome().result) {
             @case ("strike") {
               Strike
             }
@@ -79,17 +79,17 @@
               Miss
             }
             @default {
-              @if (readout().leaveLabel) {
-                <span class="leave-word">Leave</span> {{ readout().leaveLabel }}
+              @if (throwOutcome().leaveLabel) {
+                <span class="leave-word">Leave</span> {{ throwOutcome().leaveLabel }}
               } @else {
-                {{ readout().standing }} standing
+                {{ throwOutcome().standing }} standing
               }
             }
           }
         </strong>
-        <span class="throw-readout-sub">
-          {{ readout().down }} down
-          @if (readout().split) {
+        <span class="throw-outcome-sub">
+          {{ throwOutcome().down }} down
+          @if (throwOutcome().split) {
             <span class="split">Split</span>
           }
         </span>

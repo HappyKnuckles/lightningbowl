@@ -230,6 +230,12 @@ ion-item {
     min-height: 35px !important;
     height: 35px;
     font-weight: 600;
+
+    // Ionic 9 keeps the native input at least 2ch wide, wider than a narrow cell (more so inside the
+    // current throw's border), so it overflowed to the right and the centred number sat off centre.
+    .native-input {
+      min-width: 0;
+    }
   }
 
   ion-grid {

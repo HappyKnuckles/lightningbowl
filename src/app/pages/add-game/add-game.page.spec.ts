@@ -123,6 +123,14 @@ describe('AddGamePage', () => {
       expect(component.pinSheetOpen()).toBe(true);
     });
 
+    it('ignores taps on the rack under a score cell, which belongs to the cell', () => {
+      component.pinSheetOpen.set(true);
+
+      tapOn('.score-cell-rack');
+
+      expect(component.pinSheetOpen()).toBe(true);
+    });
+
     it('does nothing on a tap while the sheet is already down', () => {
       tapOn('.some-other-control');
 

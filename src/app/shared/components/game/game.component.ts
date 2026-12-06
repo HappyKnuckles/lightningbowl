@@ -55,7 +55,6 @@ import {
   getGameBallLabels,
   getThrowBallForPosition,
   getThrowBallKey,
-  hasThrowLevelBalls,
   resolveBallTracking,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { createEmptyGame, getThrowValue } from 'src/app/core/utils/game-utils/frame.utils';
@@ -272,7 +271,6 @@ export class GameComponent implements OnInit {
   /**
    * Whether the deck row keeps room for the per-throw ball indicator.
    */
-  reservesBallSlot = computed(() => this.isThrowTracking() || hasThrowLevelBalls(this.game()?.frames ?? []));
 
   /** Read-only summary of the balls used per throw: "IQ Tour · 34 throws". */
   throwBallSummary = computed(() => {

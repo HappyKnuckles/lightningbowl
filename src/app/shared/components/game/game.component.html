@@ -1,6 +1,6 @@
 @if (isPinInputMode()) {
   <!-- Pin Input Mode: Score Grid + Pin Deck -->
-  <div class="grid-container" [class.reserve-ball-slot]="reservesBallSlot()">
+  <div class="grid-container">
     @for (frame of frameVms(); track frame.frameIndex) {
       <ion-grid fixed="true">
         <ion-row>
@@ -25,6 +25,11 @@
                 [disabled]="cell.disabled"
                 [value]="cell.display"
                 [class.is-split]="cell.isSplit"></ion-input>
+              @if (cell.ballThumb; as thumb) {
+                <img class="throw-ball-badge" [src]="thumb" [alt]="cell.ballLabel + ' thumbnail'" />
+              } @else if (cell.hasBall) {
+                <ion-icon class="throw-ball-badge throw-ball-fallback-icon" name="bowling-ball-outline"></ion-icon>
+              }
             </ion-col>
           }
         </ion-row>
@@ -34,14 +39,10 @@
             <ion-col class="input-col"></ion-col>
           }
           @for (cell of frame.throws; track $index) {
-            <ion-col class="input-col">
+            <!-- The rack under a cell is part of its tap target, so a throw is easy to hit. -->
+            <ion-col class="input-col score-cell-rack" (click)="onScoreCellClicked(frame.frameIndex, $index)">
               @if (cell.showPinDeck) {
                 <app-pin-deck [scale]="0.3" [activePins]="cell.pinsStanding"></app-pin-deck>
-              }
-              @if (cell.ballThumb; as thumb) {
-                <img class="throw-ball-thumb" [src]="thumb" [alt]="cell.ballLabel + ' thumbnail'" />
-              } @else if (cell.hasBall) {
-                <ion-icon class="throw-ball-thumb throw-ball-fallback-icon" name="bowling-ball-outline"></ion-icon>
               }
             </ion-col>
           }

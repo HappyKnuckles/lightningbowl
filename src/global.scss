@@ -356,6 +356,37 @@ ion-item {
   }
 }
 
+// Release notes in the update alert, as GitHub renders them: a heading per section, then a list.
+.release-notes {
+  text-align: left;
+
+  h3,
+  h4 {
+    margin: 12px 0 4px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  h3 {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ion-color-primary);
+  }
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 16px;
+  }
+
+  li {
+    margin: 4px 0;
+  }
+}
+
 .alert-header-white .alert-title {
   color: white !important;
 }

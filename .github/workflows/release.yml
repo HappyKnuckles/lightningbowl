@@ -1,7 +1,8 @@
 name: Release
 
-# Releases test: moves master to test's head and drafts release vX.Y.Z. Edit its notes and publish it
-# on GitHub, which creates the tag.
+# Releases test in two steps. Run by hand, it drafts release vX.Y.Z for test's head. Edit the notes and
+# publish the draft on GitHub: that creates the tag and runs this again, which moves master (production)
+# to the released commit.
 # See https://github.com/HappyKnuckles/github-workflows#promote-release
 
 on:
@@ -16,6 +17,8 @@ on:
         description: Only show what would be released
         type: boolean
         default: false
+  release:
+    types: [published]
 
 concurrency: release
 
@@ -29,7 +32,7 @@ jobs:
     with:
       source-branch: test
       target-branch: master
-      bump: ${{ inputs.bump }}
-      dry-run: ${{ inputs.dry-run }}
+      bump: ${{ inputs.bump || 'auto' }}
+      dry-run: ${{ inputs.dry-run == true }}
     secrets:
       push-key: ${{ secrets.RELEASE_DEPLOY_KEY }}

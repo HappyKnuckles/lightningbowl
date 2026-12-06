@@ -88,6 +88,30 @@ describe('GameComponent', () => {
     });
   });
 
+  describe('pin mode grid', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('isPinInputMode', true);
+      fixture.detectChanges();
+    });
+
+    it('treats a tap on the rack under a cell as a tap on that throw', () => {
+      const emitted: { frameIndex: number; throwIndex: number }[] = [];
+      component.scoreCellClick.subscribe((cell) => emitted.push(cell));
+
+      const racks = fixture.nativeElement.querySelectorAll('.score-cell-rack') as NodeListOf<HTMLElement>;
+      racks[3].click();
+
+      expect(emitted).toEqual([{ frameIndex: 1, throwIndex: 1 }]);
+    });
+
+    it('keeps no empty row for balls under the racks', () => {
+      fixture.componentRef.setInput('game', makeGame({ ballTracking: 'throw' }));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.reserve-ball-slot')).toBeNull();
+    });
+  });
+
   describe('game details accordion', () => {
     const toggleEvent = (value: string | undefined, fromNestedControl = false): AccordionGroupCustomEvent => {
       const group = document.createElement('ion-accordion-group');

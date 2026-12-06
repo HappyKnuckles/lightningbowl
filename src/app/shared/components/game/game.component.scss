@@ -15,24 +15,37 @@
     justify-content: flex-start;
     align-items: center;
   }
+}
 
-  .throw-ball-thumb {
+.score-cell,
+.score-cell-rack {
+  cursor: pointer;
+}
+
+// The ball thrown sits on the cell's corner instead of in a row of its own under the rack.
+.score-cell {
+  position: relative;
+
+  .throw-ball-badge {
+    position: absolute;
+
+    // Pulled out over the corner only as far as the cell's own margin, so it stays inside the frame.
+    right: -2px;
+    bottom: -4px;
+    z-index: 3;
     width: 12px;
     height: 12px;
     border-radius: 50%;
     object-fit: cover;
-    margin-top: 8px;
+    box-shadow: 0 0 0 2px var(--ion-color-quartiary);
+    pointer-events: none;
   }
 
   .throw-ball-fallback-icon {
     color: var(--ion-color-medium);
+    background-color: var(--ion-color-quartiary);
     font-size: 12px;
-    border: none;
   }
-}
-
-.grid-container.reserve-ball-slot .pin-deck-row {
-  min-height: 42px;
 }
 
 .ball-selector,

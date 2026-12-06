@@ -15,24 +15,37 @@
     justify-content: flex-start;
     align-items: center;
   }
+}
 
-  .throw-ball-thumb {
+.score-throw,
+.score-throw-rack {
+  cursor: pointer;
+}
+
+// A badge on a frame's last throw reaches over the frame's edge; the frame cuts off what would sit on
+// the black between frames.
+.grid-container ion-grid {
+  overflow: hidden;
+}
+
+// The ball thrown sits on the throw's corner instead of in a row of its own under the rack.
+.score-throw {
+  position: relative;
+
+  .throw-ball-badge {
+    position: absolute;
+
+    // Pulled out over the corner only as far as the throw's own margin, so it stays inside the frame.
+    right: -2px;
+    bottom: -4px;
+    z-index: 3;
     width: 12px;
     height: 12px;
     border-radius: 50%;
     object-fit: cover;
-    margin-top: 8px;
+    box-shadow: 0 0 0 2px var(--ion-color-quartiary);
+    pointer-events: none;
   }
-
-  .throw-ball-fallback-icon {
-    color: var(--ion-color-medium);
-    font-size: 12px;
-    border: none;
-  }
-}
-
-.grid-container.reserve-ball-slot .pin-deck-row {
-  min-height: 42px;
 }
 
 .ball-selector,

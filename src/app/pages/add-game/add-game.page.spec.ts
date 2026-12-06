@@ -118,7 +118,7 @@ describe('AddGamePage', () => {
     it('ignores taps on a score cell, which opens the sheet on its own', () => {
       component.pinSheetOpen.set(true);
 
-      tapOn('.score-cell');
+      tapOn('.score-throw');
 
       expect(component.pinSheetOpen()).toBe(true);
     });
@@ -126,7 +126,7 @@ describe('AddGamePage', () => {
     it('ignores taps on the rack under a score cell, which belongs to the cell', () => {
       component.pinSheetOpen.set(true);
 
-      tapOn('.score-cell-rack');
+      tapOn('.score-throw-rack');
 
       expect(component.pinSheetOpen()).toBe(true);
     });

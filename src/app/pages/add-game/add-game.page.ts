@@ -458,7 +458,7 @@ export class AddGamePage implements OnInit {
 
     const target = event.target as HTMLElement;
 
-    if (target.closest('app-pin-input') || target.closest('.score-cell, .score-cell-rack')) return;
+    if (target.closest('app-pin-input') || target.closest('.score-throw, .score-throw-rack')) return;
 
     this.pinSheetOpen.set(false);
   }

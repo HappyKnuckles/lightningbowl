@@ -98,7 +98,7 @@ describe('GameComponent', () => {
       const emitted: { frameIndex: number; throwIndex: number }[] = [];
       component.scoreCellClick.subscribe((cell) => emitted.push(cell));
 
-      const racks = fixture.nativeElement.querySelectorAll('.score-cell-rack') as NodeListOf<HTMLElement>;
+      const racks = fixture.nativeElement.querySelectorAll('.score-throw-rack') as NodeListOf<HTMLElement>;
       racks[3].click();
 
       expect(emitted).toEqual([{ frameIndex: 1, throwIndex: 1 }]);

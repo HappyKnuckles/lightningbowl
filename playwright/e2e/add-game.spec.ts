@@ -93,7 +93,7 @@ test.describe('add game — pin input', () => {
     const deck = app.page.locator('app-pin-input');
     const pin = (n: number) => deck.locator('ion-button.pin', { hasText: new RegExp(`^\\s*${n}\\s*$`) });
 
-    await app.active().locator('.score-cell').first().click();
+    await app.active().locator('.score-throw').first().click();
     await deck.waitFor({ state: 'visible' });
     await pin(4).click();
     await pin(9).click();
@@ -101,7 +101,7 @@ test.describe('add game — pin input', () => {
     // A tap outside the deck puts the sheet away; the score cell brings it back on the same throw.
     await app.active().locator('.middle.frame').nth(7).click();
     await expect(deck).toBeHidden();
-    await app.active().locator('.score-cell').first().click();
+    await app.active().locator('.score-throw').first().click();
     await deck.waitFor({ state: 'visible' });
 
     await expect(pin(4)).not.toHaveClass(/active/);

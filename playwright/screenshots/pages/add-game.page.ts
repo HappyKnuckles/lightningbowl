@@ -47,7 +47,7 @@ export class AddGamePage extends BasePage {
   /**
    * Bring the deck up, the way a bowler does before their first ball.
    *
-   * Mobile presents the deck as a bottom sheet that a score-cell tap raises and
+   * Mobile presents the deck as a bottom sheet that a score-throw tap raises and
    * that puts itself away once a game is finished — so after a save the next
    * game starts with no deck on screen. Desktop renders it inline and always
    * visible, where this is a no-op.
@@ -56,7 +56,7 @@ export class AddGamePage extends BasePage {
     const deck = this.page.locator('app-pin-input');
     if (await deck.isVisible()) return;
 
-    await this.active().locator('.score-cell').first().click();
+    await this.active().locator('.score-throw').first().click();
     await deck.waitFor({ state: 'visible' });
     await settle(this.page, 300);
   }

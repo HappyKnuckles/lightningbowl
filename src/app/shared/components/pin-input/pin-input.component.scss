@@ -99,8 +99,8 @@
 .pin-body {
   position: relative;
   display: block;
-  width: 36px;
-  height: 58px;
+  width: 41px;
+  height: 67px;
 
   // Tips around its middle, so it stays clear of the pins next to it.
   transform-origin: 50% 55%;
@@ -109,8 +109,8 @@
 
 .pin-shape {
   display: block;
-  width: 36px;
-  height: 58px;
+  width: 41px;
+  height: 67px;
 
   // The outline is drawn half outside the path.
   overflow: visible;
@@ -125,7 +125,7 @@
 
 .pin-number {
   position: absolute;
-  top: 30px;
+  top: 35px;
   left: 0;
   right: 0;
   line-height: 20px;
@@ -136,9 +136,9 @@
 }
 
 .pin {
-  width: 44px;
+  width: 50px;
   min-height: 0;
-  height: 60px;
+  height: 69px;
   --padding-top: 0;
   --padding-bottom: 0;
   --padding-start: 0;
@@ -148,7 +148,7 @@
   --background-hover: transparent;
   --box-shadow: none;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: 1rem;
   margin: 0;
 
   // A tipped-over pin reaches past the button's edges. Ionic's inner button hides overflow and sets

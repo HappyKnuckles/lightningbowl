@@ -213,7 +213,13 @@ ion-item {
 .grid-container {
   display: grid;
   grid-template-columns: repeat(5, minmax(30px, 1fr));
-  gap: 6px;
+
+  // One score sheet instead of ten cards: frames sit edge to edge, and the 1px gaps let the
+  // container's background through as thin lines between them.
+  gap: 1px;
+  background-color: rgb(0 0 0 / 35%);
+  border-radius: var(--default-border-radius);
+  overflow: hidden;
   margin: 4px 4px 10px;
   max-width: 100%;
   justify-items: center;
@@ -241,7 +247,7 @@ ion-item {
   ion-grid {
     background-color: var(--ion-color-quartiary);
     --ion-grid-padding: 0;
-    border-radius: var(--default-border-radius);
+    border-radius: 0;
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
@@ -305,7 +311,6 @@ ion-item {
 
   &.frame {
     background-color: var(--ion-color-dark);
-    border-radius: var(--default-border-radius) 7px 0 0;
   }
 
   &.count {

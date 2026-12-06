@@ -28,6 +28,7 @@ jobs:
       contents: write
       checks: read
       statuses: read
+      actions: read
     uses: HappyKnuckles/github-workflows/.github/workflows/promote-release.yml@v1
     with:
       source-branch: test

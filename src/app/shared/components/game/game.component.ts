@@ -23,7 +23,6 @@ import {
   IonCheckbox,
   IonCol,
   IonGrid,
-  IonIcon,
   IonInput,
   IonItem,
   IonLabel,
@@ -33,7 +32,7 @@ import {
   IonTextarea,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { bowlingBallOutline, chevronExpandOutline } from 'ionicons/icons';
+import { chevronExpandOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
 import { Ball } from 'src/app/core/models/ball.model';
 import { BallTracking, Frame, Game, ThrowBall } from 'src/app/core/models/game.model';
@@ -75,7 +74,6 @@ interface ThrowCellView {
   pinsStanding: number[];
   showPinDeck: boolean;
   disabled: boolean;
-  hasBall: boolean;
   ballThumb: string | undefined;
   ballLabel: string;
 }
@@ -103,8 +101,7 @@ interface FrameView {
     IonGrid,
     IonRow,
     IonCol,
-    IonIcon,
-    IonInput,
+      IonInput,
     FormsModule,
     LeagueSelectorComponent,
     IonModal,
@@ -214,7 +211,6 @@ export class GameComponent implements OnInit {
           pinsStanding: frame?.throws?.[throwIndex]?.pinsLeftStanding ?? [],
           showPinDeck: value !== undefined && (throwIndex !== 1 || isTenth || first !== 10),
           disabled: (throwIndex === 1 && !isTenth && first === 10) || (throwIndex === 2 && first !== 10 && (first ?? 0) + (second ?? 0) !== 10),
-          hasBall: !!ball,
           ballThumb: ball ? resolveThumb(ball) : undefined,
           ballLabel: formatThrowBall(ball),
         };
@@ -268,9 +264,6 @@ export class GameComponent implements OnInit {
     return true;
   });
 
-  /**
-   * Whether the deck row keeps room for the per-throw ball indicator.
-   */
 
   /** Read-only summary of the balls used per throw: "IQ Tour · 34 throws". */
   throwBallSummary = computed(() => {
@@ -325,7 +318,7 @@ export class GameComponent implements OnInit {
     private typeaheadConfigService: TypeaheadConfigService,
     private alertController: AlertController,
   ) {
-    addIcons({ bowlingBallOutline, chevronExpandOutline });
+    addIcons({ chevronExpandOutline });
     effect(() => this.toolbarStateChanged.emit(this.toolbarState()));
   }
 

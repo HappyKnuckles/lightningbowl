@@ -10,9 +10,9 @@
           @if (!frame.isTenth) {
             <ion-col class="input-col"></ion-col>
           }
-          @for (cell of frame.throws; track $index) {
+          @for (throw of frame.throws; track $index) {
             <ion-col
-              class="input-col score-cell"
+              class="input-col score-throw"
               [class.current-throw]="highlightCurrentThrow() && currentFrameIndex() === frame.frameIndex && currentThrowIndex() === $index"
               (click)="onScoreCellClicked(frame.frameIndex, $index)">
               <ion-input
@@ -22,13 +22,11 @@
                 autocomplete="off"
                 autocapitalize="off"
                 [spellcheck]="false"
-                [disabled]="cell.disabled"
-                [value]="cell.display"
-                [class.is-split]="cell.isSplit"></ion-input>
-              @if (cell.ballThumb; as thumb) {
-                <img class="throw-ball-badge" [src]="thumb" [alt]="cell.ballLabel + ' thumbnail'" />
-              } @else if (cell.hasBall) {
-                <ion-icon class="throw-ball-badge throw-ball-fallback-icon" name="bowling-ball-outline"></ion-icon>
+                [disabled]="throw.disabled"
+                [value]="throw.display"
+                [class.is-split]="throw.isSplit"></ion-input>
+              @if (throw.ballThumb; as thumb) {
+                <img class="throw-ball-badge" [src]="thumb" [alt]="throw.ballLabel + ' thumbnail'" />
               }
             </ion-col>
           }
@@ -38,11 +36,11 @@
           @if (!frame.isTenth) {
             <ion-col class="input-col"></ion-col>
           }
-          @for (cell of frame.throws; track $index) {
-            <!-- The rack under a cell is part of its tap target, so a throw is easy to hit. -->
-            <ion-col class="input-col score-cell-rack" (click)="onScoreCellClicked(frame.frameIndex, $index)">
-              @if (cell.showPinDeck) {
-                <app-pin-deck [scale]="0.3" [activePins]="cell.pinsStanding"></app-pin-deck>
+          @for (throw of frame.throws; track $index) {
+            <!-- The rack under a throw is part of its tap target, so a throw is easy to hit. -->
+            <ion-col class="input-col score-throw-rack" (click)="onScoreCellClicked(frame.frameIndex, $index)">
+              @if (throw.showPinDeck) {
+                <app-pin-deck [scale]="0.3" [activePins]="throw.pinsStanding"></app-pin-deck>
               }
             </ion-col>
           }
@@ -96,7 +94,7 @@
           @if (!frame.isTenth) {
             <ion-col class="input-col"></ion-col>
           }
-          @for (cell of frame.throws; track $index) {
+          @for (throw of frame.throws; track $index) {
             <ion-col class="input-col">
               <ion-input
                 type="text"
@@ -106,8 +104,8 @@
                 autocapitalize="off"
                 [spellcheck]="false"
                 [debounce]="showMetadata() ? 0 : 500"
-                [disabled]="cell.disabled"
-                [value]="cell.display"
+                [disabled]="throw.disabled"
+                [value]="throw.display"
                 (ionInput)="onScoreInput($event, frame.frameIndex, $index)"
                 (ionFocus)="handleInputFocus(frame.frameIndex, $index)">
               </ion-input>

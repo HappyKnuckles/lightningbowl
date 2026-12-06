@@ -1,5 +1,5 @@
 .input-col {
-  .cell {
+  .throw {
     color: var(--ion-input-color);
     text-align: center;
     background-color: var(--ion-color-secondary);
@@ -18,20 +18,20 @@
   justify-content: flex-start;
 }
 
-// A badge on a frame's last cell reaches over the frame's edge; the frame cuts off what would sit on
+// A badge on a frame's last throw reaches over the frame's edge; the frame cuts off what would sit on
 // the black between frames.
 .grid-container ion-grid {
   overflow: hidden;
 }
 
-// The ball thrown sits on the cell's corner instead of in a row of its own under the rack.
+// The ball thrown sits on the throw's corner instead of in a row of its own under the rack.
 .input-col {
   position: relative;
 
   .throw-ball-badge {
     position: absolute;
 
-    // Pulled out over the corner only as far as the cell's own margin, so it stays inside the frame.
+    // Pulled out over the corner only as far as the throw's own margin, so it stays inside the frame.
     right: -2px;
     bottom: -4px;
     z-index: 3;
@@ -40,11 +40,5 @@
     border-radius: 50%;
     object-fit: cover;
     box-shadow: 0 0 0 2px var(--ion-color-quartiary);
-  }
-
-  .throw-ball-fallback-icon {
-    color: var(--ion-color-medium);
-    background-color: var(--ion-color-quartiary);
-    font-size: 12px;
   }
 }

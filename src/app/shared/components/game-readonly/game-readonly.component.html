@@ -1,45 +1,39 @@
 <div class="grid-container" #captureRoot>
-  @for (f of frameVms(); track f.frameNumber) {
+  @for (frame of frameVms(); track frame.frameNumber) {
     <ion-grid fixed="true">
       <ion-row>
-        <ion-col class="middle frame">{{ f.frameNumber }}</ion-col>
+        <ion-col class="middle frame">{{ frame.frameNumber }}</ion-col>
       </ion-row>
 
       <ion-row>
-        @if (!f.isTenth) {
+        @if (!frame.isTenth) {
           <ion-col class="input-col"></ion-col>
         }
 
         <ion-col class="input-col">
-          <div class="cell" [class.is-split]="f.throw0.isSplit">{{ f.throw0.display }}</div>
+          <div class="throw" [class.is-split]="frame.throw0.isSplit">{{ frame.throw0.display }}</div>
           @if (isPinMode()) {
-            @if (f.throw0.ballThumb; as thumb) {
-              <img class="throw-ball-badge" [src]="thumb" [alt]="f.throw0.ballLabel + ' thumbnail'" />
-            } @else if (f.throw0.hasBall) {
-              <ion-icon class="throw-ball-badge throw-ball-fallback-icon" name="bowling-ball-outline"></ion-icon>
+            @if (frame.throw0.ballThumb; as thumb) {
+              <img class="throw-ball-badge" [src]="thumb" [alt]="frame.throw0.ballLabel + ' thumbnail'" />
             }
           }
         </ion-col>
 
         <ion-col class="input-col">
-          <div class="cell" [class.is-split]="f.throw1.isSplit">{{ f.throw1.display }}</div>
+          <div class="throw" [class.is-split]="frame.throw1.isSplit">{{ frame.throw1.display }}</div>
           @if (isPinMode()) {
-            @if (f.throw1.ballThumb; as thumb) {
-              <img class="throw-ball-badge" [src]="thumb" [alt]="f.throw1.ballLabel + ' thumbnail'" />
-            } @else if (f.throw1.hasBall) {
-              <ion-icon class="throw-ball-badge throw-ball-fallback-icon" name="bowling-ball-outline"></ion-icon>
+            @if (frame.throw1.ballThumb; as thumb) {
+              <img class="throw-ball-badge" [src]="thumb" [alt]="frame.throw1.ballLabel + ' thumbnail'" />
             }
           }
         </ion-col>
 
-        @if (f.isTenth && f.throw2; as t2) {
+        @if (frame.isTenth && frame.throw2; as throw2) {
           <ion-col class="input-col">
-            <div class="cell" [class.is-split]="t2.isSplit">{{ t2.display }}</div>
+            <div class="throw" [class.is-split]="throw2.isSplit">{{ throw2.display }}</div>
             @if (isPinMode()) {
-              @if (t2.ballThumb; as thumb) {
-                <img class="throw-ball-badge" [src]="thumb" [alt]="t2.ballLabel + ' thumbnail'" />
-              } @else if (t2.hasBall) {
-                <ion-icon class="throw-ball-badge throw-ball-fallback-icon" name="bowling-ball-outline"></ion-icon>
+              @if (throw2.ballThumb; as thumb) {
+                <img class="throw-ball-badge" [src]="thumb" [alt]="throw2.ballLabel + ' thumbnail'" />
               }
             }
           </ion-col>
@@ -48,26 +42,26 @@
 
       @if (isPinMode()) {
         <ion-row class="pin-deck-row">
-          @if (!f.isTenth) {
+          @if (!frame.isTenth) {
             <ion-col class="input-col"></ion-col>
           }
 
           <ion-col class="input-col">
-            @if (f.throw0.pinShow) {
-              <app-pin-deck [scale]="pinScale()" [activePins]="f.throw0.pinPins"></app-pin-deck>
+            @if (frame.throw0.pinShow) {
+              <app-pin-deck [scale]="pinScale()" [activePins]="frame.throw0.pinPins"></app-pin-deck>
             }
           </ion-col>
 
           <ion-col class="input-col">
-            @if (f.throw1.pinShow) {
-              <app-pin-deck [scale]="pinScale()" [activePins]="f.throw1.pinPins"></app-pin-deck>
+            @if (frame.throw1.pinShow) {
+              <app-pin-deck [scale]="pinScale()" [activePins]="frame.throw1.pinPins"></app-pin-deck>
             }
           </ion-col>
 
-          @if (f.isTenth && f.throw2; as t2) {
+          @if (frame.isTenth && frame.throw2; as throw2) {
             <ion-col class="input-col">
-              @if (t2.pinShow) {
-                <app-pin-deck [scale]="pinScale()" [activePins]="t2.pinPins"></app-pin-deck>
+              @if (throw2.pinShow) {
+                <app-pin-deck [scale]="pinScale()" [activePins]="throw2.pinPins"></app-pin-deck>
               }
             </ion-col>
           }
@@ -75,7 +69,7 @@
       }
 
       <ion-row>
-        <ion-col class="middle count">{{ f.score }}</ion-col>
+        <ion-col class="middle count">{{ frame.score }}</ion-col>
       </ion-row>
     </ion-grid>
   }

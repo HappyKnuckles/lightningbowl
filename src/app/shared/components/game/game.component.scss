@@ -22,6 +22,12 @@
   cursor: pointer;
 }
 
+// A badge on a frame's last cell reaches over the frame's edge; the frame cuts off what would sit on
+// the black between frames.
+.grid-container ion-grid {
+  overflow: hidden;
+}
+
 // The ball thrown sits on the cell's corner instead of in a row of its own under the rack.
 .score-cell {
   position: relative;

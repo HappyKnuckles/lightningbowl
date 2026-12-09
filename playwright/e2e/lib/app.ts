@@ -79,17 +79,37 @@ export class AppHarness {
     return this.page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden)').last();
   }
 
-  /** Tap a bottom tab-bar button by its `tab` attribute (add/stats/history/league). */
-  async tapTab(tab: 'add' | 'stats' | 'history' | 'league'): Promise<void> {
+  /** Tap a bottom tab-bar button by its `tab` attribute (home/stats/history/league). */
+  async tapTab(tab: 'home' | 'stats' | 'history' | 'league'): Promise<void> {
     await this.page.locator(`ion-tab-button[tab="${tab}"]`).click();
     await settle(this.page, 400);
   }
 
-  /** Open a "More" sheet entry (Arsenal, Ball Library, Settings, …) by label. */
-  async openMore(label: string): Promise<void> {
-    await this.page.locator('ion-tab-button#more').click();
-    await this.page.locator('ion-modal.show-modal ion-item', { hasText: label }).first().waitFor({ state: 'visible' });
-    await this.page.locator('ion-modal.show-modal ion-item', { hasText: label }).first().click();
+  /** Tap the + in the middle of the tab bar, which opens New Game as a modal. */
+  async openScoreSheet(): Promise<void> {
+    await this.page.locator('ion-tab-button.add-tab').click();
+    await this.scoreSheet().waitFor({ state: 'visible' });
+    await settle(this.page, 600);
+  }
+
+  /** New Game opened as a modal from the + or Home. */
+  scoreSheet() {
+    return this.page.locator('ion-modal.score-sheet-modal');
+  }
+
+  /** Close the New Game modal with its ✕. */
+  async closeScoreSheet(): Promise<void> {
+    await this.scoreSheet().locator('ion-header ion-button.close-btn').click();
+    await this.scoreSheet().waitFor({ state: 'detached' });
+    await settle(this.page, 400);
+  }
+
+  /** Open a side-menu entry (Arsenal, Ball Library, Settings, …) by label, from the active page's menu button. */
+  async openMenuEntry(label: string): Promise<void> {
+    await this.active().locator('ion-menu-button').first().click();
+    const entry = this.page.locator('ion-menu ion-item', { hasText: label }).first();
+    await entry.waitFor({ state: 'visible' });
+    await entry.click();
     await settle(this.page, 500);
   }
 

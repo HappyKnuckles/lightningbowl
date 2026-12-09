@@ -1,21 +1,51 @@
-.mode-chevron {
-  vertical-align: middle;
-  transition: 300ms transform cubic-bezier(0.25, 0.8, 0.5, 1);
+.mode-toolbar {
+  --padding-start: 12px;
+  --padding-end: 12px;
+}
 
-  &.open {
-    transform: rotate(180deg);
+.mode-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+}
+
+.mode-segment {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  // "Single" needs more room than the single-digit series lengths.
+  grid-template-columns: 2fr repeat(4, 1fr);
+  --background: var(--ion-color-step-150, #262626);
+
+  ion-segment-button {
+    --indicator-color: var(--ion-color-step-250, #404040);
+    --color: var(--ion-color-medium);
+    --color-checked: var(--ion-text-color);
+    --padding-start: 4px;
+    --padding-end: 4px;
+    min-width: 0;
+    min-height: 32px;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 }
 
 .pin-toggle {
-  --track-background-checked: var(--ion-color-primary);
-  padding-inline-end: 8px;
+  flex: none;
+  --track-background-checked: var(--ion-color-secondary);
   font-size: 0.875rem;
   font-weight: 600;
 }
 
-.mode-segment {
-  margin: 0 8px;
+.pin-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  ion-icon {
+    font-size: 1rem;
+  }
 }
 
 .series-line {
@@ -48,8 +78,13 @@
   }
 
   .clear-btn {
-    --background: var(--ion-color-dark);
-    --color: #fff;
+    --background: var(--ion-color-step-150, #262626);
+    --color: var(--ion-text-color);
+  }
+
+  .save-btn {
+    --background: var(--ion-color-secondary);
+    --color: var(--background-color, #000);
   }
 }
 

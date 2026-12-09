@@ -144,7 +144,6 @@ export class AddGamePage implements OnInit {
   segments = signal<string[]>(['Game 1']);
   selectedSegment = signal('Game 1');
   selectedMode = signal<SeriesMode>(SeriesMode.Single);
-  sheetOpen = false;
   isAlertOpen = false;
   is300 = false;
   showScoreToolbar = false;
@@ -261,12 +260,6 @@ export class AddGamePage implements OnInit {
     const draft = this.#pinSheetDraft();
     return draft?.key === this.#pinSheetThrowKey() ? draft.pins : [];
   });
-
-  /**
-   * The mode switch shows until the first ball is in. After that the game tabs carry the
-   * series, and the title still opens the mode sheet for the rare switch mid-session.
-   */
-  readonly showModeSwitch = computed(() => !this.getActiveTrackIndexes().some((i) => this.hasThrows(this.games()[i])));
 
   /**
    * Whether the deck's sheet is up. Raised by tapping a score cell, and put away
@@ -666,35 +659,6 @@ export class AddGamePage implements OnInit {
     if (activeGrid) {
       activeGrid.selectSpecialScore(char);
     }
-  }
-
-  async presentActionSheet(): Promise<void> {
-    const buttons: { text: string; handler?: () => void; role?: string }[] = [];
-    this.hapticService.vibrate(ImpactStyle.Medium);
-    this.sheetOpen = true;
-
-    const modes = [SeriesMode.Single, SeriesMode.Series3, SeriesMode.Series4, SeriesMode.Series5, SeriesMode.Series6];
-
-    modes.forEach((mode) => {
-      if (mode !== this.selectedMode()) {
-        buttons.push({
-          text: mode,
-          handler: () => this.selectMode(mode),
-        });
-      }
-    });
-
-    buttons.push({ text: 'Cancel', role: 'cancel' });
-
-    const actionSheet = await this.actionSheetCtrl.create({
-      header: 'Choose series mode',
-      buttons,
-    });
-
-    actionSheet.onWillDismiss().then(() => {
-      this.sheetOpen = false;
-    });
-    await actionSheet.present();
   }
 
   onModeChange(event: SegmentCustomEvent): void {

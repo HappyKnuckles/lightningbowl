@@ -171,12 +171,4 @@ test.describe('add game — series mode', () => {
     await expect(app.active().locator('ion-segment:not(.mode-segment) ion-segment-button')).toHaveCount(3);
     await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
   });
-
-  test('the title sheet still switches the mode', async ({ app }) => {
-    await app.boot('/tabs/add');
-
-    await new AddGamePage(app.page).selectMode('4-Series');
-
-    await expect(app.active().locator('ion-segment:not(.mode-segment) ion-segment-button')).toHaveCount(4);
-  });
 });

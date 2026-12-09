@@ -17,26 +17,7 @@ export class AddGamePage extends BasePage {
     await settle(this.page, 400);
   }
 
-  /**
-   * Open the "Choose series mode" action sheet (tap the title).
-   *
-   * Scoped to the active page's header: `app-side-menu` is mounted before the
-   * router outlet in app.component.html, so a page-wide `ion-title` locator
-   * resolves to the menu's hidden "Quick actions" title and the click times out.
-   */
-  async openModeSheet(): Promise<void> {
-    await this.active().locator('ion-header ion-title').first().click();
-    await this.waitForActionSheet();
-  }
-
-  /** Pick a mode from the action sheet, e.g. "3-Series". */
-  async selectMode(label: string): Promise<void> {
-    await this.openModeSheet();
-    await this.clickActionSheetButton(label);
-    await settle(this.page, 600);
-  }
-
-  /** Pick a mode on the mode switch under the header by its label, "Single" or the series length ("3"…"6"). It shows until the first ball is in. */
+  /** Pick a mode on the mode switch under the header by its label, "Single" or the series length ("3"…"6"). */
   async switchMode(label: string): Promise<void> {
     await this.active()
       .locator('ion-segment.mode-segment ion-segment-button', { hasText: new RegExp(`^\\s*${label}\\s*$`) })

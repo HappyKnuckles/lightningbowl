@@ -58,15 +58,7 @@ export const REGISTRY: ShotDefinition[] = [
     name: 'series',
     route: R.add,
     description: '3-game series mode',
-    prepare: ({ page }) => new AddGamePage(page).selectMode('3-Series'),
-  },
-  {
-    id: 'games.mode-select',
-    feature: 'games',
-    name: 'mode-select',
-    route: R.add,
-    description: 'Series mode action sheet',
-    prepare: ({ page }) => new AddGamePage(page).openModeSheet(),
+    prepare: ({ page }) => new AddGamePage(page).switchMode('3'),
   },
   {
     id: 'games.history',

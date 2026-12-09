@@ -227,16 +227,6 @@ describe('AddGamePage', () => {
   });
 
   describe('mode switch', () => {
-    it('shows on a fresh session', () => {
-      expect(component.showModeSwitch()).toBe(true);
-    });
-
-    it('goes away once the first ball is in', () => {
-      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3] }, 0);
-
-      expect(component.showModeSwitch()).toBe(false);
-    });
-
     it('turns the page into a series with a tab per game', () => {
       component.onModeChange({ detail: { value: '3-Series' } } as SegmentCustomEvent);
 

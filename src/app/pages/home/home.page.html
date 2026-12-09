@@ -1,0 +1,112 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-menu-button menu="main-menu"></ion-menu-button>
+    </ion-buttons>
+    <ion-title>Lightning Bowl</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="home">
+    @if (draft(); as draft) {
+      <section class="card draft-card">
+        <div class="card-head">
+          <span class="eyebrow">Unfinished</span>
+          <span class="muted">{{ draftTime() }}</span>
+        </div>
+        <div class="draft-row">
+          <div>
+            <div class="draft-title">{{ draft.title }}</div>
+            <div class="muted">{{ draft.detail }}</div>
+          </div>
+          <ion-button class="continue-btn" (click)="continueDraft()">
+            <ion-icon slot="start" name="play"></ion-icon>
+            Continue
+          </ion-button>
+        </div>
+      </section>
+    }
+
+    <section>
+      <div class="eyebrow">Start</div>
+      <div class="start-chips">
+        @for (option of startModes; track option.mode) {
+          <ion-button class="start-chip" (click)="start(option.mode)">{{ option.label }}</ion-button>
+        }
+        <ion-button class="start-chip more-chip" aria-label="Longer series" (click)="presentMoreModes()">…</ion-button>
+      </div>
+      @if (leagueNight()) {
+        <ion-item class="card league-night" button detail="true" lines="none" (click)="startLeagueNight()">
+          <ion-label>
+            <h2>League night</h2>
+            <p>{{ leagueNightDetail() }}</p>
+          </ion-label>
+        </ion-item>
+      }
+    </section>
+
+    @if (form(); as form) {
+      <section class="card">
+        <div class="card-head">
+          <span class="eyebrow">Your form</span>
+          <span class="muted">last {{ form.scores.length }} {{ form.scores.length === 1 ? "game" : "games" }}</span>
+        </div>
+        <div class="form-row">
+          <div>
+            <div class="form-average">{{ form.average | number: "1.1-1" }}</div>
+            <div class="form-difference" [class.down]="form.difference < 0">
+              <ion-icon [name]="form.difference < 0 ? 'caret-down' : 'caret-up'"></ion-icon>
+              {{ (form.difference < 0 ? -form.difference : form.difference) | number: "1.1-1" }} vs. overall
+              {{ overallStats().averageScore | number: "1.1-1" }}
+            </div>
+          </div>
+          @if (form.scores.length > 1) {
+            <svg class="sparkline" [attr.viewBox]="'-4 -4 ' + (sparkline.width + 8) + ' ' + (sparkline.height + 8)" aria-hidden="true">
+              <polyline [attr.points]="formLine()" />
+            </svg>
+          }
+        </div>
+        <div class="stat-row">
+          <div>
+            <strong>{{ overallStats().strikePercentage | number: "1.0-0" }}%</strong>
+            <span class="muted">Strikes</span>
+          </div>
+          <div>
+            <strong>{{ overallStats().sparePercentage | number: "1.0-0" }}%</strong>
+            <span class="muted">Spares</span>
+          </div>
+          <div>
+            <strong>{{ overallStats().highGame }}</strong>
+            <span class="muted">High</span>
+          </div>
+        </div>
+      </section>
+    }
+
+    @if (hasGames()) {
+      <section>
+        <div class="card-head">
+          <span class="eyebrow">Recent</span>
+          <ion-button fill="clear" size="small" class="history-link" (click)="openHistory()">
+            History
+            <ion-icon slot="end" name="chevron-forward"></ion-icon>
+          </ion-button>
+        </div>
+        <ion-list lines="full" class="recent">
+          @for (session of sessions(); track session.key) {
+            <ion-item>
+              <ion-label>
+                <h3>{{ session.title }}</h3>
+                <p>{{ session.date | date: "MMM d" }} · {{ session.gameCount }} {{ session.gameCount === 1 ? "game" : "games" }}</p>
+              </ion-label>
+              <ion-note slot="end" class="session-total">{{ session.total }}</ion-note>
+            </ion-item>
+          }
+        </ion-list>
+      </section>
+    } @else {
+      <p class="empty muted">No games yet. Pick a start above or tap + to bowl your first one.</p>
+    }
+  </div>
+</ion-content>

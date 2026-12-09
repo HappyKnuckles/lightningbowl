@@ -1,0 +1,186 @@
+.home {
+  padding: 0 12px 16px;
+}
+
+section {
+  margin-bottom: 16px;
+}
+
+.card {
+  background: var(--ion-card-background, #1a1b1a);
+  border-radius: var(--card-border-radius);
+  padding: 16px;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ion-color-medium);
+}
+
+.muted {
+  font-size: 0.875rem;
+  color: var(--ion-color-medium);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.draft-card {
+  margin-top: 8px;
+  background: color-mix(in srgb, var(--ion-color-secondary) 18%, var(--background-color, #0d0e0d));
+  border: 1px solid color-mix(in srgb, var(--ion-color-secondary) 30%, transparent);
+
+  .eyebrow {
+    color: var(--ion-color-secondary);
+  }
+}
+
+.draft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.draft-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.continue-btn {
+  --background: var(--ion-color-secondary);
+  --color: var(--background-color, #000);
+  --padding-start: 12px;
+  --padding-end: 16px;
+
+  flex: none;
+  height: 40px;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.start-chips {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.start-chip {
+  --background: var(--ion-color-step-150, #262626);
+  --color: var(--ion-text-color);
+  --border-radius: 12px;
+
+  flex: 1;
+  height: 40px;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.more-chip {
+  flex: 0.7;
+}
+
+.league-night {
+  --background: var(--ion-card-background, #141414);
+  --padding-start: 16px;
+  --inner-padding-end: 8px;
+
+  border-radius: var(--card-border-radius);
+
+  h2 {
+    font-weight: 700;
+  }
+}
+
+.form-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.form-average {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.form-difference {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  color: var(--ion-color-success);
+
+  &.down {
+    color: var(--ion-color-danger);
+  }
+
+  ion-icon {
+    vertical-align: middle;
+  }
+}
+
+.sparkline {
+  width: 150px;
+  height: 48px;
+
+  polyline {
+    fill: none;
+    stroke: var(--ion-color-secondary);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+}
+
+.stat-row {
+  display: flex;
+  margin-top: 12px;
+
+  div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.history-link {
+  margin: 0;
+
+  --padding-end: 0;
+  --color: var(--ion-color-medium);
+}
+
+.recent {
+  background: transparent;
+
+  ion-item {
+    --background: transparent;
+    --padding-start: 4px;
+    --inner-padding-end: 4px;
+  }
+
+  h3 {
+    font-weight: 600;
+  }
+}
+
+.session-total {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: var(--ion-text-color);
+}
+
+.empty {
+  text-align: center;
+  margin-top: 32px;
+}

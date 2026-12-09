@@ -416,3 +416,11 @@ ion-segment {
   --background: var(--ion-color-dark);
   --background: #252525;
 }
+
+// New Game opened from the tab bar's + or Home (ScoreSheetService): full screen on every size,
+// since on a tablet or desktop the default modal is too small for the score grid.
+ion-modal.score-sheet-modal {
+  --width: 100%;
+  --height: 100%;
+  --border-radius: 0;
+}

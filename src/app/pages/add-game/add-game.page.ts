@@ -1,4 +1,16 @@
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, HostListener, OnInit, QueryList, signal, untracked, ViewChildren } from '@angular/core';
+import {
+  Component,
+  computed,
+  CUSTOM_ELEMENTS_SCHEMA,
+  effect,
+  ElementRef,
+  HostListener,
+  OnInit,
+  QueryList,
+  signal,
+  untracked,
+  ViewChildren,
+} from '@angular/core';
 import { ImpactStyle } from '@capacitor/haptics';
 import { ModalController, SegmentCustomEvent, Platform } from '@ionic/angular/lazy';
 import {
@@ -25,7 +37,7 @@ import {
 } from '@ionic/angular';
 import { defineCustomElements } from '@teamhive/lottie-player/loader';
 import { addIcons } from 'ionicons';
-import { chevronBack, chevronDown, chevronUp } from 'ionicons/icons';
+import { chevronBack, chevronDown, chevronUp, close } from 'ionicons/icons';
 import { LIVE_SERIES_STAT_DEFINTIONS } from 'src/app/core/configs/stat-definitions/stat-definitions';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Frame, Game, GameDraft, PinModeState, ThrowBall } from 'src/app/core/models/game.model';
@@ -38,6 +50,7 @@ import { GameStatsService } from 'src/app/core/services/game-stats/game-stats.se
 import { GameDataTransformerService } from 'src/app/core/services/game-transform/game-data-transform.service';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { HighScoreAlertService } from 'src/app/core/services/high-score-alert/high-score-alert.service';
+import { ScoreSheetStart } from 'src/app/core/services/score-sheet/score-sheet.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
@@ -150,6 +163,14 @@ export class AddGamePage implements OnInit {
   showScoreToolbar = false;
   toolbarOffset = 0;
   toolbarDisabledState = { strikeDisabled: true, spareDisabled: true };
+
+  /**
+   * Set when the tab bar's + or Home opens this page as a modal (`ScoreSheetService`): the
+   * header then closes the modal instead of opening the menu, and `start` says how to begin.
+   * Plain fields, because the modal assigns its props rather than setting inputs.
+   */
+  isModal = false;
+  start: ScoreSheetStart = {};
 
   // Game Data State
   games = signal(Array.from({ length: 19 }, () => createEmptyGame()));
@@ -282,11 +303,13 @@ export class AddGamePage implements OnInit {
     private gameStatsService: GameStatsService,
     public settingsStore: SettingsStore,
     private platform: Platform,
+    private elementRef: ElementRef<HTMLElement>,
   ) {
     addIcons({
       chevronDown,
       chevronUp,
       chevronBack,
+      close,
     });
     effect(() => {
       const games = this.games();
@@ -316,9 +339,15 @@ export class AddGamePage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.loadPinInputMode();
-    await this.checkAndRestoreDraft();
+    const restored = await this.checkAndRestoreDraft(this.start.resume);
+    if (!restored) this.applyStart();
     this.presentingElement = document.querySelector('.ion-page');
     this.focusCurrentThrowCell();
+  }
+
+  /** Closes the modal this page was opened in. An unfinished game stays as a draft, which Home offers to continue. */
+  async close(): Promise<void> {
+    await this.elementRef.nativeElement.closest('ion-modal')?.dismiss();
   }
 
   // PIN INPUT MODE
@@ -661,11 +690,7 @@ export class AddGamePage implements OnInit {
       if (mode !== this.selectedMode()) {
         buttons.push({
           text: mode,
-          handler: () => {
-            this.selectedMode.set(mode);
-            this.propagateMetadataToSeries();
-            this.recalculateActiveGameScores();
-          },
+          handler: () => this.selectMode(mode),
         });
       }
     });
@@ -938,14 +963,50 @@ export class AddGamePage implements OnInit {
     };
   }
 
+  private selectMode(mode: SeriesMode): void {
+    this.selectedMode.set(mode);
+    this.propagateMetadataToSeries();
+    this.recalculateActiveGameScores();
+  }
+
+  /**
+   * Home opens the page in a mode, and for a league night also with its league and pattern.
+   * The league goes in once the game cards exist, since setting it also updates their selectors.
+   */
+  private applyStart(): void {
+    const { mode, league, patterns = [] } = this.start;
+    const modes: string[] = [SeriesMode.Single, SeriesMode.Series3, SeriesMode.Series4, SeriesMode.Series5, SeriesMode.Series6];
+    if (mode && modes.includes(mode) && mode !== this.selectedMode()) {
+      this.selectMode(mode as SeriesMode);
+      this.updateSegments();
+    }
+    if (!league && patterns.length === 0) return;
+
+    setTimeout(() => {
+      if (league) this.onLeagueChange(league);
+      if (patterns.length > 0) this.onPatternChange(patterns);
+    });
+  }
+
   // SESSION DRAFT
-  private async checkAndRestoreDraft(): Promise<void> {
+  /**
+   * Offer to resume an unfinished game, or resume it straight away when Home's "Continue" opened the page.
+   * Resolves to whether a draft was restored.
+   */
+  private async checkAndRestoreDraft(resume = false): Promise<boolean> {
     const draft = this.gameDraftService.load();
 
     if (!draft) {
       this.isStorageReady = true;
-      return;
+      return false;
     }
+
+    if (resume) {
+      this.restoreDraft(draft);
+      return true;
+    }
+
+    let restored = false;
 
     const isSeries = draft.selectedMode !== SeriesMode.Single;
     const typeText = isSeries ? 'series' : 'game';
@@ -967,12 +1028,14 @@ export class AddGamePage implements OnInit {
           text: 'Yes, Resume',
           handler: () => {
             this.restoreDraft(draft);
+            restored = true;
           },
         },
       ],
     });
     await alert.present();
     await alert.onDidDismiss();
+    return restored;
   }
 
   private restoreDraft(draft: GameDraft): void {

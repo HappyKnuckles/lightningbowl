@@ -10,6 +10,7 @@ import { test, expect } from './lib/app';
  * out so the core suite stays deterministic offline.
  */
 const ROUTES: { name: string; route: string; title: string }[] = [
+  { name: 'Home', route: '/tabs/home', title: 'Lightning Bowl' },
   { name: 'New Game', route: '/tabs/add', title: 'New Game' },
   { name: 'Stats', route: '/tabs/stats', title: 'Stats' },
   { name: 'History', route: '/tabs/history', title: 'History' },
@@ -30,8 +31,8 @@ for (const { name, route, title } of ROUTES) {
   });
 }
 
-test('unknown route redirects to New Game', async ({ app }) => {
+test('unknown route redirects to Home', async ({ app }) => {
   await app.boot('/');
-  await expect(app.page).toHaveURL(/\/tabs\/add/);
-  await expect(app.active().locator('ion-title').first()).toContainText('New Game');
+  await expect(app.page).toHaveURL(/\/tabs\/home/);
+  await expect(app.active().locator('ion-title').first()).toContainText('Lightning Bowl');
 });

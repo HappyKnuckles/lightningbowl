@@ -165,10 +165,18 @@ test.describe('add game — series mode', () => {
   test('switches to a 3-game series', async ({ app }) => {
     await app.boot('/tabs/add');
 
-    await new AddGamePage(app.page).selectMode('3-Series');
+    await new AddGamePage(app.page).switchMode('3');
 
     // One segment tab per game in the series, plus the series save action.
-    await expect(app.active().locator('ion-segment-button')).toHaveCount(3);
-    await expect(app.active().locator('ion-button', { hasText: 'Save Series' })).toBeVisible();
+    await expect(app.active().locator('ion-segment:not(.mode-segment) ion-segment-button')).toHaveCount(3);
+    await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
+  });
+
+  test('the title sheet still switches the mode', async ({ app }) => {
+    await app.boot('/tabs/add');
+
+    await new AddGamePage(app.page).selectMode('4-Series');
+
+    await expect(app.active().locator('ion-segment:not(.mode-segment) ion-segment-button')).toHaveCount(4);
   });
 });

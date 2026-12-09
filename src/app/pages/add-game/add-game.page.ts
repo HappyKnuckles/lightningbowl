@@ -7,20 +7,19 @@ import {
   IonAlert,
   IonButton,
   IonButtons,
-  IonCol,
   IonContent,
-  IonGrid,
+  IonFooter,
   IonHeader,
   IonIcon,
   IonLabel,
   IonMenuButton,
   IonModal,
-  IonRow,
   IonSegment,
   IonSegmentButton,
   IonSegmentContent,
   IonSegmentView,
   IonTitle,
+  IonToggle,
   IonToolbar,
 } from '@ionic/angular';
 import { defineCustomElements } from '@teamhive/lottie-player/loader';
@@ -76,6 +75,8 @@ interface GameVm {
   currentThrowIndex: number;
   game: Game;
   inputLocked: boolean;
+  /** Segment tab text: the game's number, plus its score once it has one. */
+  label: string;
   isGameComplete: boolean;
   maxScore: number;
   patternModalId: string;
@@ -109,9 +110,7 @@ defineCustomElements(window);
     IonTitle,
     IonAlert,
     IonContent,
-    IonGrid,
-    IonRow,
-    IonCol,
+    IonFooter,
     IonModal,
     IonButtons,
     IonMenuButton,
@@ -120,6 +119,7 @@ defineCustomElements(window);
     IonSegmentContent,
     IonSegmentView,
     IonLabel,
+    IonToggle,
     GameComponent,
     PinInputComponent,
     GameScoreToolbarComponent,
@@ -150,6 +150,14 @@ export class AddGamePage implements OnInit {
   showScoreToolbar = false;
   toolbarOffset = 0;
   toolbarDisabledState = { strikeDisabled: true, spareDisabled: true };
+  /** The series modes the mode switch offers, with their short labels. */
+  readonly modes: { value: SeriesMode; label: string }[] = [
+    { value: SeriesMode.Single, label: 'Single' },
+    { value: SeriesMode.Series3, label: '3' },
+    { value: SeriesMode.Series4, label: '4' },
+    { value: SeriesMode.Series5, label: '5' },
+    { value: SeriesMode.Series6, label: '6' },
+  ];
 
   // Game Data State
   games = signal(Array.from({ length: 19 }, () => createEmptyGame()));
@@ -210,6 +218,7 @@ export class AddGamePage implements OnInit {
     this.segments().map((segment, index) => ({
       segment,
       game: this.games()[index],
+      label: this.hasThrows(this.games()[index]) ? `${segment} · ${this.totalScores()[index]}` : segment,
       maxScore: this.maxScores()[index],
       patternModalId: index.toString(),
       ballSelectorId: 'modal-ball-selector' + index,
@@ -254,10 +263,19 @@ export class AddGamePage implements OnInit {
   });
 
   /**
+   * The mode switch shows until the first ball is in. After that the game tabs carry the
+   * series, and the title still opens the mode sheet for the rare switch mid-session.
+   */
+  readonly showModeSwitch = computed(() => !this.getActiveTrackIndexes().some((i) => this.hasThrows(this.games()[i])));
+
+  /**
    * Whether the deck's sheet is up. Raised by tapping a score cell, and put away
    * once the game is complete or the user taps outside it.
    */
   readonly pinSheetOpen = signal(false);
+
+  /** The pin sheet covers the Clear/Save bar, so while it's up Save moves into the header. */
+  readonly saveInHeader = computed(() => this.isPinInputMode() && this.pinSheetOpen() && this.sheetPinInput);
 
   /**
    * Whether "Game Details" is open, shared by every game in the series. The games sit
@@ -661,11 +679,7 @@ export class AddGamePage implements OnInit {
       if (mode !== this.selectedMode()) {
         buttons.push({
           text: mode,
-          handler: () => {
-            this.selectedMode.set(mode);
-            this.propagateMetadataToSeries();
-            this.recalculateActiveGameScores();
-          },
+          handler: () => this.selectMode(mode),
         });
       }
     });
@@ -679,7 +693,37 @@ export class AddGamePage implements OnInit {
 
     actionSheet.onWillDismiss().then(() => {
       this.sheetOpen = false;
-      this.updateSegments();
+    });
+    await actionSheet.present();
+  }
+
+  onModeChange(event: SegmentCustomEvent): void {
+    const mode = event.detail.value as SeriesMode;
+    if (mode && mode !== this.selectedMode()) this.selectMode(mode);
+  }
+
+  selectMode(mode: SeriesMode): void {
+    this.selectedMode.set(mode);
+    this.propagateMetadataToSeries();
+    this.recalculateActiveGameScores();
+    this.updateSegments();
+  }
+
+  /** A single game clears straight away; a series asks whether to clear the game on screen or all of them. */
+  async onClearClick(): Promise<void> {
+    if (this.selectedMode() === SeriesMode.Single) {
+      this.clearFrames();
+      return;
+    }
+
+    const index = this.activeSegmentIndex();
+    const actionSheet = await this.actionSheetCtrl.create({
+      header: 'Clear scores',
+      buttons: [
+        { text: `Clear game ${index + 1}`, handler: () => this.clearFrames(index) },
+        { text: 'Clear all games', role: 'destructive', handler: () => this.clearFrames() },
+        { text: 'Cancel', role: 'cancel' },
+      ],
     });
     await actionSheet.present();
   }
@@ -839,6 +883,10 @@ export class AddGamePage implements OnInit {
     this.maxScores.set(new Array(19).fill(300));
     this.totalScores.set(new Array(19).fill(0));
     this.games.set(Array.from({ length: 19 }, () => createEmptyGame()));
+  }
+
+  private hasThrows(game: Game | undefined): boolean {
+    return (game?.frames ?? []).some((frame) => (frame.throws?.length ?? 0) > 0);
   }
 
   private getActiveTrackIndexes(): number[] {

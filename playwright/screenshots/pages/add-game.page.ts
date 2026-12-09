@@ -11,9 +11,9 @@ export class AddGamePage extends BasePage {
     await settle(this.page, 500);
   }
 
-  /** Toggle the pin-deck input mode via the pin header button. */
+  /** Toggle the pin-deck input mode via the "Pins" toggle in the header. */
   async enablePinInput(): Promise<void> {
-    await this.active().locator('ion-header ion-buttons[slot="end"] ion-button:has(ion-icon[src*="pin.svg"])').first().click();
+    await this.active().locator('ion-header ion-toggle.pin-toggle').first().click();
     await settle(this.page, 400);
   }
 
@@ -29,10 +29,18 @@ export class AddGamePage extends BasePage {
     await this.waitForActionSheet();
   }
 
-  /** Pick a mode from the action sheet, e.g. "3 Series". */
+  /** Pick a mode from the action sheet, e.g. "3-Series". */
   async selectMode(label: string): Promise<void> {
     await this.openModeSheet();
     await this.clickActionSheetButton(label);
+    await settle(this.page, 600);
+  }
+
+  /** Pick a mode on the mode switch under the header by its label, "Single" or the series length ("3"…"6"). It shows until the first ball is in. */
+  async switchMode(label: string): Promise<void> {
+    await this.active()
+      .locator('ion-segment.mode-segment ion-segment-button', { hasText: new RegExp(`^\\s*${label}\\s*$`) })
+      .click();
     await settle(this.page, 600);
   }
 
@@ -94,9 +102,9 @@ export class AddGamePage extends BasePage {
     return disabled === 'true';
   }
 
-  /** Persist the current single game via the "Save Score" button. */
+  /** Persist the current single game via the "Save game" button in the bottom bar. */
   async saveSingleGame(): Promise<void> {
-    await this.active().locator('ion-button', { hasText: 'Save Score' }).click();
+    await this.active().locator('ion-footer ion-button', { hasText: 'Save game' }).click();
     await settle(this.page, 600);
   }
 }

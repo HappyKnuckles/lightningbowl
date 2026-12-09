@@ -8,18 +8,32 @@
       <ion-icon name="chevron-down" size="big" class="mode-chevron" [class.open]="sheetOpen"></ion-icon>
     </ion-title>
     <ion-buttons slot="end">
-      <ion-button fill="clear" [color]="isPinInputMode() ? 'primary' : 'medium'" (click)="togglePinInputMode()">
-        <ion-icon slot="icon-only" src="/assets/svg/pin.svg"></ion-icon>
-      </ion-button>
+      @if (saveInHeader()) {
+        <ion-button class="header-save" (click)="calculateScore()">Save</ion-button>
+      } @else {
+        <ion-toggle class="pin-toggle" labelPlacement="start" [checked]="isPinInputMode()" (ionChange)="togglePinInputMode()">Pins</ion-toggle>
+      }
     </ion-buttons>
   </ion-toolbar>
+
+  @if (showModeSwitch()) {
+    <ion-toolbar>
+      <ion-segment class="mode-segment" [value]="selectedMode()" (ionChange)="onModeChange($event)">
+        @for (mode of modes; track mode.value) {
+          <ion-segment-button [value]="mode.value">
+            <ion-label>{{ mode.label }}</ion-label>
+          </ion-segment-button>
+        }
+      </ion-segment>
+    </ion-toolbar>
+  }
 
   @if (selectedMode() !== "Single") {
     <ion-toolbar>
       <ion-segment [value]="selectedSegment()" (ionChange)="onSegmentChange($event)" [scrollable]="true">
-        @for (segment of segments(); track segment) {
-          <ion-segment-button [value]="segment" [contentId]="segment">
-            <ion-label class="segment-label">{{ segment }}</ion-label>
+        @for (vm of gameVms(); track vm.segment) {
+          <ion-segment-button [value]="vm.segment" [contentId]="vm.segment">
+            <ion-label class="segment-label">{{ vm.label }}</ion-label>
           </ion-segment-button>
         }
       </ion-segment>
@@ -97,49 +111,33 @@
           [statsEnabled]="hasLiveStats()"
           [(detailsOpen)]="detailsOpen">
         </app-game>
-        @if (selectedMode() !== "Single") {
-          <ion-grid>
-            <ion-row class="button-row">
-              <ion-col>
-                <ion-button (click)="clearFrames(i)">Clear Score {{ i + 1 }}</ion-button>
-              </ion-col>
-            </ion-row>
-          </ion-grid>
-        }
       </ion-segment-content>
     }
   </ion-segment-view>
 
-  @if (selectedMode() === "Single") {
-    <ion-grid>
-      <ion-row class="button-row">
-        <ion-col>
-          <ion-button (click)="clearFrames()">Clear Score</ion-button>
-        </ion-col>
-        <ion-col>
-          <ion-button (click)="calculateScore()">Save Score</ion-button>
-        </ion-col>
-      </ion-row>
-    </ion-grid>
-  }
-
   @if (selectedMode() !== "Single") {
-    <ion-grid>
-      <ion-row>
-        <ion-col class="middle count">Score Series: {{ seriesCurrentScore() }}</ion-col>
-        <ion-col class="middle count">Max Series: {{ seriesMaxscore() }}</ion-col>
-      </ion-row>
-      <ion-row class="button-row">
-        <ion-col>
-          <ion-button (click)="clearFrames()">Clear All</ion-button>
-        </ion-col>
-        <ion-col>
-          <ion-button (click)="calculateScore()">Save Series</ion-button>
-        </ion-col>
-      </ion-row>
-    </ion-grid>
+    <div class="series-line">
+      <span
+        >Series <strong>{{ seriesCurrentScore() }}</strong></span
+      >
+      <span
+        >Max <strong>{{ seriesMaxscore() }}</strong></span
+      >
+    </div>
   }
 </ion-content>
+
+<!-- Typing a score raises the strike/spare toolbar above the keyboard; the bar steps aside for it. -->
+@if (!showScoreToolbar) {
+  <ion-footer class="ion-no-border score-actions">
+    <ion-toolbar>
+      <div class="action-bar">
+        <ion-button class="clear-btn" (click)="onClearClick()">Clear</ion-button>
+        <ion-button class="save-btn" (click)="calculateScore()">{{ selectedMode() === "Single" ? "Save game" : "Save series" }}</ion-button>
+      </div>
+    </ion-toolbar>
+  </ion-footer>
+}
 
 @if (sheetPinInput && isPinInputMode()) {
   <ion-modal

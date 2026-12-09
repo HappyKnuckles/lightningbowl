@@ -225,4 +225,75 @@ describe('AddGamePage', () => {
       expect(component.games()[0].ballTracking).toBeUndefined();
     });
   });
+
+  describe('mode switch', () => {
+    it('shows on a fresh session', () => {
+      expect(component.showModeSwitch()).toBe(true);
+    });
+
+    it('goes away once the first ball is in', () => {
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3] }, 0);
+
+      expect(component.showModeSwitch()).toBe(false);
+    });
+
+    it('turns the page into a series with a tab per game', () => {
+      component.onModeChange({ detail: { value: '3-Series' } } as SegmentCustomEvent);
+
+      expect(component.selectedMode()).toBe('3-Series');
+      expect(component.segments()).toEqual(['Game 1', 'Game 2', 'Game 3']);
+    });
+
+    it('falls back to the first game when the series shrinks under the one on screen', () => {
+      component.onModeChange({ detail: { value: '4-Series' } } as SegmentCustomEvent);
+      component.onSegmentChange({ detail: { value: 'Game 4' } } as SegmentCustomEvent);
+
+      component.onModeChange({ detail: { value: '3-Series' } } as SegmentCustomEvent);
+
+      expect(component.selectedSegment()).toBe('Game 1');
+    });
+  });
+
+  describe('game tabs', () => {
+    it('add the score once a game has one', () => {
+      component.onModeChange({ detail: { value: '3-Series' } } as SegmentCustomEvent);
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3, 4, 5, 6, 7] }, 1);
+
+      expect(component.gameVms().map((vm) => vm.label)).toEqual(['Game 1', 'Game 2 · 7', 'Game 3']);
+    });
+  });
+
+  describe('Clear', () => {
+    it('clears a single game straight away', async () => {
+      const clear = vi.spyOn(component, 'clearFrames');
+
+      await component.onClearClick();
+
+      expect(clear).toHaveBeenCalledWith();
+    });
+  });
+
+  describe('Save in the header', () => {
+    const asPhone = () => Object.assign(component, { sheetPinInput: true });
+
+    it('stands in for the bar while the pin sheet covers it', () => {
+      asPhone();
+      component.pinSheetOpen.set(true);
+
+      expect(component.saveInHeader()).toBe(true);
+    });
+
+    it('leaves the header to the Pins toggle once the sheet is down', () => {
+      asPhone();
+      component.pinSheetOpen.set(false);
+
+      expect(component.saveInHeader()).toBe(false);
+    });
+
+    it('never shows where the deck sits inline', () => {
+      component.pinSheetOpen.set(true);
+
+      expect(component.saveInHeader()).toBe(false);
+    });
+  });
 });

@@ -346,9 +346,20 @@ ion-item-divider {
   }
 }
 
-:host ::ng-deep app-pin-input .pin-input-container {
-  background: var(--ion-card-background);
+:host ::ng-deep app-pin-input {
+
+  .pin-input-container {
+    background: var(--ion-card-background);
+    padding-inline: 6px;
+  }
+
+  .pin-deck,
+  .throw-row {
+    width: 100%;
+    margin-inline: 0;
+  }
 }
+
 .ball-throw-summary {
   white-space: pre-line;
   text-align: right;

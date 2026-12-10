@@ -249,7 +249,8 @@ describe('AddGamePage', () => {
       component.onModeChange({ detail: { value: '3-Series' } } as SegmentCustomEvent);
       component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3, 4, 5, 6, 7] }, 1);
 
-      expect(component.gameVms().map((vm) => vm.label)).toEqual(['Game 1', 'Game 2 · 7', 'Game 3']);
+      expect(component.gameVms().map((vm) => vm.label)).toEqual(['G1', 'G2 7', 'G3']);
+      expect(component.saveLabel()).toBe('Save series · 7');
     });
   });
 

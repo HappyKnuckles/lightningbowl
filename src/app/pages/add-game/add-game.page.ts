@@ -24,7 +24,7 @@ import {
 } from '@ionic/angular';
 import { defineCustomElements } from '@teamhive/lottie-player/loader';
 import { addIcons } from 'ionicons';
-import { chevronBack, chevronDown, chevronUp } from 'ionicons/icons';
+import { chevronBack, chevronDown, chevronUp, trashOutline } from 'ionicons/icons';
 import { LIVE_SERIES_STAT_DEFINTIONS } from 'src/app/core/configs/stat-definitions/stat-definitions';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Frame, Game, GameDraft, PinModeState, ThrowBall } from 'src/app/core/models/game.model';
@@ -75,7 +75,7 @@ interface GameVm {
   currentThrowIndex: number;
   game: Game;
   inputLocked: boolean;
-  /** Segment tab text: the game's number, plus its score once it has one. */
+  /** Segment tab text: "G2", plus the score once the game has one ("G2 90"), short enough for six games. */
   label: string;
   isGameComplete: boolean;
   maxScore: number;
@@ -175,13 +175,12 @@ export class AddGamePage implements OnInit {
   );
 
   // computed state
-  seriesMaxscore = computed(() => {
-    return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0);
-  });
-
   seriesCurrentScore = computed(() => {
     return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.totalScores()[idx], 0);
   });
+
+  /** The Save button carries the series total, so the series needs no score line of its own. */
+  saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : `Save series · ${this.seriesCurrentScore()}`));
 
   // View Children & DOM References
   @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
@@ -217,7 +216,7 @@ export class AddGamePage implements OnInit {
     this.segments().map((segment, index) => ({
       segment,
       game: this.games()[index],
-      label: this.hasThrows(this.games()[index]) ? `${segment} · ${this.totalScores()[index]}` : segment,
+      label: this.hasThrows(this.games()[index]) ? `G${index + 1} ${this.totalScores()[index]}` : `G${index + 1}`,
       maxScore: this.maxScores()[index],
       patternModalId: index.toString(),
       ballSelectorId: 'modal-ball-selector' + index,
@@ -298,6 +297,7 @@ export class AddGamePage implements OnInit {
       chevronDown,
       chevronUp,
       chevronBack,
+      trashOutline,
     });
     effect(() => {
       const games = this.games();

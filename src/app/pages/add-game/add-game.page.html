@@ -108,17 +108,6 @@
       </ion-segment-content>
     }
   </ion-segment-view>
-
-  @if (selectedMode() !== "Single") {
-    <div class="series-line">
-      <span
-        >Series <strong>{{ seriesCurrentScore() }}</strong></span
-      >
-      <span
-        >Max <strong>{{ seriesMaxscore() }}</strong></span
-      >
-    </div>
-  }
 </ion-content>
 
 <!-- Typing a score raises the strike/spare toolbar above the keyboard; the bar steps aside for it. -->
@@ -126,8 +115,11 @@
   <ion-footer class="ion-no-border score-actions">
     <ion-toolbar>
       <div class="action-bar">
-        <ion-button class="clear-btn" (click)="onClearClick()">Clear</ion-button>
-        <ion-button class="save-btn" (click)="calculateScore()">{{ selectedMode() === "Single" ? "Save game" : "Save series" }}</ion-button>
+        <!-- Clearing is the rare action, so it's a small round button and Save gets the width. -->
+        <ion-button class="clear-btn" aria-label="Clear" (click)="onClearClick()">
+          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+        </ion-button>
+        <ion-button class="save-btn" (click)="calculateScore()">{{ saveLabel() }}</ion-button>
       </div>
     </ion-toolbar>
   </ion-footer>

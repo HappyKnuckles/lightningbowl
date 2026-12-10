@@ -27,17 +27,6 @@
   font-size: 1.125rem;
 }
 
-.series-line {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 16px;
-  color: var(--ion-color-medium);
-
-  strong {
-    color: var(--ion-text-color);
-  }
-}
-
 .score-actions ion-toolbar {
   --padding-start: 12px;
   --padding-end: 12px;
@@ -57,6 +46,12 @@
   }
 
   .clear-btn {
+    --padding-start: 0;
+    --padding-end: 0;
+    --border-radius: 50%;
+
+    flex: none;
+    width: 44px;
     --background: var(--ion-color-step-150, #262626);
     --color: var(--ion-text-color);
   }

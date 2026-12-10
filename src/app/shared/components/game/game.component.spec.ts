@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AlertController, IonModal } from '@ionic/angular';
-import { AccordionGroupCustomEvent } from '@ionic/angular/lazy';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
@@ -88,35 +87,40 @@ describe('GameComponent', () => {
     });
   });
 
-  describe('game details accordion', () => {
-    const toggleEvent = (value: string | undefined, fromNestedControl = false): AccordionGroupCustomEvent => {
-      const group = document.createElement('ion-accordion-group');
-      const target = fromNestedControl ? document.createElement('ion-checkbox') : group;
-      return { detail: { value }, target, currentTarget: group } as unknown as AccordionGroupCustomEvent;
-    };
+  describe('game details chips', () => {
+    it('name the league, or whether a game without one is practice', () => {
+      fixture.componentRef.setInput('game', makeGame({ league: '', isPractice: true }));
+      expect(component.leagueChipLabel()).toBe('Practice');
 
-    it('follows detailsOpen', () => {
-      expect(component.detailsAccordionValue()).toBeUndefined();
+      fixture.componentRef.setInput('game', makeGame({ league: '', isPractice: false }));
+      expect(component.leagueChipLabel()).toBe('Regular game');
 
-      fixture.componentRef.setInput('detailsOpen', true);
-
-      expect(component.detailsAccordionValue()).toBe('details');
+      fixture.componentRef.setInput('game', makeGame({ league: 'Monday Night', isPractice: false }));
+      expect(component.leagueChipLabel()).toBe('Monday Night');
     });
 
-    it('reports opening and closing back through detailsOpen', () => {
-      component.onDetailsToggle(toggleEvent('details'));
-      expect(component.detailsOpen()).toBe(true);
+    it('report a practice toggle', () => {
+      const emitted = vi.fn();
+      component.isPracticeChanged.subscribe(emitted);
 
-      component.onDetailsToggle(toggleEvent(undefined));
-      expect(component.detailsOpen()).toBe(false);
+      component.onIsPracticeChange(false);
+
+      expect(emitted).toHaveBeenCalledWith(false);
     });
 
-    it('ignores ionChange bubbling up from controls inside the accordion', () => {
-      fixture.componentRef.setInput('detailsOpen', true);
+    it('save the note from its alert, trimmed', async () => {
+      let save: ((data: { note: string }) => void) | undefined;
+      vi.spyOn(TestBed.inject(AlertController), 'create').mockImplementation(async (opts) => {
+        save = (opts?.buttons as { text: string; handler?: (data: { note: string }) => void }[]).find((b) => b.text === 'Save')?.handler;
+        return { present: vi.fn().mockResolvedValue(undefined) } as never;
+      });
+      const emitted = vi.fn();
+      component.noteChanged.subscribe(emitted);
 
-      component.onDetailsToggle(toggleEvent(undefined, true));
+      await component.editNote();
+      save?.({ note: '  dry lanes  ' });
 
-      expect(component.detailsOpen()).toBe(true);
+      expect(emitted).toHaveBeenCalledWith('dry lanes');
     });
   });
 

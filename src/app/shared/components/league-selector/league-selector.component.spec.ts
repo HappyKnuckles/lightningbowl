@@ -36,4 +36,23 @@ describe('LeagueSelectorComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  describe('without a league', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('isAddPage', true);
+      fixture.componentRef.setInput('isPractice', true);
+      component.selectedLeague.set('Monday Night');
+    });
+
+    it('clears the league before it reports a regular game', () => {
+      const order: string[] = [];
+      component.leagueChanged.subscribe((league) => order.push(`league:${league}`));
+      component.practiceChanged.subscribe((practice) => order.push(`practice:${practice}`));
+
+      component.onNoLeagueTap(false);
+
+      expect(order).toEqual(['league:', 'practice:false']);
+      expect(component.isPickerOpen()).toBe(false);
+    });
+  });
 });

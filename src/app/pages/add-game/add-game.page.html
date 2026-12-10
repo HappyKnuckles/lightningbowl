@@ -94,8 +94,7 @@
           (throwBallChanged)="onThrowBallChange($event, i)"
           (inputFocused)="onInputFocused($event, i)"
           (seriesStatsClick)="onSeriesStatsClick()"
-          [statsEnabled]="hasLiveStats()"
-          [(detailsOpen)]="detailsOpen">
+          [statsEnabled]="hasLiveStats()">
         </app-game>
         @if (selectedMode() !== "Single") {
           <ion-grid>

@@ -55,10 +55,18 @@ import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 })
 export class LeagueSelectorComponent implements OnInit {
   isAddPage = input<boolean>(false);
+  /** Leave out the list item that opens the picker, for a caller that opens it with its own control. */
+  hideTrigger = input<boolean>(false);
+  /**
+   * Set by a caller that keeps practice next to the league (the game details chips): the picker
+   * then offers "Practice" and "Regular game" in place of "None", and reports the pick via practiceChanged.
+   */
+  isPractice = input<boolean | undefined>(undefined);
   selectedLeague = model<string>('');
   icon = input<string>('');
   leagues = input<string[]>([]);
   leagueChanged = output<string>();
+  practiceChanged = output<boolean>();
 
   isPickerOpen = signal(false);
   searchTerm = signal('');
@@ -127,6 +135,12 @@ export class LeagueSelectorComponent implements OnInit {
     } else {
       void this.openEditAlert(league);
     }
+  }
+
+  /** No league: a practice or a regular game. The league goes first, since clearing it makes a game practice. */
+  onNoLeagueTap(practice: boolean): void {
+    this.selectLeague('');
+    this.practiceChanged.emit(practice);
   }
 
   async createLeague(): Promise<void> {

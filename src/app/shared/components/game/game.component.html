@@ -132,105 +132,84 @@
 }
 
 @if (showMetadata() && currentGame()) {
-  <ion-accordion-group [value]="detailsAccordionValue()" (ionChange)="onDetailsToggle($event)" style="margin: 0 5px 5px">
-    <ion-accordion value="details" style="border-radius: var(--card-border-radius)">
-      <ion-item slot="header">
-        <ion-label
-          >Game Details
-          <p>{{ game().isPractice ? "Practice" : "Regular" }}</p>
-          @if (game().league) {
-            <p>{{ game().league }}</p>
-          }
-          @if (ballsText()) {
-            <p>{{ ballsText() }}</p>
-          }
-          @if (game().patterns) {
-            <p>{{ patternsText() }}</p>
-          }
-        </ion-label>
-      </ion-item>
+  <!-- One row of chips: each shows what's set and opens its picker. -->
+  <div class="detail-chips">
+    <ion-button class="detail-chip" (click)="leagueSelector.openPicker()">
+      {{ leagueChipLabel() }}
+      <ion-icon slot="end" name="chevron-down"></ion-icon>
+    </ion-button>
+    <!-- Unset chips are just their icon; they get their text once something is set. -->
+    @if (patternsText()) {
+      <ion-button class="detail-chip" [id]="patternModalId()">
+        {{ patternsText() }}
+        <ion-icon slot="end" name="chevron-down"></ion-icon>
+      </ion-button>
+    } @else {
+      <ion-button class="detail-chip icon-chip" [id]="patternModalId()" aria-label="Pattern">
+        <ion-icon slot="icon-only" src="assets/svg/lane.svg"></ion-icon>
+      </ion-button>
+    }
+    <!-- With balls picked per throw the pin pad already shows the ball, so there's no chip for it. -->
+    @if (!isThrowTracking()) {
+      @if (ballsText()) {
+        <ion-button class="detail-chip" [id]="ballSelectorId()">
+          {{ ballsText() }}
+          <ion-icon slot="end" name="chevron-down"></ion-icon>
+        </ion-button>
+      } @else {
+        <ion-button class="detail-chip icon-chip" [id]="ballSelectorId()" aria-label="Ball">
+          <ion-icon slot="icon-only" name="bowling-ball-outline"></ion-icon>
+        </ion-button>
+      }
+    }
+    @if (game().note) {
+      <ion-button class="detail-chip" (click)="editNote()">
+        <ion-icon slot="start" name="create-outline"></ion-icon>
+        {{ game().note }}
+      </ion-button>
+    } @else {
+      <ion-button class="detail-chip icon-chip" aria-label="Note" (click)="editNote()">
+        <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+      </ion-button>
+    }
+  </div>
 
-      <div slot="content">
-        <ion-list lines="full">
-          <ion-item>
-            <ion-checkbox
-              [checked]="currentGame().isPractice"
-              name="isPractice"
-              #checkbox
-              (ionChange)="onIsPracticeChange($any($event.target).checked)"
-              >Practice</ion-checkbox
-            >
-          </ion-item>
-          <!-- TODO make this reset on save-->
-          <app-league-selector [isAddPage]="true" (leagueChanged)="onLeagueChanged($event)" #leagueSelector></app-league-selector>
-          @if (isThrowTracking()) {
-            @let summary = throwBallSummary();
-            <ion-item class="ball-selector" lines="full">
-              <ion-label>Balls</ion-label>
-              <span class="ion-text-right ball-throw-summary">
-                @if (summary.balls.length) {
-                  @for (ball of summary.balls; track ball.label) {
-                    <span class="ball-throw-entry">{{ ball.label }} · {{ ball.throws }} throws</span>
-                  }
-                  @if (summary.untracked) {
-                    <span class="ball-throw-untracked">{{ summary.untracked }} throws untracked</span>
-                  }
-                } @else {
-                  Pick a ball on the pin pad
-                }
-              </span>
-            </ion-item>
-          } @else {
-            <ion-item [id]="ballSelectorId()" class="ball-selector" button detail="true" detailIcon="chevron-expand-outline">
-              <ion-label>Balls</ion-label>
-              <span class="ion-text-right">{{ ballsText() || "None" }}</span>
-            </ion-item>
-            @if (ballsStore.arsenal().length > 0) {
-              <ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal [trigger]="ballSelectorId()" class="ball-modal">
-                <ng-template>
-                  <app-ball-select (ballSelect)="onBallSelect($event, modal)" [selectedBalls]="currentGame().balls || []"></app-ball-select>
-                </ng-template>
-              </ion-modal>
-            } @else {
-              <ion-modal [trigger]="ballSelectorId()" [presentingElement]="presentingElement">
-                <ng-template>
-                  <app-generic-typeahead
-                    [items]="ballPicker().items"
-                    [config]="ballTypeaheadConfig"
-                    [prevSelectedItems]="ballPicker().selected"
-                    (selectedObjectsChange)="onBallAdd($event)">
-                  </app-generic-typeahead>
-                </ng-template>
-              </ion-modal>
-            }
-          }
-          <ion-item class="pattern-selector" [id]="patternModalId()" button detail="true" detailIcon="chevron-expand-outline">
-            <ion-label>Patterns</ion-label>
-            <span class="ion-text-right">{{ patternsText() || "None" }}</span>
-          </ion-item>
-          <ion-modal [presentingElement]="presentingElement" [trigger]="patternModalId()">
-            <ng-template>
-              <app-generic-typeahead
-                [items]="patternsStore.myPatterns()"
-                [config]="patternTypeaheadConfig"
-                [prevSelectedItems]="currentGame().patterns || []"
-                (selectedItemsChange)="onPatternChanged($event)"
-                (selectedObjectsChange)="patternsStore.rememberPatterns($event)">
-              </app-generic-typeahead>
-            </ng-template>
-          </ion-modal>
-          <ion-item lines="none">
-            <ion-textarea
-              label="Note"
-              type="text"
-              [value]="currentGame().note || ''"
-              (ionInput)="onNoteChange($any($event).detail.value)"
-              name="note"
-              [autoGrow]="true"
-              placeholder="today knee pain, lanes dry af, i fucking suck today"></ion-textarea>
-          </ion-item>
-        </ion-list>
-      </div>
-    </ion-accordion>
-  </ion-accordion-group>
+  <app-league-selector
+    [isAddPage]="true"
+    [hideTrigger]="true"
+    [isPractice]="game().isPractice"
+    (leagueChanged)="onLeagueChanged($event)"
+    (practiceChanged)="onIsPracticeChange($event)"
+    #leagueSelector></app-league-selector>
+  @if (!isThrowTracking()) {
+    @if (ballsStore.arsenal().length > 0) {
+      <ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal [trigger]="ballSelectorId()" class="ball-modal">
+        <ng-template>
+          <app-ball-select (ballSelect)="onBallSelect($event, modal)" [selectedBalls]="currentGame().balls || []"></app-ball-select>
+        </ng-template>
+      </ion-modal>
+    } @else {
+      <ion-modal [trigger]="ballSelectorId()" [presentingElement]="presentingElement">
+        <ng-template>
+          <app-generic-typeahead
+            [items]="ballPicker().items"
+            [config]="ballTypeaheadConfig"
+            [prevSelectedItems]="ballPicker().selected"
+            (selectedObjectsChange)="onBallAdd($event)">
+          </app-generic-typeahead>
+        </ng-template>
+      </ion-modal>
+    }
+  }
+  <ion-modal [presentingElement]="presentingElement" [trigger]="patternModalId()">
+    <ng-template>
+      <app-generic-typeahead
+        [items]="patternsStore.myPatterns()"
+        [config]="patternTypeaheadConfig"
+        [prevSelectedItems]="currentGame().patterns || []"
+        (selectedItemsChange)="onPatternChanged($event)"
+        (selectedObjectsChange)="patternsStore.rememberPatterns($event)">
+      </app-generic-typeahead>
+    </ng-template>
+  </ion-modal>
 }

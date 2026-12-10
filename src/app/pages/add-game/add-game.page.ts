@@ -259,13 +259,6 @@ export class AddGamePage implements OnInit {
    */
   readonly pinSheetOpen = signal(false);
 
-  /**
-   * Whether "Game Details" is open, shared by every game in the series. The games sit
-   * side by side in one segment view, so if only one game had it open, that game would
-   * stretch the others and push the content below them down (#687).
-   */
-  readonly detailsOpen = signal(false);
-
   constructor(
     private actionSheetCtrl: ActionSheetController,
     private alertController: AlertController,
@@ -543,8 +536,6 @@ export class AddGamePage implements OnInit {
       this.gameComponents.forEach((game, i) => {
         if (trackIndexes.includes(i)) {
           game.leagueSelector.selectedLeague.set(league as string);
-          game.checkbox.checked = isPractice;
-          game.checkbox.disabled = !isPractice;
         }
       });
     }
@@ -733,7 +724,6 @@ export class AddGamePage implements OnInit {
         setTimeout(() => (this.is300 = false), 4000);
       }
       this.initializeGames();
-      this.gameComponents.forEach((grid) => (grid.checkbox.disabled = false));
       this.pinModeState.set(
         Array.from({ length: 19 }, () => ({
           currentFrameIndex: 0,
@@ -879,10 +869,6 @@ export class AddGamePage implements OnInit {
         if (activeIndexes.includes(i)) {
           if (component.leagueSelector) {
             component.leagueSelector.selectedLeague.set(sourceGame.league || '');
-          }
-          if (component.checkbox) {
-            component.checkbox.checked = sourceGame.isPractice;
-            component.checkbox.disabled = !sourceGame.isPractice;
           }
         }
       });

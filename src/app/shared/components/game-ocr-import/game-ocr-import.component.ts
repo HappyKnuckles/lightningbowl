@@ -109,11 +109,6 @@ export class GameOcrImportComponent {
   onLeagueChange(league: string): void {
     const isPractice = league === '' || league === 'New';
     this.gameData.update((current) => ({ ...current, league, isPractice }));
-
-    if (this.gameGrid()?.checkbox) {
-      this.gameGrid()!.checkbox.checked = isPractice;
-      this.gameGrid()!.checkbox.disabled = !isPractice;
-    }
   }
 
   async confirm(modal: IonModal): Promise<void> {

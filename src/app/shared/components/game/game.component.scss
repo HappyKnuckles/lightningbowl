@@ -64,37 +64,71 @@
   }
 }
 
-// One line under the grid with what's set; opens the details sheet.
+// League and pattern on the left, the ball on the right; opens the details sheet.
 .details-line {
-  --min-height: 44px;
+  --min-height: 52px;
   --padding-start: 12px;
-  --inner-padding-end: 8px;
-  --background: var(--ion-color-step-50, var(--ion-background-color));
+  --inner-padding-end: 12px;
+  --background: rgba(var(--ion-text-color-rgb, 255, 255, 255), 0.06);
 
   margin: 8px 0 0;
   border-radius: 12px;
-  font-size: 0.875rem;
 
-  ion-icon[slot='start'] {
-    margin-inline-end: 12px;
-    color: var(--ion-color-primary);
-    font-size: 1.125rem;
+  ion-label {
+    margin-block: 8px;
   }
 
-  ion-icon[slot='end'] {
-    color: var(--ion-color-medium);
-    font-size: 1rem;
-  }
-
-  .details-summary {
+  .details-title,
+  .details-pattern {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
 
-    &.empty {
-      color: var(--ion-color-medium);
-    }
+  .details-title {
+    font-size: 1rem;
+  }
+
+  .details-pattern {
+    margin-top: 4px;
+    color: var(--ion-color-medium);
+    font-size: 0.75rem;
+  }
+
+  .details-end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 45%;
+    margin-inline-start: 12px;
+    font-size: 0.875rem;
+  }
+
+  .details-ball {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .details-more {
+    color: var(--ion-color-medium);
+  }
+
+  .details-ball-icon,
+  .details-note {
+    flex-shrink: 0;
+    font-size: 1.125rem;
+  }
+
+  .details-chevron {
+    flex-shrink: 0;
+    color: var(--ion-color-medium);
+    font-size: 1rem;
+  }
+
+  .empty {
+    color: var(--ion-color-medium);
   }
 }
 

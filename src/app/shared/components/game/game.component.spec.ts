@@ -88,27 +88,32 @@ describe('GameComponent', () => {
   });
 
   describe('details line', () => {
-    it('prompts for the rest while only the game type is known', () => {
-      expect(component.detailsSummary()).toEqual({ text: 'Regular game · add pattern, ball and note', filled: false });
+    it('leads with the game type and leaves the rest empty while nothing is set', () => {
+      expect(component.detailsLine()).toEqual({ title: 'Regular game', pattern: null, ball: null, moreBalls: 0, hasNote: false });
 
       fixture.componentRef.setInput('game', makeGame({ isPractice: true }));
 
-      expect(component.detailsSummary().text).toBe('Practice · add pattern, ball and note');
+      expect(component.detailsLine().title).toBe('Practice');
     });
 
-    it('lists league, pattern, ball and note in that order', () => {
+    it('shows league, pattern, the first ball with a count of the rest, and whether there is a note', () => {
       fixture.componentRef.setInput(
         'game',
-        makeGame({ league: 'Monday Night', patterns: ['Kegel Navigation'], balls: [{ name: 'Phaze II' }], note: 'lanes dry' }),
+        makeGame({
+          league: 'Monday Night',
+          patterns: ['Kegel Navigation'],
+          balls: [{ name: 'Phaze II' }, { name: 'Hyroad' }],
+          note: 'lanes dry',
+        }),
       );
 
-      expect(component.detailsSummary()).toEqual({ text: 'Monday Night · Kegel Navigation · Phaze II · “lanes dry”', filled: true });
+      expect(component.detailsLine()).toEqual({ title: 'Monday Night', pattern: 'Kegel Navigation', ball: 'Phaze II', moreBalls: 1, hasNote: true });
     });
 
-    it("leaves out what isn't set", () => {
-      fixture.componentRef.setInput('game', makeGame({ patterns: ['Kegel Navigation'] }));
+    it('ignores a blank note', () => {
+      fixture.componentRef.setInput('game', makeGame({ note: '   ' }));
 
-      expect(component.detailsSummary()).toEqual({ text: 'Regular game · Kegel Navigation', filled: true });
+      expect(component.detailsLine().hasNote).toBe(false);
     });
   });
 

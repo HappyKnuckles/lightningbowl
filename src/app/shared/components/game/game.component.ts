@@ -35,7 +35,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { bowlingBallOutline, chevronExpandOutline, chevronForward, optionsOutline } from 'ionicons/icons';
+import { bowlingBallOutline, chevronExpandOutline, chevronForward, documentTextOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
 import { Ball } from 'src/app/core/models/ball.model';
 import { BallTracking, Frame, Game, ThrowBall } from 'src/app/core/models/game.model';
@@ -307,21 +307,18 @@ export class GameComponent implements OnInit {
   );
 
   /**
-   * The line under the grid: the league (or practice / regular game), then pattern, balls and note
-   * where set. `filled` is false while only the league part is there, to show it as a prompt.
+   * The details item under the grid: the league (or practice / regular game) on top, the pattern below
+   * it, and the ball on the right with "+N" for more balls. Empty parts are null, shown as prompts.
    */
-  detailsSummary = computed(() => {
+  detailsLine = computed(() => {
     const game = this.currentGame();
-    const balls = this.isThrowTracking()
-      ? this.throwBallSummary()
-          .balls.map((ball) => ball.label)
-          .join(', ')
-      : this.ballsText();
-    const extras = [this.patternsText(), balls, game.note ? `“${game.note}”` : ''].filter(Boolean);
-    const lead = game.league || (game.isPractice ? 'Practice' : 'Regular game');
+    const balls = this.isThrowTracking() ? this.throwBallSummary().balls.map((ball) => ball.label) : getGameBallLabels(game);
     return {
-      text: [lead, ...(extras.length ? extras : ['add pattern, ball and note'])].join(' · '),
-      filled: !!game.league || extras.length > 0,
+      title: game.league || (game.isPractice ? 'Practice' : 'Regular game'),
+      pattern: this.patternsText() || null,
+      ball: balls[0] ?? null,
+      moreBalls: Math.max(balls.length - 1, 0),
+      hasNote: !!game.note?.trim(),
     };
   });
 
@@ -352,7 +349,7 @@ export class GameComponent implements OnInit {
     private typeaheadConfigService: TypeaheadConfigService,
     private alertController: AlertController,
   ) {
-    addIcons({ bowlingBallOutline, chevronExpandOutline, chevronForward, optionsOutline });
+    addIcons({ bowlingBallOutline, chevronExpandOutline, chevronForward, documentTextOutline });
     effect(() => this.toolbarStateChanged.emit(this.toolbarState()));
   }
 

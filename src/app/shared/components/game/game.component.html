@@ -132,13 +132,26 @@
 }
 
 @if (showMetadata() && currentGame()) {
-  <!-- One line with what's set; tapping it opens all the details in a sheet. -->
+  <!-- League and pattern on the left, the ball on the right; tapping it opens all the details in a sheet. -->
+  @let line = detailsLine();
   <ion-item class="details-line" button [detail]="false" lines="none" (click)="openDetails()">
-    <ion-icon slot="start" name="options-outline" aria-hidden="true"></ion-icon>
     <ion-label>
-      <span class="details-summary" [class.empty]="!detailsSummary().filled">{{ detailsSummary().text }}</span>
+      <span class="details-title">{{ line.title }}</span>
+      <span class="details-pattern" [class.empty]="!line.pattern">{{ line.pattern ?? "No pattern" }}</span>
     </ion-label>
-    <ion-icon slot="end" name="chevron-forward" aria-hidden="true"></ion-icon>
+    <div slot="end" class="details-end">
+      @if (line.hasNote) {
+        <ion-icon class="details-note" name="document-text-outline" aria-label="Has a note"></ion-icon>
+      }
+      <ion-icon class="details-ball-icon" name="bowling-ball-outline" aria-hidden="true"></ion-icon>
+      <span class="details-ball" [class.empty]="!line.ball">
+        {{ line.ball ?? "Add ball" }}
+        @if (line.moreBalls) {
+          <span class="details-more">+{{ line.moreBalls }}</span>
+        }
+      </span>
+      <ion-icon class="details-chevron" name="chevron-forward" aria-hidden="true"></ion-icon>
+    </div>
   </ion-item>
 
   <!--

@@ -197,7 +197,9 @@ test.describe('add game — details', () => {
   test('the details line shows what is set and opens the sheet', async ({ app }) => {
     await app.boot('/tabs/add');
     const line = app.active().locator('.details-line');
-    await expect(line).toContainText('add pattern, ball and note');
+    await expect(line.locator('.details-pattern')).toHaveText('No pattern');
+    await expect(line.locator('.details-ball')).toHaveText('Add ball');
+    await expect(line.locator('.details-note')).toHaveCount(0);
 
     await line.click();
     const sheet = app.page.locator('ion-modal.details-modal');
@@ -206,6 +208,6 @@ test.describe('add game — details', () => {
     await sheet.locator('.details-done').click();
     await expect(sheet).toBeHidden();
 
-    await expect(line).toContainText('“lanes dry”');
+    await expect(line.locator('.details-note')).toBeVisible();
   });
 });

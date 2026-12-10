@@ -1,10 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AlertController, IonModal } from '@ionic/angular';
-import { AccordionGroupCustomEvent } from '@ionic/angular/lazy';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
-import { GameComponent } from './game.component';
+import { ASK_DETAILS_KEY, GameComponent } from './game.component';
 import { makeBall, makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
 import { vi } from 'vitest';
 
@@ -88,35 +87,57 @@ describe('GameComponent', () => {
     });
   });
 
-  describe('game details accordion', () => {
-    const toggleEvent = (value: string | undefined, fromNestedControl = false): AccordionGroupCustomEvent => {
-      const group = document.createElement('ion-accordion-group');
-      const target = fromNestedControl ? document.createElement('ion-checkbox') : group;
-      return { detail: { value }, target, currentTarget: group } as unknown as AccordionGroupCustomEvent;
-    };
+  describe('details line', () => {
+    it('prompts for the rest while only the game type is known', () => {
+      expect(component.detailsSummary()).toEqual({ text: 'Regular game · add pattern, ball and note', filled: false });
 
-    it('follows detailsOpen', () => {
-      expect(component.detailsAccordionValue()).toBeUndefined();
+      fixture.componentRef.setInput('game', makeGame({ isPractice: true }));
 
-      fixture.componentRef.setInput('detailsOpen', true);
-
-      expect(component.detailsAccordionValue()).toBe('details');
+      expect(component.detailsSummary().text).toBe('Practice · add pattern, ball and note');
     });
 
-    it('reports opening and closing back through detailsOpen', () => {
-      component.onDetailsToggle(toggleEvent('details'));
-      expect(component.detailsOpen()).toBe(true);
+    it('lists league, pattern, ball and note in that order', () => {
+      fixture.componentRef.setInput(
+        'game',
+        makeGame({ league: 'Monday Night', patterns: ['Kegel Navigation'], balls: [{ name: 'Phaze II' }], note: 'lanes dry' }),
+      );
 
-      component.onDetailsToggle(toggleEvent(undefined));
+      expect(component.detailsSummary()).toEqual({ text: 'Monday Night · Kegel Navigation · Phaze II · “lanes dry”', filled: true });
+    });
+
+    it("leaves out what isn't set", () => {
+      fixture.componentRef.setInput('game', makeGame({ patterns: ['Kegel Navigation'] }));
+
+      expect(component.detailsSummary()).toEqual({ text: 'Regular game · Kegel Navigation', filled: true });
+    });
+  });
+
+  describe('details sheet', () => {
+    it('opens and resolves once closed', async () => {
+      let closed = false;
+      const opened = component.openDetails().then(() => (closed = true));
+
+      expect(component.detailsOpen()).toBe(true);
+      expect(component.detailsStart()).toBe(false);
+
+      component.closeDetails();
+      await opened;
+
+      expect(closed).toBe(true);
       expect(component.detailsOpen()).toBe(false);
     });
 
-    it('ignores ionChange bubbling up from controls inside the accordion', () => {
-      fixture.componentRef.setInput('detailsOpen', true);
+    it('marks a start sheet, and turning it off is remembered', async () => {
+      const opened = component.openDetails(true);
+      expect(component.detailsStart()).toBe(true);
 
-      component.onDetailsToggle(toggleEvent(undefined, true));
+      component.stopAskingBeforeFirstBall();
+      await opened;
 
-      expect(component.detailsOpen()).toBe(true);
+      expect(localStorage.getItem(ASK_DETAILS_KEY)).toBe('false');
+      expect(component.detailsOpen()).toBe(false);
+      expect(component.detailsStart()).toBe(false);
+      localStorage.removeItem(ASK_DETAILS_KEY);
     });
   });
 

@@ -63,3 +63,52 @@
     color: var(--ion-color-medium);
   }
 }
+
+// One line under the grid with what's set; opens the details sheet.
+.details-line {
+  --min-height: 44px;
+  --padding-start: 12px;
+  --inner-padding-end: 8px;
+  --background: var(--ion-color-step-50, var(--ion-background-color));
+
+  margin: 8px 0 0;
+  border-radius: 12px;
+  font-size: 0.875rem;
+
+  ion-icon[slot='start'] {
+    margin-inline-end: 12px;
+    color: var(--ion-color-primary);
+    font-size: 1.125rem;
+  }
+
+  ion-icon[slot='end'] {
+    color: var(--ion-color-medium);
+    font-size: 1rem;
+  }
+
+  .details-summary {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.empty {
+      color: var(--ion-color-medium);
+    }
+  }
+}
+
+.details-modal {
+  --height: auto;
+}
+
+.details-sheet {
+  padding-bottom: calc(8px + var(--ion-safe-area-bottom, 0px));
+
+  .details-never {
+    margin: 4px 16px 0;
+    font-size: 0.875rem;
+
+    --color: var(--ion-color-medium);
+  }
+}

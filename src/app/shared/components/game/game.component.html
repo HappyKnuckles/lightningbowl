@@ -132,25 +132,34 @@
 }
 
 @if (showMetadata() && currentGame()) {
-  <ion-accordion-group [value]="detailsAccordionValue()" (ionChange)="onDetailsToggle($event)" style="margin: 0 5px 5px">
-    <ion-accordion value="details" style="border-radius: var(--card-border-radius)">
-      <ion-item slot="header">
-        <ion-label
-          >Game Details
-          <p>{{ game().isPractice ? "Practice" : "Regular" }}</p>
-          @if (game().league) {
-            <p>{{ game().league }}</p>
-          }
-          @if (ballsText()) {
-            <p>{{ ballsText() }}</p>
-          }
-          @if (game().patterns) {
-            <p>{{ patternsText() }}</p>
-          }
-        </ion-label>
-      </ion-item>
+  <!-- One line with what's set; tapping it opens all the details in a sheet. -->
+  <ion-item class="details-line" button [detail]="false" lines="none" (click)="openDetails()">
+    <ion-icon slot="start" name="options-outline" aria-hidden="true"></ion-icon>
+    <ion-label>
+      <span class="details-summary" [class.empty]="!detailsSummary().filled">{{ detailsSummary().text }}</span>
+    </ion-label>
+    <ion-icon slot="end" name="chevron-forward" aria-hidden="true"></ion-icon>
+  </ion-item>
 
-      <div slot="content">
+  <!--
+    The details live in a sheet. keepContentsMounted keeps the league selector and the practice checkbox
+    around while it's closed too: New Game keeps them in step across a series.
+  -->
+  <ion-modal
+    class="details-modal"
+    [isOpen]="detailsOpen()"
+    [keepContentsMounted]="true"
+    [initialBreakpoint]="1"
+    [breakpoints]="[0, 1]"
+    (didDismiss)="closeDetails()">
+    <ng-template>
+      <div class="details-sheet">
+        <ion-toolbar>
+          <ion-title>{{ detailsStart() ? "Before the first ball" : "Game details" }}</ion-title>
+          <ion-buttons slot="end">
+            <ion-button class="details-done" (click)="closeDetails()">{{ detailsStart() ? "Start" : "Done" }}</ion-button>
+          </ion-buttons>
+        </ion-toolbar>
         <ion-list lines="full">
           <ion-item>
             <ion-checkbox
@@ -230,7 +239,12 @@
               placeholder="today knee pain, lanes dry af, i fucking suck today"></ion-textarea>
           </ion-item>
         </ion-list>
+        @if (detailsStart()) {
+          <ion-button class="details-never" fill="clear" expand="block" (click)="stopAskingBeforeFirstBall()"
+            >Don't ask before the first ball</ion-button
+          >
+        }
       </div>
-    </ion-accordion>
-  </ion-accordion-group>
+    </ng-template>
+  </ion-modal>
 }

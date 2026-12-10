@@ -10,16 +10,16 @@ import {
   effect,
   inject,
   input,
-  model,
   output,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AccordionGroupCustomEvent, InputCustomEvent } from '@ionic/angular/lazy';
+import { InputCustomEvent } from '@ionic/angular/lazy';
 import {
   AlertController,
-  IonAccordion,
-  IonAccordionGroup,
+  IonButton,
+  IonButtons,
   IonCheckbox,
   IonCol,
   IonGrid,
@@ -31,9 +31,11 @@ import {
   IonModal,
   IonRow,
   IonTextarea,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { bowlingBallOutline, chevronExpandOutline } from 'ionicons/icons';
+import { bowlingBallOutline, chevronExpandOutline, chevronForward, optionsOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
 import { Ball } from 'src/app/core/models/ball.model';
 import { BallTracking, Frame, Game, ThrowBall } from 'src/app/core/models/game.model';
@@ -91,6 +93,9 @@ interface FrameView {
   showZeroPlaceholder: boolean;
 }
 
+/** localStorage flag: New Game asks for league, pattern and ball before the first ball unless it's 'false'. */
+export const ASK_DETAILS_KEY = 'askGameDetails';
+
 @Component({
   selector: 'app-game',
   templateUrl: './game.component.html',
@@ -114,14 +119,14 @@ interface FrameView {
     BallSelectComponent,
     PinInputComponent,
     PinDeckComponent,
-    IonAccordion,
-    IonAccordionGroup,
+    IonToolbar,
+    IonTitle,
+    IonButtons,
+    IonButton,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class GameComponent implements OnInit {
-  private static readonly DETAILS_ACCORDION = 'details';
-
   // --- Inputs ---
   ballSelectorId = input<string>();
   showMetadata = input<boolean>(true);
@@ -163,8 +168,6 @@ export class GameComponent implements OnInit {
   seriesStatsClick = output<void>();
   showStatsButton = input<boolean>(false);
   statsEnabled = input<boolean>(true);
-  /** Whether "Game Details" is open. Bound two-way by the page so every game in a series shares it. */
-  detailsOpen = model<boolean>(false);
   // Pin mode edit - score cell clicked
   scoreCellClick = output<{ frameIndex: number; throwIndex: number }>();
 
@@ -237,7 +240,6 @@ export class GameComponent implements OnInit {
     });
   });
 
-  detailsAccordionValue = computed(() => (this.detailsOpen() ? GameComponent.DETAILS_ACCORDION : undefined));
   ballsText = computed(() => getGameBallLabels(this.currentGame()).join(', '));
 
   /**
@@ -304,6 +306,25 @@ export class GameComponent implements OnInit {
     getThrowBallForPosition(this.game()?.frames ?? [], this.currentFrameIndex(), this.currentThrowIndex(), this.carryOverGames()),
   );
 
+  /**
+   * The line under the grid: the league (or practice / regular game), then pattern, balls and note
+   * where set. `filled` is false while only the league part is there, to show it as a prompt.
+   */
+  detailsSummary = computed(() => {
+    const game = this.currentGame();
+    const balls = this.isThrowTracking()
+      ? this.throwBallSummary()
+          .balls.map((ball) => ball.label)
+          .join(', ')
+      : this.ballsText();
+    const extras = [this.patternsText(), balls, game.note ? `“${game.note}”` : ''].filter(Boolean);
+    const lead = game.league || (game.isPractice ? 'Practice' : 'Regular game');
+    return {
+      text: [lead, ...(extras.length ? extras : ['add pattern, ball and note'])].join(' · '),
+      filled: !!game.league || extras.length > 0,
+    };
+  });
+
   // --- Local UI State ---
   enterAnimation = alertEnterAnimation;
   leaveAnimation = alertLeaveAnimation;
@@ -312,9 +333,13 @@ export class GameComponent implements OnInit {
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
 
   private keyboardToolbar = inject(KeyboardToolbarService);
+  /** Whether the details sheet is up, and whether it was opened to set things up before the first ball. */
+  readonly detailsOpen = signal(false);
+  readonly detailsStart = signal(false);
   readonly toolbarState = this.keyboardToolbar.state;
   private localFrameIndex = 0;
   private localThrowIndex = 0;
+  #detailsClosed?: () => void;
 
   constructor(
     public settingsStore: SettingsStore,
@@ -327,7 +352,7 @@ export class GameComponent implements OnInit {
     private typeaheadConfigService: TypeaheadConfigService,
     private alertController: AlertController,
   ) {
-    addIcons({ bowlingBallOutline, chevronExpandOutline });
+    addIcons({ bowlingBallOutline, chevronExpandOutline, chevronForward, optionsOutline });
     effect(() => this.toolbarStateChanged.emit(this.toolbarState()));
   }
 
@@ -335,9 +360,28 @@ export class GameComponent implements OnInit {
     this.presentingElement = document.querySelector('.ion-page')!;
   }
 
-  onDetailsToggle(event: AccordionGroupCustomEvent): void {
-    if (event.target !== event.currentTarget) return;
-    this.detailsOpen.set(event.detail.value === GameComponent.DETAILS_ACCORDION);
+  /**
+   * Opens the details sheet. With `start` it asks for league, pattern and ball before the first ball,
+   * with a Start button. Resolves once the sheet is closed.
+   */
+  openDetails(start = false): Promise<void> {
+    this.detailsStart.set(start);
+    this.detailsOpen.set(true);
+    return new Promise((resolve) => (this.#detailsClosed = resolve));
+  }
+
+  /** The "before the first ball" sheet can be turned off; the line under the grid still opens the details. */
+  stopAskingBeforeFirstBall(): void {
+    localStorage.setItem(ASK_DETAILS_KEY, 'false');
+    this.closeDetails();
+  }
+
+  closeDetails(): void {
+    if (!this.detailsOpen()) return;
+    this.detailsOpen.set(false);
+    this.detailsStart.set(false);
+    this.#detailsClosed?.();
+    this.#detailsClosed = undefined;
   }
 
   // PIN INPUT MODE - PASS-THROUGH HANDLERS

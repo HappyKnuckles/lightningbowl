@@ -62,7 +62,7 @@ import { applyPinModeUndo, getAvailablePins, isCellAccessible, processPinThrow }
 import { parseInputValue } from 'src/app/core/utils/game-utils/score-input.utils';
 import { UtilsService } from 'src/app/core/utils/utils.service';
 import { GameScoreToolbarComponent } from 'src/app/shared/components/game-score-toolbar/game-score-toolbar.component';
-import { GameComponent } from 'src/app/shared/components/game/game.component';
+import { ASK_DETAILS_KEY, GameComponent } from 'src/app/shared/components/game/game.component';
 import { PinInputComponent, ThrowConfirmedEvent } from 'src/app/shared/components/pin-input/pin-input.component';
 import { StatDisplayComponent } from 'src/app/shared/components/stat-display/stat-display.component';
 import { StatPinLeaveComponent } from 'src/app/shared/components/stat-pin-leave/stat-pin-leave.component';
@@ -182,6 +182,7 @@ export class AddGamePage implements OnInit {
 
   // Internal Logic State
   private isStorageReady = false;
+  private draftRestored = false;
   private seriesId = '';
   private activeGameIndex = 0;
 
@@ -259,13 +260,6 @@ export class AddGamePage implements OnInit {
    */
   readonly pinSheetOpen = signal(false);
 
-  /**
-   * Whether "Game Details" is open, shared by every game in the series. The games sit
-   * side by side in one segment view, so if only one game had it open, that game would
-   * stretch the others and push the content below them down (#687).
-   */
-  readonly detailsOpen = signal(false);
-
   constructor(
     private actionSheetCtrl: ActionSheetController,
     private alertController: AlertController,
@@ -318,6 +312,7 @@ export class AddGamePage implements OnInit {
     this.loadPinInputMode();
     await this.checkAndRestoreDraft();
     this.presentingElement = document.querySelector('.ion-page');
+    await this.askDetailsBeforeFirstBall();
     this.focusCurrentThrowCell();
   }
 
@@ -798,6 +793,17 @@ export class AddGamePage implements OnInit {
    * tap — the highlighted cell is what tells pin mode apart from the classic
    * grid at a glance.
    */
+  /**
+   * A new session starts with the details sheet (league, pattern, ball), so they're set before the first
+   * ball instead of hunted for afterwards. Not for a restored draft, which has them already, and not once
+   * the bowler turned it off. The pin sheet waits until it's closed.
+   */
+  private async askDetailsBeforeFirstBall(): Promise<void> {
+    if (this.draftRestored || localStorage.getItem(ASK_DETAILS_KEY) === 'false') return;
+    await new Promise((resolve) => setTimeout(resolve));
+    await this.gameComponents?.first?.openDetails(true);
+  }
+
   private focusCurrentThrowCell(): void {
     if (!this.isPinInputMode() || !this.sheetPinInput) {
       this.pinSheetOpen.set(false);
@@ -977,6 +983,7 @@ export class AddGamePage implements OnInit {
 
   private restoreDraft(draft: GameDraft): void {
     this.isStorageReady = true;
+    this.draftRestored = true;
 
     this.selectedMode.set(draft.selectedMode as SeriesMode);
     this.isPinInputMode.set(draft.isPinInputMode);

@@ -105,7 +105,9 @@
  * ball button sits on pin 10. `zoom` shrinks the layout box too, unlike a transform.
  */
 @container (width < 348px) {
-  .pin-deck {
+  // The ✓ row moves out with the deck, so the buttons stay in one column.
+  .pin-deck,
+  .throw-row {
     width: calc(100% + 24px);
     margin-inline: -12px;
   }

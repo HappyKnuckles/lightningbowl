@@ -168,9 +168,9 @@
     <ng-template>
       <div class="details-sheet">
         <ion-toolbar>
-          <ion-title>{{ detailsStart() ? "Before the first ball" : "Game details" }}</ion-title>
+          <ion-title>Game details</ion-title>
           <ion-buttons slot="end">
-            <ion-button class="details-done" (click)="closeDetails()">{{ detailsStart() ? "Start" : "Done" }}</ion-button>
+            <ion-button class="details-done" (click)="closeDetails()">Done</ion-button>
           </ion-buttons>
         </ion-toolbar>
         <ion-list lines="full">
@@ -252,11 +252,6 @@
               placeholder="today knee pain, lanes dry af, i fucking suck today"></ion-textarea>
           </ion-item>
         </ion-list>
-        @if (detailsStart()) {
-          <ion-button class="details-never" fill="clear" expand="block" (click)="stopAskingBeforeFirstBall()"
-            >Don't ask before the first ball</ion-button
-          >
-        }
       </div>
     </ng-template>
   </ion-modal>

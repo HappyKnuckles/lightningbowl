@@ -66,13 +66,8 @@
 
 // League and pattern on the left, the ball on the right; opens the details sheet.
 .details-line {
-  --min-height: 52px;
-  --padding-start: 12px;
-  --inner-padding-end: 12px;
-  --background: rgba(var(--ion-text-color-rgb, 255, 255, 255), 0.06);
-
-  margin: 8px 0 0;
-  border-radius: 12px;
+  margin: 0 4px 4px;
+  border-radius: var(--card-border-radius);
 
   ion-label {
     margin-block: 8px;
@@ -138,11 +133,4 @@
 
 .details-sheet {
   padding-bottom: calc(8px + var(--ion-safe-area-bottom, 0px));
-
-  .details-never {
-    margin: 4px 16px 0;
-    font-size: 0.875rem;
-
-    --color: var(--ion-color-medium);
-  }
 }

@@ -174,26 +174,6 @@ test.describe('add game — series mode', () => {
 });
 
 test.describe('add game — details', () => {
-  test('asks for the details before the first ball, then goes on to the pin deck', async ({ app }) => {
-    await app.boot('/tabs/add', { extraLocal: { askGameDetails: 'true', pinInputMode: 'true' } });
-    const sheet = app.page.locator('ion-modal.details-modal');
-
-    await expect(sheet.locator('ion-title')).toHaveText('Before the first ball');
-
-    await sheet.locator('.details-done').click();
-    await expect(sheet).toBeHidden();
-    await expect(app.page.locator('app-pin-input')).toBeVisible();
-  });
-
-  test('turning the start sheet off sticks', async ({ app }) => {
-    await app.boot('/tabs/add', { extraLocal: { askGameDetails: 'true' } });
-    const sheet = app.page.locator('ion-modal.details-modal');
-
-    await sheet.locator('.details-never').click();
-    await expect(sheet).toBeHidden();
-    expect(await app.page.evaluate(() => localStorage.getItem('askGameDetails'))).toBe('false');
-  });
-
   test('the details line shows what is set and opens the sheet', async ({ app }) => {
     await app.boot('/tabs/add');
     const line = app.active().locator('.details-line');

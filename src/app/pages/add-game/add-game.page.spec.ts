@@ -5,8 +5,6 @@ import { vi } from 'vitest';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
 
-import { ASK_DETAILS_KEY } from 'src/app/shared/components/game/game.component';
-
 import { AddGamePage } from './add-game.page';
 
 const mockGamesStore = {
@@ -19,8 +17,6 @@ describe('AddGamePage', () => {
   let fixture: ComponentFixture<AddGamePage>;
 
   beforeEach(async () => {
-    // The start sheet would open over every test; its own tests turn it back on.
-    localStorage.setItem(ASK_DETAILS_KEY, 'false');
     await TestBed.configureTestingModule({
       imports: [AddGamePage],
       providers: [{ provide: GamesStore, useValue: mockGamesStore }],
@@ -30,8 +26,6 @@ describe('AddGamePage', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
-
-  afterEach(() => localStorage.removeItem(ASK_DETAILS_KEY));
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -168,34 +162,6 @@ describe('AddGamePage', () => {
       component.onSegmentChange({ detail: { value: 'Game 2' } } as SegmentCustomEvent);
 
       expect(component.pinSheetOpen()).toBe(false);
-    });
-  });
-
-  describe('details before the first ball', () => {
-    const askDetails = (): Promise<void> => (component as unknown as { askDetailsBeforeFirstBall(): Promise<void> }).askDetailsBeforeFirstBall();
-
-    it("opens the first game's details sheet in start mode and waits for it to close", async () => {
-      localStorage.removeItem(ASK_DETAILS_KEY);
-      const game = component.gameComponents.first;
-      let done = false;
-
-      const asked = askDetails().then(() => (done = true));
-      await new Promise((resolve) => setTimeout(resolve));
-
-      expect(game.detailsOpen()).toBe(true);
-      expect(game.detailsStart()).toBe(true);
-      expect(done).toBe(false);
-
-      game.closeDetails();
-      await asked;
-      expect(done).toBe(true);
-      expect(game.detailsStart()).toBe(false);
-    });
-
-    it('is skipped once turned off', async () => {
-      await askDetails();
-
-      expect(component.gameComponents.first.detailsOpen()).toBe(false);
     });
   });
 

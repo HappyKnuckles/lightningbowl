@@ -3,7 +3,7 @@ import { AlertController, IonModal } from '@ionic/angular';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
-import { ASK_DETAILS_KEY, GameComponent } from './game.component';
+import { GameComponent } from './game.component';
 import { makeBall, makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
 import { vi } from 'vitest';
 
@@ -118,31 +118,12 @@ describe('GameComponent', () => {
   });
 
   describe('details sheet', () => {
-    it('opens and resolves once closed', async () => {
-      let closed = false;
-      const opened = component.openDetails().then(() => (closed = true));
-
+    it('opens from the line and closes again', () => {
+      component.openDetails();
       expect(component.detailsOpen()).toBe(true);
-      expect(component.detailsStart()).toBe(false);
 
       component.closeDetails();
-      await opened;
-
-      expect(closed).toBe(true);
       expect(component.detailsOpen()).toBe(false);
-    });
-
-    it('marks a start sheet, and turning it off is remembered', async () => {
-      const opened = component.openDetails(true);
-      expect(component.detailsStart()).toBe(true);
-
-      component.stopAskingBeforeFirstBall();
-      await opened;
-
-      expect(localStorage.getItem(ASK_DETAILS_KEY)).toBe('false');
-      expect(component.detailsOpen()).toBe(false);
-      expect(component.detailsStart()).toBe(false);
-      localStorage.removeItem(ASK_DETAILS_KEY);
     });
   });
 

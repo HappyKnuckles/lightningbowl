@@ -93,9 +93,6 @@ interface FrameView {
   showZeroPlaceholder: boolean;
 }
 
-/** localStorage flag: New Game asks for league, pattern and ball before the first ball unless it's 'false'. */
-export const ASK_DETAILS_KEY = 'askGameDetails';
-
 @Component({
   selector: 'app-game',
   templateUrl: './game.component.html',
@@ -330,13 +327,11 @@ export class GameComponent implements OnInit {
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
 
   private keyboardToolbar = inject(KeyboardToolbarService);
-  /** Whether the details sheet is up, and whether it was opened to set things up before the first ball. */
+  /** Whether the details sheet is up. */
   readonly detailsOpen = signal(false);
-  readonly detailsStart = signal(false);
   readonly toolbarState = this.keyboardToolbar.state;
   private localFrameIndex = 0;
   private localThrowIndex = 0;
-  #detailsClosed?: () => void;
 
   constructor(
     public settingsStore: SettingsStore,
@@ -357,28 +352,12 @@ export class GameComponent implements OnInit {
     this.presentingElement = document.querySelector('.ion-page')!;
   }
 
-  /**
-   * Opens the details sheet. With `start` it asks for league, pattern and ball before the first ball,
-   * with a Start button. Resolves once the sheet is closed.
-   */
-  openDetails(start = false): Promise<void> {
-    this.detailsStart.set(start);
+  openDetails(): void {
     this.detailsOpen.set(true);
-    return new Promise((resolve) => (this.#detailsClosed = resolve));
-  }
-
-  /** The "before the first ball" sheet can be turned off; the line under the grid still opens the details. */
-  stopAskingBeforeFirstBall(): void {
-    localStorage.setItem(ASK_DETAILS_KEY, 'false');
-    this.closeDetails();
   }
 
   closeDetails(): void {
-    if (!this.detailsOpen()) return;
     this.detailsOpen.set(false);
-    this.detailsStart.set(false);
-    this.#detailsClosed?.();
-    this.#detailsClosed = undefined;
   }
 
   // PIN INPUT MODE - PASS-THROUGH HANDLERS

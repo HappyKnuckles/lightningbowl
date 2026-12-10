@@ -163,8 +163,6 @@ function richBundle(): SeedBundle {
     theme: 'Gray',
     'pin-input-mode': 'missing',
     pinInputMode: 'false',
-    // New Game's "before the first ball" sheet would sit over every flow; the specs for it turn it back on.
-    askGameDetails: 'false',
     'first-game': String(REFERENCE_NOW - 60 * DAY),
     // Favourite a couple of real balls so the library shows filled hearts.
     favoriteBalls: JSON.stringify([REAL_BALLS[0], REAL_BALLS[1]]),
@@ -182,7 +180,6 @@ function emptyBundle(): SeedBundle {
       theme: 'Gray',
       'pin-input-mode': 'missing',
       pinInputMode: 'false',
-      askGameDetails: 'false',
     },
   };
 }

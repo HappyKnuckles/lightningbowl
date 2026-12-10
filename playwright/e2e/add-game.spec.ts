@@ -167,8 +167,33 @@ test.describe('add game — series mode', () => {
 
     await new AddGamePage(app.page).selectMode('3-Series');
 
-    // One segment tab per game in the series, plus the series save action.
-    await expect(app.active().locator('ion-segment-button')).toHaveCount(3);
+    // One card per game in the series, with a dot each to jump between them.
+    await expect(app.active().locator('.game-card')).toHaveCount(3);
+    await expect(app.active().locator('.card-dots button')).toHaveCount(3);
     await expect(app.active().locator('ion-button', { hasText: 'Save Series' })).toBeVisible();
+  });
+});
+
+test.describe('add game — switching games in a series', () => {
+  test('a dot puts its game on screen', async ({ app }) => {
+    await app.boot('/tabs/add');
+    await new AddGamePage(app.page).selectMode('3-Series');
+
+    await app.active().locator('.card-dots button').nth(2).click();
+
+    await expect(app.active().locator('.game-card').nth(2)).toHaveClass(/active/);
+    await expect(app.active().locator('.card-dots button').nth(2)).toHaveClass(/on/);
+  });
+
+  test('a swipe settles on the next card and makes it the active game', async ({ app }) => {
+    await app.boot('/tabs/add');
+    await new AddGamePage(app.page).selectMode('3-Series');
+
+    await app
+      .active()
+      .locator('.game-cards')
+      .evaluate((el) => el.scrollTo({ left: el.clientWidth, behavior: 'instant' }));
+
+    await expect(app.active().locator('.game-card').nth(1)).toHaveClass(/active/);
   });
 });

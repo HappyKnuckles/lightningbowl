@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SegmentCustomEvent } from '@ionic/angular/lazy';
 import { vi } from 'vitest';
 
 import { GamesStore } from 'src/app/core/stores/games.store';
@@ -157,9 +156,10 @@ describe('AddGamePage', () => {
     });
 
     it('closes when the series switches to another game', () => {
+      component.segments.set(['Game 1', 'Game 2']);
       component.pinSheetOpen.set(true);
 
-      component.onSegmentChange({ detail: { value: 'Game 2' } } as SegmentCustomEvent);
+      component.selectGame(1);
 
       expect(component.pinSheetOpen()).toBe(false);
     });
@@ -182,9 +182,10 @@ describe('AddGamePage', () => {
     });
 
     it('stays as it was when the series switches to another game', () => {
+      component.segments.set(['Game 1', 'Game 2']);
       component.detailsOpen.set(true);
 
-      component.onSegmentChange({ detail: { value: 'Game 2' } } as SegmentCustomEvent);
+      component.selectGame(1);
 
       expect(component.detailsOpen()).toBe(true);
     });
@@ -193,14 +194,14 @@ describe('AddGamePage', () => {
   describe('activeSegmentIndex', () => {
     it('is the position of the selected segment', () => {
       component.segments.set(['Game 1', 'Game 2', 'Game 3']);
-      component.onSegmentChange({ detail: { value: 'Game 3' } } as SegmentCustomEvent);
+      component.selectGame(2);
 
       expect(component.activeSegmentIndex()).toBe(2);
     });
 
     it('falls back to the first game when the segment is unknown', () => {
       component.segments.set(['Game 1', 'Game 2']);
-      component.onSegmentChange({ detail: { value: 'Game 9' } } as SegmentCustomEvent);
+      component.selectedSegment.set('Game 9');
 
       expect(component.activeSegmentIndex()).toBe(0);
     });

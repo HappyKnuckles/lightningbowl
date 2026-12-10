@@ -13,18 +13,6 @@
       </ion-button>
     </ion-buttons>
   </ion-toolbar>
-
-  @if (selectedMode() !== "Single") {
-    <ion-toolbar>
-      <ion-segment [value]="selectedSegment()" (ionChange)="onSegmentChange($event)" [scrollable]="true">
-        @for (segment of segments(); track segment) {
-          <ion-segment-button [value]="segment" [contentId]="segment">
-            <ion-label class="segment-label">{{ segment }}</ion-label>
-          </ion-segment-button>
-        }
-      </ion-segment>
-    </ion-toolbar>
-  }
 </ion-header>
 
 <ion-alert [isOpen]="isAlertOpen" header="Error" message="You didn't fill all inputs" [buttons]="['Dismiss']" (didDismiss)="isAlertOpen = false">
@@ -58,15 +46,28 @@
 }
 
 <ion-content [fullscreen]="true">
-  <ion-segment-view>
+  <!--
+    Each game is a card; the next one peeks in at the edge and a swipe moves between them.
+    The card header carries the score and the maximum, so frame 10 doesn't repeat the maximum.
+  -->
+  <div class="game-cards" #cards [class.single]="gameVms().length === 1" (scroll)="onCardsScroll()">
     @for (vm of gameVms(); track vm.segment; let i = $index) {
-      <ion-segment-content [id]="vm.segment">
+      <section class="game-card" [class.active]="i === activeSegmentIndex()">
+        <div class="game-card-head">
+          <span class="game-card-title">Game {{ i + 1 }}</span>
+          <span class="game-card-score">
+            <strong>{{ vm.game.totalScore }}</strong>
+            @if (!vm.isGameComplete) {
+              · max {{ vm.maxScore }}
+            }
+          </span>
+        </div>
         <app-game
           #gameRef
           [game]="vm.game"
           [strikeDisabled]="toolbarDisabledState.strikeDisabled"
           [spareDisabled]="toolbarDisabledState.spareDisabled"
-          [maxScore]="vm.maxScore"
+          [maxScore]="undefined"
           [isPinInputMode]="isPinInputMode()"
           [hidePinInput]="sheetPinInput"
           [highlightCurrentThrow]="!sheetPinInput || pinSheetOpen()"
@@ -106,9 +107,16 @@
             </ion-row>
           </ion-grid>
         }
-      </ion-segment-content>
+      </section>
     }
-  </ion-segment-view>
+  </div>
+  @if (gameVms().length > 1) {
+    <div class="card-dots">
+      @for (vm of gameVms(); track vm.segment; let i = $index) {
+        <button type="button" [class.on]="i === activeSegmentIndex()" [attr.aria-label]="'Game ' + (i + 1)" (click)="selectGame(i)"></button>
+      }
+    </div>
+  }
 
   @if (selectedMode() === "Single") {
     <ion-grid>

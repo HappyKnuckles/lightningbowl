@@ -1,6 +1,19 @@
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, HostListener, OnInit, QueryList, signal, untracked, ViewChildren } from '@angular/core';
+import {
+  Component,
+  computed,
+  CUSTOM_ELEMENTS_SCHEMA,
+  effect,
+  ElementRef,
+  HostListener,
+  OnInit,
+  QueryList,
+  signal,
+  untracked,
+  viewChild,
+  ViewChildren,
+} from '@angular/core';
 import { ImpactStyle } from '@capacitor/haptics';
-import { ModalController, SegmentCustomEvent, Platform } from '@ionic/angular/lazy';
+import { ModalController, Platform } from '@ionic/angular/lazy';
 import {
   ActionSheetController,
   AlertController,
@@ -12,14 +25,9 @@ import {
   IonGrid,
   IonHeader,
   IonIcon,
-  IonLabel,
   IonMenuButton,
   IonModal,
   IonRow,
-  IonSegment,
-  IonSegmentButton,
-  IonSegmentContent,
-  IonSegmentView,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
@@ -115,11 +123,6 @@ defineCustomElements(window);
     IonModal,
     IonButtons,
     IonMenuButton,
-    IonSegmentButton,
-    IonSegment,
-    IonSegmentContent,
-    IonSegmentView,
-    IonLabel,
     GameComponent,
     PinInputComponent,
     GameScoreToolbarComponent,
@@ -178,10 +181,12 @@ export class AddGamePage implements OnInit {
 
   // View Children & DOM References
   @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
+  readonly cards = viewChild<ElementRef<HTMLElement>>('cards');
   presentingElement!: HTMLElement | null;
 
   // Internal Logic State
   private isStorageReady = false;
+  #cardsScrollTimer?: ReturnType<typeof setTimeout>;
   private seriesId = '';
   private activeGameIndex = 0;
 
@@ -287,6 +292,13 @@ export class AddGamePage implements OnInit {
       chevronDown,
       chevronUp,
       chevronBack,
+    });
+    // The cards follow the active game, whether a dot, a restored draft or a mode change picked it.
+    effect(() => {
+      const index = this.activeSegmentIndex();
+      const cardCount = this.gameVms().length;
+      // After the cards for a new mode or a restored draft have rendered.
+      setTimeout(() => this.scrollCardIntoView(Math.min(index, cardCount - 1)));
     });
     effect(() => {
       const games = this.games();
@@ -613,9 +625,19 @@ export class AddGamePage implements OnInit {
   }
 
   // UI INTERACTION
-  onSegmentChange(event: SegmentCustomEvent): void {
-    this.selectedSegment.set(event.detail.value as string);
+  /** A dot under the cards puts that game on screen; the cards follow. */
+  selectGame(index: number): void {
+    this.selectedSegment.set(this.segments()[index]);
     this.pinSheetOpen.set(false);
+  }
+
+  /** A swipe that settles on another card makes that game the active one. */
+  onCardsScroll(): void {
+    clearTimeout(this.#cardsScrollTimer);
+    this.#cardsScrollTimer = setTimeout(() => {
+      const index = this.cardIndexInView();
+      if (index !== this.activeSegmentIndex()) this.selectGame(index);
+    }, 80);
   }
 
   togglePinInputMode(): void {
@@ -854,6 +876,22 @@ export class AddGamePage implements OnInit {
     if (this.liveSeriesStats) {
       this.isLiveStatsOpen = true;
     }
+  }
+
+  private cardIndexInView(): number {
+    const el = this.cards()?.nativeElement;
+    const first = el?.querySelector<HTMLElement>('.game-card');
+    if (!el || !first) return 0;
+    const step = first.offsetWidth + 8;
+    return Math.max(0, Math.min(this.gameVms().length - 1, Math.round(el.scrollLeft / step)));
+  }
+
+  private scrollCardIntoView(index: number): void {
+    const el = this.cards()?.nativeElement;
+    const card = el?.querySelectorAll<HTMLElement>('.game-card')[index];
+    if (!el || !card) return;
+    const left = card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2;
+    if (Math.abs(el.scrollLeft - left) > 2) el.scrollTo({ left, behavior: 'smooth' });
   }
 
   private propagateMetadataToSeries(): void {

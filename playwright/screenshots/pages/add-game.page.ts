@@ -11,28 +11,17 @@ export class AddGamePage extends BasePage {
     await settle(this.page, 500);
   }
 
-  /** Toggle the pin-deck input mode via the pin header button. */
+  /** Toggle the pin-deck input mode via the "Pins" toggle in the header. */
   async enablePinInput(): Promise<void> {
-    await this.active().locator('ion-header ion-buttons[slot="end"] ion-button:has(ion-icon[src*="pin.svg"])').first().click();
+    await this.active().locator('ion-header ion-toggle.pin-toggle').first().click();
     await settle(this.page, 400);
   }
 
-  /**
-   * Open the "Choose series mode" action sheet (tap the title).
-   *
-   * Scoped to the active page's header: `app-side-menu` is mounted before the
-   * router outlet in app.component.html, so a page-wide `ion-title` locator
-   * resolves to the menu's hidden "Quick actions" title and the click times out.
-   */
-  async openModeSheet(): Promise<void> {
-    await this.active().locator('ion-header ion-title').first().click();
-    await this.waitForActionSheet();
-  }
-
-  /** Pick a mode from the action sheet, e.g. "3 Series". */
-  async selectMode(label: string): Promise<void> {
-    await this.openModeSheet();
-    await this.clickActionSheetButton(label);
+  /** Pick a mode on the mode switch under the header by its label, "Single" or the series length ("3"…"6"). */
+  async switchMode(label: string): Promise<void> {
+    await this.active()
+      .locator('ion-segment.mode-segment ion-segment-button', { hasText: new RegExp(`^\\s*${label}\\s*$`) })
+      .click();
     await settle(this.page, 600);
   }
 
@@ -94,9 +83,9 @@ export class AddGamePage extends BasePage {
     return disabled === 'true';
   }
 
-  /** Persist the current single game via the "Save Score" button. */
+  /** Persist the current single game via the "Save game" button in the bottom bar. */
   async saveSingleGame(): Promise<void> {
-    await this.active().locator('ion-button', { hasText: 'Save Score' }).click();
+    await this.active().locator('ion-footer ion-button', { hasText: 'Save game' }).click();
     await settle(this.page, 600);
   }
 }

@@ -22,7 +22,7 @@ test.describe('tab navigation', () => {
 
     await app.tapTab('add');
     await expect(app.page).toHaveURL(/\/tabs\/add/);
-    await expect(app.active().locator('ion-title').first()).toContainText('New Game');
+    await expect(app.active().locator('ion-header ion-segment.mode-segment')).toBeVisible();
   });
 
   test('the More sheet routes to Settings', async ({ app }) => {

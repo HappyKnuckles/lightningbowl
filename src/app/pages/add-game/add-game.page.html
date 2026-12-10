@@ -3,27 +3,23 @@
     <ion-buttons slot="start">
       <ion-menu-button menu="main-menu"></ion-menu-button>
     </ion-buttons>
-    <ion-title>New {{ selectedMode() === "Single" ? "Game" : selectedMode() }}</ion-title>
+    <!-- The mode switch stands in for a title: it already says what the page is for. -->
+    <ion-segment class="mode-segment" [value]="selectedMode()" (ionChange)="onModeChange($event)" aria-label="Game mode">
+      @for (mode of modes; track mode.value) {
+        <ion-segment-button [value]="mode.value">
+          <ion-label>{{ mode.label }}</ion-label>
+        </ion-segment-button>
+      }
+    </ion-segment>
     <ion-buttons slot="end">
       @if (saveInHeader()) {
         <ion-button class="header-save" (click)="calculateScore()">Save</ion-button>
+      } @else {
+        <!-- Ionic hides a toggle label without text, so the pin icon sits beside the toggle. -->
+        <ion-icon class="pin-toggle-icon" src="/assets/svg/pin.svg" aria-hidden="true"></ion-icon>
+        <ion-toggle class="pin-toggle" aria-label="Pin input" [checked]="isPinInputMode()" (ionChange)="togglePinInputMode()"></ion-toggle>
       }
     </ion-buttons>
-  </ion-toolbar>
-
-  <ion-toolbar class="mode-toolbar">
-    <div class="mode-row">
-      <ion-segment class="mode-segment" [value]="selectedMode()" (ionChange)="onModeChange($event)">
-        @for (mode of modes; track mode.value) {
-          <ion-segment-button [value]="mode.value">
-            <ion-label>{{ mode.label }}</ion-label>
-          </ion-segment-button>
-        }
-      </ion-segment>
-      <ion-toggle class="pin-toggle" labelPlacement="start" [checked]="isPinInputMode()" (ionChange)="togglePinInputMode()">
-        <span class="pin-label"><ion-icon src="/assets/svg/pin.svg" aria-hidden="true"></ion-icon>Pins</span>
-      </ion-toggle>
-    </div>
   </ion-toolbar>
 
   @if (selectedMode() !== "Single") {

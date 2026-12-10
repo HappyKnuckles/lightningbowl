@@ -10,7 +10,6 @@ import { test, expect } from './lib/app';
  * out so the core suite stays deterministic offline.
  */
 const ROUTES: { name: string; route: string; title: string }[] = [
-  { name: 'New Game', route: '/tabs/add', title: 'New Game' },
   { name: 'Stats', route: '/tabs/stats', title: 'Stats' },
   { name: 'History', route: '/tabs/history', title: 'History' },
   { name: 'Leagues', route: '/tabs/league', title: 'Leagues' },
@@ -30,8 +29,15 @@ for (const { name, route, title } of ROUTES) {
   });
 }
 
+// New Game has no title: the mode switch sits in its header instead.
+test('New Game loads', async ({ app }) => {
+  await app.boot('/tabs/add');
+  await expect(app.active().locator('ion-header ion-segment.mode-segment')).toBeVisible();
+  await expect(app.page.locator('ion-tab-bar')).toBeVisible();
+});
+
 test('unknown route redirects to New Game', async ({ app }) => {
   await app.boot('/');
   await expect(app.page).toHaveURL(/\/tabs\/add/);
-  await expect(app.active().locator('ion-title').first()).toContainText('New Game');
+  await expect(app.active().locator('ion-header ion-segment.mode-segment')).toBeVisible();
 });

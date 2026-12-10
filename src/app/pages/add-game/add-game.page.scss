@@ -1,19 +1,6 @@
-.mode-toolbar {
-  --padding-start: 12px;
-  --padding-end: 12px;
-}
-
-.mode-row {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 12px;
-}
-
 .mode-segment {
-  flex: 1;
-  width: auto;
-  min-width: 0;
+  width: calc(100% - 8px);
+  margin: 0 4px;
   // "Single" needs more room than the single-digit series lengths.
   grid-template-columns: 2fr repeat(4, 1fr);
   --background: var(--ion-color-step-150, #262626);
@@ -32,20 +19,12 @@
 }
 
 .pin-toggle {
-  flex: none;
   --track-background-checked: var(--ion-color-secondary);
-  font-size: 0.875rem;
-  font-weight: 600;
+  padding-inline: 4px 8px;
 }
 
-.pin-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-
-  ion-icon {
-    font-size: 1rem;
-  }
+.pin-toggle-icon {
+  font-size: 1.125rem;
 }
 
 .series-line {

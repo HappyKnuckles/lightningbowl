@@ -98,37 +98,6 @@
   gap: 12px;
 }
 
-/*
- * The back row is 236px wide and the 44px buttons beside it need air, so a narrow deck (the
- * history edit card, a 360px phone) first lets the deck into the container's side padding and
- * closes the pin gaps up, and only a still narrower one scales the pins down. Without this the
- * ball button sits on pin 10. `zoom` shrinks the layout box too, unlike a transform.
- */
-@container (width < 348px) {
-  // The ✓ row moves out with the deck, so the buttons stay in one column.
-  .pin-deck,
-  .throw-row {
-    width: calc(100% + 24px);
-    margin-inline: -12px;
-  }
-
-  .pin-row {
-    gap: 8px;
-  }
-}
-
-@container (width < 304px) {
-  .pin-row {
-    zoom: 0.88;
-  }
-}
-
-@container (width < 277px) {
-  .pin-row {
-    zoom: 0.8;
-  }
-}
-
 .pin-body {
   position: relative;
   display: block;
@@ -330,5 +299,37 @@
     color: var(--ion-color-danger);
     font-weight: 700;
     opacity: 1;
+  }
+}
+
+/*
+ * The back row is 236px wide and the 44px buttons beside it need air, so a narrow deck (the
+ * history edit card, a 360px phone) first lets the deck into the container's side padding and
+ * closes the pin gaps up, and only a still narrower one scales the pins down. Without this the
+ * ball button sits on pin 10. `zoom` shrinks the layout box too, unlike a transform.
+ * Kept at the end of the file: the plain `.throw-row` width above would otherwise win.
+ */
+@container (width < 348px) {
+  // The ✓ row moves out with the deck, so the buttons stay in one column.
+  .pin-deck,
+  .throw-row {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+  }
+
+  .pin-row {
+    gap: 8px;
+  }
+}
+
+@container (width < 304px) {
+  .pin-row {
+    zoom: 0.88;
+  }
+}
+
+@container (width < 277px) {
+  .pin-row {
+    zoom: 0.8;
   }
 }

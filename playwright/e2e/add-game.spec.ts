@@ -167,8 +167,19 @@ test.describe('add game — series mode', () => {
 
     await new AddGamePage(app.page).selectMode('3-Series');
 
-    // One segment tab per game in the series, plus the series save action.
-    await expect(app.active().locator('ion-segment-button')).toHaveCount(3);
+    // The game on screen gets the grid; the other two fold into one line each.
+    await expect(app.active().locator('.game-line')).toHaveCount(2);
     await expect(app.active().locator('ion-button', { hasText: 'Save Series' })).toBeVisible();
+  });
+});
+
+test.describe('add game — switching games in a series', () => {
+  test("tapping another game's line puts that game on screen", async ({ app }) => {
+    await app.boot('/tabs/add');
+    await new AddGamePage(app.page).selectMode('3-Series');
+
+    await app.active().locator('.game-line', { hasText: 'G3' }).click();
+
+    await expect(app.active().locator('.game-line .game-line-label')).toHaveText(['G1', 'G2']);
   });
 });

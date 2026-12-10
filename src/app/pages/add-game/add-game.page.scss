@@ -36,3 +36,66 @@ ion-grid {
     -webkit-backdrop-filter: saturate(180%) blur(24px);
   }
 }
+
+// One line per game that isn't on screen: tap it to switch.
+.game-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 16px);
+  height: 44px;
+  margin: 0 8px 4px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ion-color-step-100, #1a1a1a);
+  color: var(--ion-text-color);
+  font: inherit;
+  text-align: start;
+
+  ion-icon {
+    flex: none;
+    font-size: 0.875rem;
+    color: var(--ion-color-medium);
+  }
+}
+
+.game-line-label {
+  flex: none;
+  width: 24px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ion-color-medium);
+}
+
+.game-line-marks {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.75rem;
+  color: var(--ion-color-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.game-line-score {
+  flex: none;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.game-line.not-started {
+  .game-line-marks,
+  .game-line-score {
+    color: var(--ion-color-medium);
+  }
+
+  .game-line-marks {
+    font-family: inherit;
+  }
+}
+
+.active-game {
+  margin-bottom: 4px;
+}

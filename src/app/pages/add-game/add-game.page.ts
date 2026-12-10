@@ -1,6 +1,6 @@
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, HostListener, OnInit, QueryList, signal, untracked, ViewChildren } from '@angular/core';
 import { ImpactStyle } from '@capacitor/haptics';
-import { ModalController, SegmentCustomEvent, Platform } from '@ionic/angular/lazy';
+import { ModalController, Platform } from '@ionic/angular/lazy';
 import {
   ActionSheetController,
   AlertController,
@@ -12,20 +12,15 @@ import {
   IonGrid,
   IonHeader,
   IonIcon,
-  IonLabel,
   IonMenuButton,
   IonModal,
   IonRow,
-  IonSegment,
-  IonSegmentButton,
-  IonSegmentContent,
-  IonSegmentView,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
 import { defineCustomElements } from '@teamhive/lottie-player/loader';
 import { addIcons } from 'ionicons';
-import { chevronBack, chevronDown, chevronUp } from 'ionicons/icons';
+import { chevronBack, chevronDown, chevronForward, chevronUp } from 'ionicons/icons';
 import { LIVE_SERIES_STAT_DEFINTIONS } from 'src/app/core/configs/stat-definitions/stat-definitions';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Frame, Game, GameDraft, PinModeState, ThrowBall } from 'src/app/core/models/game.model';
@@ -50,7 +45,7 @@ import {
   resolveBallTracking,
   setThrowBall,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
-import { cloneFrames, createEmptyGame, recordThrow, removeThrow, toCompletedFramesGame } from 'src/app/core/utils/game-utils/frame.utils';
+import { cloneFrames, createEmptyGame, frameMarks, recordThrow, removeThrow, toCompletedFramesGame } from 'src/app/core/utils/game-utils/frame.utils';
 import {
   canRecordSpare,
   canRecordStrike,
@@ -77,6 +72,8 @@ interface GameVm {
   game: Game;
   inputLocked: boolean;
   isGameComplete: boolean;
+  /** The game as scoresheet marks ("X 8/ 9– X"), for its one-line row while another game is on screen. */
+  marks: string;
   maxScore: number;
   patternModalId: string;
   pinsLeftStanding: number[];
@@ -115,11 +112,6 @@ defineCustomElements(window);
     IonModal,
     IonButtons,
     IonMenuButton,
-    IonSegmentButton,
-    IonSegment,
-    IonSegmentContent,
-    IonSegmentView,
-    IonLabel,
     GameComponent,
     PinInputComponent,
     GameScoreToolbarComponent,
@@ -210,6 +202,7 @@ export class AddGamePage implements OnInit {
     this.segments().map((segment, index) => ({
       segment,
       game: this.games()[index],
+      marks: frameMarks(this.games()[index].frames),
       maxScore: this.maxScores()[index],
       patternModalId: index.toString(),
       ballSelectorId: 'modal-ball-selector' + index,
@@ -284,6 +277,7 @@ export class AddGamePage implements OnInit {
     private platform: Platform,
   ) {
     addIcons({
+      chevronForward,
       chevronDown,
       chevronUp,
       chevronBack,
@@ -613,8 +607,9 @@ export class AddGamePage implements OnInit {
   }
 
   // UI INTERACTION
-  onSegmentChange(event: SegmentCustomEvent): void {
-    this.selectedSegment.set(event.detail.value as string);
+  /** Tapping another game's line puts that game on screen. */
+  selectGame(index: number): void {
+    this.selectedSegment.set(this.segments()[index]);
     this.pinSheetOpen.set(false);
   }
 

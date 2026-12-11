@@ -564,9 +564,6 @@ export class AddGamePage implements OnInit {
       }),
     );
   }
-  onIsPracticeChange(isPractice: boolean, index = 0) {
-    this.updateSingleGameProperty('isPractice', isPractice, index);
-  }
   onLeagueChange(league: string) {
     this.updateSeriesProperty('league', league);
   }

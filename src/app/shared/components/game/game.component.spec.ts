@@ -88,24 +88,12 @@ describe('GameComponent', () => {
   });
 
   describe('game details chips', () => {
-    it('name the league, or whether a game without one is practice', () => {
-      fixture.componentRef.setInput('game', makeGame({ league: '', isPractice: true }));
+    it('name the league, or practice for a game without one', () => {
+      fixture.componentRef.setInput('game', makeGame({ league: '' }));
       expect(component.leagueChipLabel()).toBe('Practice');
 
-      fixture.componentRef.setInput('game', makeGame({ league: '', isPractice: false }));
-      expect(component.leagueChipLabel()).toBe('Regular game');
-
-      fixture.componentRef.setInput('game', makeGame({ league: 'Monday Night', isPractice: false }));
+      fixture.componentRef.setInput('game', makeGame({ league: 'Monday Night' }));
       expect(component.leagueChipLabel()).toBe('Monday Night');
-    });
-
-    it('report a practice toggle', () => {
-      const emitted = vi.fn();
-      component.isPracticeChanged.subscribe(emitted);
-
-      component.onIsPracticeChange(false);
-
-      expect(emitted).toHaveBeenCalledWith(false);
     });
 
     it('save the note from its alert, trimmed', async () => {

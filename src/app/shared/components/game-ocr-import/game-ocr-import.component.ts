@@ -98,10 +98,6 @@ export class GameOcrImportComponent {
     this.gameData.update((current) => ({ ...current, balls }));
   }
 
-  onIsPracticeChange(isPractice: boolean): void {
-    this.gameData.update((current) => ({ ...current, isPractice }));
-  }
-
   onPatternChange(patterns: string[]): void {
     this.gameData.update((current) => ({ ...current, patterns }));
   }

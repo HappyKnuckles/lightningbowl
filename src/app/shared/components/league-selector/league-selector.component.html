@@ -6,7 +6,7 @@
       <ion-icon [name]="icon()" slot="start"></ion-icon>
     }
     <ion-label>League/Tournament</ion-label>
-    <span class="ion-text-right">{{ selectedLeague() || "None" }}</span>
+    <span class="ion-text-right">{{ selectedLeague() || "Practice" }}</span>
   </ion-item>
 } @else {
   <ion-item button (click)="openPicker()">
@@ -31,28 +31,13 @@
     <ion-content>
       <ion-list>
         @if (isAddPage() && !searchTerm().trim()) {
-          @if (isPractice() === undefined) {
-            <ion-item button [detail]="false" (click)="onLeagueTap('')">
-              <ion-label>None</ion-label>
-              @if (selectedLeague() === "") {
-                <ion-icon name="checkmark-outline" slot="end"></ion-icon>
-              }
-            </ion-item>
-          } @else {
-            <!-- Without a league a game is practice or a regular game; the caller keeps which. -->
-            <ion-item button [detail]="false" (click)="onNoLeagueTap(true)">
-              <ion-label>Practice</ion-label>
-              @if (selectedLeague() === "" && isPractice()) {
-                <ion-icon name="checkmark-outline" slot="end"></ion-icon>
-              }
-            </ion-item>
-            <ion-item button [detail]="false" (click)="onNoLeagueTap(false)">
-              <ion-label>Regular game</ion-label>
-              @if (selectedLeague() === "" && !isPractice()) {
-                <ion-icon name="checkmark-outline" slot="end"></ion-icon>
-              }
-            </ion-item>
-          }
+          <!-- A game without a league is practice. -->
+          <ion-item button [detail]="false" (click)="onLeagueTap('')">
+            <ion-label>Practice</ion-label>
+            @if (selectedLeague() === "") {
+              <ion-icon name="checkmark-outline" slot="end"></ion-icon>
+            }
+          </ion-item>
         }
         @for (league of filteredLeagues(); track league) {
           <ion-item-sliding #sliding>

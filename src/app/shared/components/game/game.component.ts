@@ -125,7 +125,6 @@ export class GameComponent implements OnInit {
   // --- Outputs ---
   throwInput = output<{ frameIndex: number; throwIndex: number; value: string }>();
   leagueChanged = output<string>();
-  isPracticeChanged = output<boolean>();
   patternChanged = output<string[]>();
   noteChanged = output<string>();
   ballsChanged = output<ThrowBall[]>();
@@ -211,7 +210,8 @@ export class GameComponent implements OnInit {
   });
 
   /** The league chip: the league, or whether a game without one is practice. */
-  leagueChipLabel = computed(() => this.currentGame().league || (this.currentGame().isPractice ? 'Practice' : 'Regular game'));
+  /** A game without a league is practice. */
+  leagueChipLabel = computed(() => this.currentGame().league || 'Practice');
   ballsText = computed(() => getGameBallLabels(this.currentGame()).join(', '));
 
   /**
@@ -410,9 +410,6 @@ export class GameComponent implements OnInit {
   }
   onNoteChange(note: string) {
     this.noteChanged.emit(note);
-  }
-  onIsPracticeChange(isPractice: boolean) {
-    this.isPracticeChanged.emit(isPractice);
   }
 
   /** The note chip edits the note in a small alert rather than a field that's always on screen. */

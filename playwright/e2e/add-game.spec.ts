@@ -170,7 +170,7 @@ test.describe('add game — series mode', () => {
     // One card per game in the series, with a dot each to jump between them.
     await expect(app.active().locator('.game-card')).toHaveCount(3);
     await expect(app.active().locator('.card-dots button')).toHaveCount(3);
-    await expect(app.active().locator('ion-button', { hasText: 'Save Series' })).toBeVisible();
+    await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
   });
 });
 

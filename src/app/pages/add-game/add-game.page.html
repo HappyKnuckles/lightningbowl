@@ -96,48 +96,24 @@
         [statsEnabled]="hasLiveStats()"
         [(detailsOpen)]="detailsOpen">
       </app-game>
-      @if (selectedMode() !== "Single") {
-        <ion-grid>
-          <ion-row class="button-row">
-            <ion-col>
-              <ion-button (click)="clearFrames(i)">Clear Score {{ i + 1 }}</ion-button>
-            </ion-col>
-          </ion-row>
-        </ion-grid>
-      }
     </div>
   }
-
-  @if (selectedMode() === "Single") {
-    <ion-grid>
-      <ion-row class="button-row">
-        <ion-col>
-          <ion-button (click)="clearFrames()">Clear Score</ion-button>
-        </ion-col>
-        <ion-col>
-          <ion-button (click)="calculateScore()">Save Score</ion-button>
-        </ion-col>
-      </ion-row>
-    </ion-grid>
-  }
-
-  @if (selectedMode() !== "Single") {
-    <ion-grid>
-      <ion-row>
-        <ion-col class="middle count">Score Series: {{ seriesCurrentScore() }}</ion-col>
-        <ion-col class="middle count">Max Series: {{ seriesMaxscore() }}</ion-col>
-      </ion-row>
-      <ion-row class="button-row">
-        <ion-col>
-          <ion-button (click)="clearFrames()">Clear All</ion-button>
-        </ion-col>
-        <ion-col>
-          <ion-button (click)="calculateScore()">Save Series</ion-button>
-        </ion-col>
-      </ion-row>
-    </ion-grid>
-  }
 </ion-content>
+
+<!-- Typing a score raises the strike/spare toolbar above the keyboard; the bar steps aside for it. -->
+@if (!showScoreToolbar) {
+  <ion-footer class="ion-no-border score-actions">
+    <ion-toolbar>
+      <div class="action-bar">
+        <!-- Clearing is the rare action, so it's a small round button and Save gets the width. -->
+        <ion-button class="clear-btn" aria-label="Clear" (click)="onClearClick()">
+          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+        </ion-button>
+        <ion-button class="save-btn" (click)="calculateScore()">{{ saveLabel() }}</ion-button>
+      </div>
+    </ion-toolbar>
+  </ion-footer>
+}
 
 @if (sheetPinInput && isPinInputMode()) {
   <ion-modal

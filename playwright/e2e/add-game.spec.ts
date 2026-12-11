@@ -169,7 +169,7 @@ test.describe('add game — series mode', () => {
 
     // The game on screen gets the grid; the other two fold into one line each.
     await expect(app.active().locator('.game-line')).toHaveCount(2);
-    await expect(app.active().locator('ion-button', { hasText: 'Save Series' })).toBeVisible();
+    await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
   });
 });
 

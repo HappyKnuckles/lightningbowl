@@ -7,20 +7,18 @@ import {
   IonAlert,
   IonButton,
   IonButtons,
-  IonCol,
   IonContent,
-  IonGrid,
+  IonFooter,
   IonHeader,
   IonIcon,
   IonMenuButton,
   IonModal,
-  IonRow,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
 import { defineCustomElements } from '@teamhive/lottie-player/loader';
 import { addIcons } from 'ionicons';
-import { chevronBack, chevronDown, chevronForward, chevronUp } from 'ionicons/icons';
+import { chevronBack, chevronDown, chevronForward, chevronUp, trashOutline } from 'ionicons/icons';
 import { LIVE_SERIES_STAT_DEFINTIONS } from 'src/app/core/configs/stat-definitions/stat-definitions';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Frame, Game, GameDraft, PinModeState, ThrowBall } from 'src/app/core/models/game.model';
@@ -106,9 +104,7 @@ defineCustomElements(window);
     IonTitle,
     IonAlert,
     IonContent,
-    IonGrid,
-    IonRow,
-    IonCol,
+    IonFooter,
     IonModal,
     IonButtons,
     IonMenuButton,
@@ -160,13 +156,12 @@ export class AddGamePage implements OnInit {
   );
 
   // computed state
-  seriesMaxscore = computed(() => {
-    return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0);
-  });
-
   seriesCurrentScore = computed(() => {
     return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.totalScores()[idx], 0);
   });
+
+  /** The Save button carries the series total, so the series needs no score line of its own. */
+  saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : `Save series · ${this.seriesCurrentScore()}`));
 
   // View Children & DOM References
   @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
@@ -281,6 +276,7 @@ export class AddGamePage implements OnInit {
       chevronDown,
       chevronUp,
       chevronBack,
+      trashOutline,
     });
     effect(() => {
       const games = this.games();
@@ -675,6 +671,24 @@ export class AddGamePage implements OnInit {
     actionSheet.onWillDismiss().then(() => {
       this.sheetOpen = false;
       this.updateSegments();
+    });
+    await actionSheet.present();
+  }
+  /** A single game clears straight away; a series asks whether to clear the game on screen or all of them. */
+  async onClearClick(): Promise<void> {
+    if (this.selectedMode() === SeriesMode.Single) {
+      this.clearFrames();
+      return;
+    }
+
+    const index = this.activeSegmentIndex();
+    const actionSheet = await this.actionSheetCtrl.create({
+      header: 'Clear scores',
+      buttons: [
+        { text: `Clear game ${index + 1}`, handler: () => this.clearFrames(index) },
+        { text: 'Clear all games', role: 'destructive', handler: () => this.clearFrames() },
+        { text: 'Cancel', role: 'cancel' },
+      ],
     });
     await actionSheet.present();
   }

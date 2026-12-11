@@ -236,4 +236,23 @@ describe('AddGamePage', () => {
       expect(component.gameVms().map((vm) => vm.marks)).toEqual(['', '7', '']);
     });
   });
+
+  describe('bottom bar', () => {
+    it('saves a single game, and a series with its total', () => {
+      expect(component.saveLabel()).toBe('Save game');
+
+      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+      component.totalScores.set([100, 90, 80, ...Array(16).fill(0)]);
+
+      expect(component.saveLabel()).toBe('Save series · 270');
+    });
+
+    it('clears a single game straight away', async () => {
+      const clear = vi.spyOn(component, 'clearFrames');
+
+      await component.onClearClick();
+
+      expect(clear).toHaveBeenCalledWith();
+    });
+  });
 });

@@ -165,31 +165,6 @@ describe('AddGamePage', () => {
     });
   });
 
-  describe('game details accordion', () => {
-    it('is shared by every game in the series', () => {
-      component.detailsOpen.set(true);
-      fixture.detectChanges();
-
-      const games = component.gameComponents.toArray();
-      expect(games.length).toBeGreaterThan(0);
-      games.forEach((game) => expect(game.detailsOpen()).toBe(true));
-    });
-
-    it('picks up a toggle from any single game', () => {
-      component.gameComponents.first.detailsOpen.set(true);
-
-      expect(component.detailsOpen()).toBe(true);
-    });
-
-    it('stays as it was when the series switches to another game', () => {
-      component.detailsOpen.set(true);
-
-      component.onSegmentChange({ detail: { value: 'Game 2' } } as SegmentCustomEvent);
-
-      expect(component.detailsOpen()).toBe(true);
-    });
-  });
-
   describe('activeSegmentIndex', () => {
     it('is the position of the selected segment', () => {
       component.segments.set(['Game 1', 'Game 2', 'Game 3']);
@@ -223,6 +198,25 @@ describe('AddGamePage', () => {
       component.onBallsChange([], 0);
 
       expect(component.games()[0].ballTracking).toBeUndefined();
+    });
+  });
+
+  describe('bottom bar', () => {
+    it('saves a single game, and a series with its total', () => {
+      expect(component.saveLabel()).toBe('Save game');
+
+      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+      component.totalScores.set([100, 90, 80, ...Array(16).fill(0)]);
+
+      expect(component.saveLabel()).toBe('Save series · 270');
+    });
+
+    it('clears a single game straight away', async () => {
+      const clear = vi.spyOn(component, 'clearFrames');
+
+      await component.onClearClick();
+
+      expect(clear).toHaveBeenCalledWith();
     });
   });
 });

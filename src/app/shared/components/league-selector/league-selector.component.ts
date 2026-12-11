@@ -55,6 +55,8 @@ import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 })
 export class LeagueSelectorComponent implements OnInit {
   isAddPage = input<boolean>(false);
+  /** Leave out the list item that opens the picker, for a caller that opens it with its own control. */
+  hideTrigger = input<boolean>(false);
   selectedLeague = model<string>('');
   icon = input<string>('');
   leagues = input<string[]>([]);

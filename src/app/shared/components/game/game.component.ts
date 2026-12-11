@@ -10,30 +10,14 @@ import {
   effect,
   inject,
   input,
-  model,
   output,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AccordionGroupCustomEvent, InputCustomEvent } from '@ionic/angular/lazy';
-import {
-  AlertController,
-  IonAccordion,
-  IonAccordionGroup,
-  IonCheckbox,
-  IonCol,
-  IonGrid,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonModal,
-  IonRow,
-  IonTextarea,
-} from '@ionic/angular';
+import { InputCustomEvent } from '@ionic/angular/lazy';
+import { AlertController, IonButton, IonCol, IonGrid, IonIcon, IonInput, IonModal, IonRow } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { bowlingBallOutline, chevronExpandOutline } from 'ionicons/icons';
+import { bowlingBallOutline, chevronDown, chevronExpandOutline, createOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
 import { Ball } from 'src/app/core/models/ball.model';
 import { BallTracking, Frame, Game, ThrowBall } from 'src/app/core/models/game.model';
@@ -97,10 +81,7 @@ interface FrameView {
   styleUrls: ['./game.component.scss'],
   providers: [KeyboardToolbarService],
   imports: [
-    IonList,
-    IonCheckbox,
-    IonItem,
-    IonTextarea,
+    IonButton,
     IonGrid,
     IonRow,
     IonCol,
@@ -110,18 +91,13 @@ interface FrameView {
     LeagueSelectorComponent,
     IonModal,
     GenericTypeaheadComponent,
-    IonLabel,
     BallSelectComponent,
     PinInputComponent,
     PinDeckComponent,
-    IonAccordion,
-    IonAccordionGroup,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class GameComponent implements OnInit {
-  private static readonly DETAILS_ACCORDION = 'details';
-
   // --- Inputs ---
   ballSelectorId = input<string>();
   showMetadata = input<boolean>(true);
@@ -149,7 +125,6 @@ export class GameComponent implements OnInit {
   // --- Outputs ---
   throwInput = output<{ frameIndex: number; throwIndex: number; value: string }>();
   leagueChanged = output<string>();
-  isPracticeChanged = output<boolean>();
   patternChanged = output<string[]>();
   noteChanged = output<string>();
   ballsChanged = output<ThrowBall[]>();
@@ -163,15 +138,12 @@ export class GameComponent implements OnInit {
   seriesStatsClick = output<void>();
   showStatsButton = input<boolean>(false);
   statsEnabled = input<boolean>(true);
-  /** Whether "Game Details" is open. Bound two-way by the page so every game in a series shares it. */
-  detailsOpen = model<boolean>(false);
   // Pin mode edit - score cell clicked
   scoreCellClick = output<{ frameIndex: number; throwIndex: number }>();
 
   // --- View Children ---
   @ViewChildren(IonInput) inputs!: QueryList<IonInput>;
   @ViewChild('leagueSelector') leagueSelector!: LeagueSelectorComponent;
-  @ViewChild('checkbox') checkbox!: IonCheckbox;
 
   // --- Computed State ---
   currentGame: Signal<Game> = computed(() => this.game() || createEmptyGame());
@@ -237,7 +209,9 @@ export class GameComponent implements OnInit {
     });
   });
 
-  detailsAccordionValue = computed(() => (this.detailsOpen() ? GameComponent.DETAILS_ACCORDION : undefined));
+  /** The league chip: the league, or whether a game without one is practice. */
+  /** A game without a league is practice. */
+  leagueChipLabel = computed(() => this.currentGame().league || 'Practice');
   ballsText = computed(() => getGameBallLabels(this.currentGame()).join(', '));
 
   /**
@@ -327,17 +301,12 @@ export class GameComponent implements OnInit {
     private typeaheadConfigService: TypeaheadConfigService,
     private alertController: AlertController,
   ) {
-    addIcons({ bowlingBallOutline, chevronExpandOutline });
+    addIcons({ bowlingBallOutline, chevronExpandOutline, chevronDown, createOutline });
     effect(() => this.toolbarStateChanged.emit(this.toolbarState()));
   }
 
   async ngOnInit(): Promise<void> {
     this.presentingElement = document.querySelector('.ion-page')!;
-  }
-
-  onDetailsToggle(event: AccordionGroupCustomEvent): void {
-    if (event.target !== event.currentTarget) return;
-    this.detailsOpen.set(event.detail.value === GameComponent.DETAILS_ACCORDION);
   }
 
   // PIN INPUT MODE - PASS-THROUGH HANDLERS
@@ -442,8 +411,18 @@ export class GameComponent implements OnInit {
   onNoteChange(note: string) {
     this.noteChanged.emit(note);
   }
-  onIsPracticeChange(isPractice: boolean) {
-    this.isPracticeChanged.emit(isPractice);
+
+  /** The note chip edits the note in a small alert rather than a field that's always on screen. */
+  async editNote(): Promise<void> {
+    const alert = await this.alertController.create({
+      header: 'Note',
+      inputs: [{ name: 'note', type: 'textarea', value: this.currentGame().note ?? '', placeholder: 'Lanes, form, anything worth remembering' }],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Save', handler: (data: { note: string }) => this.onNoteChange(data.note.trim()) },
+      ],
+    });
+    await alert.present();
   }
 
   private async saveBallToArsenal(balls: Ball[]): Promise<void> {

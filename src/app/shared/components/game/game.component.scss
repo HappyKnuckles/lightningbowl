@@ -63,3 +63,43 @@
     color: var(--ion-color-medium);
   }
 }
+
+.detail-chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 4px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.detail-chip {
+  --background: var(--ion-color-step-150, #262626);
+  --color: var(--ion-text-color);
+  --border-radius: 12px;
+  --padding-start: 12px;
+  --padding-end: 8px;
+
+  flex: none;
+  max-width: 160px;
+  height: 36px;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: none;
+
+  ion-icon {
+    font-size: 0.875rem;
+  }
+}
+
+.icon-chip {
+  --padding-start: 0;
+  --padding-end: 0;
+
+  width: 44px;
+
+  ion-icon {
+    font-size: 1.125rem;
+    color: var(--ion-color-medium);
+  }
+}

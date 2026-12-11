@@ -9,9 +9,12 @@ import { settle } from '../lib/stabilize';
 export class BasePage {
   constructor(protected readonly page: Page) {}
 
-  /** The currently-visible Ionic page (ignores the hidden outgoing page). */
+  /**
+   * The currently-visible Ionic page (ignores the hidden outgoing page). Scoped to the router outlet,
+   * like the e2e harness, so a modal kept mounted at the end of ion-app (New Game's details sheet) isn't it.
+   */
   active(): Locator {
-    return this.page.locator('.ion-page:not(.ion-page-hidden)').last();
+    return this.page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden)').last();
   }
 
   /** The top-most open modal's page, if any. */

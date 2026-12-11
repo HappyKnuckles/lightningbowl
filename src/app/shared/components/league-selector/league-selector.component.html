@@ -4,7 +4,7 @@
       <ion-icon [name]="icon()" slot="start"></ion-icon>
     }
     <ion-label>League/Tournament</ion-label>
-    <span class="ion-text-right">{{ selectedLeague() || "None" }}</span>
+    <span class="ion-text-right">{{ selectedLeague() || "Practice" }}</span>
   </ion-item>
 } @else {
   <ion-item button (click)="openPicker()">
@@ -29,8 +29,9 @@
     <ion-content>
       <ion-list>
         @if (isAddPage() && !searchTerm().trim()) {
+          <!-- A game without a league is practice. -->
           <ion-item button [detail]="false" (click)="onLeagueTap('')">
-            <ion-label>None</ion-label>
+            <ion-label>Practice</ion-label>
             @if (selectedLeague() === "") {
               <ion-icon name="checkmark-outline" slot="end"></ion-icon>
             }

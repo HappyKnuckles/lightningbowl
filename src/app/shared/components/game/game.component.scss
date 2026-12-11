@@ -63,3 +63,74 @@
     color: var(--ion-color-medium);
   }
 }
+
+// League and pattern on the left, the ball on the right; opens the details sheet.
+.details-line {
+  margin: 0 4px 4px;
+  border-radius: var(--card-border-radius);
+
+  ion-label {
+    margin-block: 8px;
+  }
+
+  .details-title,
+  .details-pattern {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .details-title {
+    font-size: 1rem;
+  }
+
+  .details-pattern {
+    margin-top: 4px;
+    color: var(--ion-color-medium);
+    font-size: 0.75rem;
+  }
+
+  .details-end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 45%;
+    margin-inline-start: 12px;
+    font-size: 0.875rem;
+  }
+
+  .details-ball {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .details-more {
+    color: var(--ion-color-medium);
+  }
+
+  .details-ball-icon,
+  .details-note {
+    flex-shrink: 0;
+    font-size: 1.125rem;
+  }
+
+  .details-chevron {
+    flex-shrink: 0;
+    color: var(--ion-color-medium);
+    font-size: 1rem;
+  }
+
+  .empty {
+    color: var(--ion-color-medium);
+  }
+}
+
+.details-modal {
+  --height: auto;
+}
+
+.details-sheet {
+  padding-bottom: calc(8px + var(--ion-safe-area-bottom, 0px));
+}

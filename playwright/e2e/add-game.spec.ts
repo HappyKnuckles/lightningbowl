@@ -169,6 +169,6 @@ test.describe('add game — series mode', () => {
 
     // One segment tab per game in the series, plus the series save action.
     await expect(app.active().locator('ion-segment-button')).toHaveCount(3);
-    await expect(app.active().locator('ion-button', { hasText: 'Save Series' })).toBeVisible();
+    await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
   });
 });

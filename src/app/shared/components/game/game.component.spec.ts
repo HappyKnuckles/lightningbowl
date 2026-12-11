@@ -88,12 +88,8 @@ describe('GameComponent', () => {
   });
 
   describe('details line', () => {
-    it('leads with the game type and leaves the rest empty while nothing is set', () => {
-      expect(component.detailsLine()).toEqual({ title: 'Regular game', pattern: null, ball: null, moreBalls: 0, hasNote: false });
-
-      fixture.componentRef.setInput('game', makeGame({ isPractice: true }));
-
-      expect(component.detailsLine().title).toBe('Practice');
+    it('reads practice without a league and leaves the rest empty while nothing is set', () => {
+      expect(component.detailsLine()).toEqual({ title: 'Practice', pattern: null, ball: null, moreBalls: 0, hasNote: false });
     });
 
     it('shows league, pattern, the first ball with a count of the rest, and whether there is a note', () => {

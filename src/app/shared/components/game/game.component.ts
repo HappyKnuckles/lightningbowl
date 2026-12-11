@@ -20,7 +20,6 @@ import {
   AlertController,
   IonButton,
   IonButtons,
-  IonCheckbox,
   IonCol,
   IonGrid,
   IonIcon,
@@ -100,7 +99,6 @@ interface FrameView {
   providers: [KeyboardToolbarService],
   imports: [
     IonList,
-    IonCheckbox,
     IonItem,
     IonTextarea,
     IonGrid,
@@ -151,7 +149,6 @@ export class GameComponent implements OnInit {
   // --- Outputs ---
   throwInput = output<{ frameIndex: number; throwIndex: number; value: string }>();
   leagueChanged = output<string>();
-  isPracticeChanged = output<boolean>();
   patternChanged = output<string[]>();
   noteChanged = output<string>();
   ballsChanged = output<ThrowBall[]>();
@@ -171,7 +168,6 @@ export class GameComponent implements OnInit {
   // --- View Children ---
   @ViewChildren(IonInput) inputs!: QueryList<IonInput>;
   @ViewChild('leagueSelector') leagueSelector!: LeagueSelectorComponent;
-  @ViewChild('checkbox') checkbox!: IonCheckbox;
 
   // --- Computed State ---
   currentGame: Signal<Game> = computed(() => this.game() || createEmptyGame());
@@ -311,7 +307,8 @@ export class GameComponent implements OnInit {
     const game = this.currentGame();
     const balls = this.isThrowTracking() ? this.throwBallSummary().balls.map((ball) => ball.label) : getGameBallLabels(game);
     return {
-      title: game.league || (game.isPractice ? 'Practice' : 'Regular game'),
+      // A game without a league is practice.
+      title: game.league || 'Practice',
       pattern: this.patternsText() || null,
       ball: balls[0] ?? null,
       moreBalls: Math.max(balls.length - 1, 0),
@@ -461,9 +458,6 @@ export class GameComponent implements OnInit {
   }
   onNoteChange(note: string) {
     this.noteChanged.emit(note);
-  }
-  onIsPracticeChange(isPractice: boolean) {
-    this.isPracticeChanged.emit(isPractice);
   }
 
   private async saveBallToArsenal(balls: Ball[]): Promise<void> {

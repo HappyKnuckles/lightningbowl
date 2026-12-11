@@ -155,8 +155,8 @@
   </ion-item>
 
   <!--
-    The details live in a sheet. keepContentsMounted keeps the league selector and the practice checkbox
-    around while it's closed too: New Game keeps them in step across a series.
+    The details live in a sheet. keepContentsMounted keeps the league selector around while
+    it's closed too: New Game keeps them in step across a series.
   -->
   <ion-modal
     class="details-modal"
@@ -174,15 +174,6 @@
           </ion-buttons>
         </ion-toolbar>
         <ion-list lines="full">
-          <ion-item>
-            <ion-checkbox
-              [checked]="currentGame().isPractice"
-              name="isPractice"
-              #checkbox
-              (ionChange)="onIsPracticeChange($any($event.target).checked)"
-              >Practice</ion-checkbox
-            >
-          </ion-item>
           <!-- TODO make this reset on save-->
           <app-league-selector [isAddPage]="true" (leagueChanged)="onLeagueChanged($event)" #leagueSelector></app-league-selector>
           @if (isThrowTracking()) {

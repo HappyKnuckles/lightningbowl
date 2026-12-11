@@ -1,31 +1,37 @@
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, HostListener, OnInit, QueryList, signal, untracked, ViewChildren } from '@angular/core';
+import {
+  Component,
+  computed,
+  CUSTOM_ELEMENTS_SCHEMA,
+  effect,
+  ElementRef,
+  HostListener,
+  OnInit,
+  QueryList,
+  signal,
+  untracked,
+  viewChild,
+  ViewChildren,
+} from '@angular/core';
 import { ImpactStyle } from '@capacitor/haptics';
-import { ModalController, SegmentCustomEvent, Platform } from '@ionic/angular/lazy';
+import { ModalController, Platform } from '@ionic/angular/lazy';
 import {
   ActionSheetController,
   AlertController,
   IonAlert,
   IonButton,
   IonButtons,
-  IonCol,
   IonContent,
-  IonGrid,
+  IonFooter,
   IonHeader,
   IonIcon,
-  IonLabel,
   IonMenuButton,
   IonModal,
-  IonRow,
-  IonSegment,
-  IonSegmentButton,
-  IonSegmentContent,
-  IonSegmentView,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
 import { defineCustomElements } from '@teamhive/lottie-player/loader';
 import { addIcons } from 'ionicons';
-import { chevronBack, chevronDown, chevronUp } from 'ionicons/icons';
+import { chevronBack, chevronDown, chevronUp, trashOutline } from 'ionicons/icons';
 import { LIVE_SERIES_STAT_DEFINTIONS } from 'src/app/core/configs/stat-definitions/stat-definitions';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Frame, Game, GameDraft, PinModeState, ThrowBall } from 'src/app/core/models/game.model';
@@ -109,17 +115,10 @@ defineCustomElements(window);
     IonTitle,
     IonAlert,
     IonContent,
-    IonGrid,
-    IonRow,
-    IonCol,
+    IonFooter,
     IonModal,
     IonButtons,
     IonMenuButton,
-    IonSegmentButton,
-    IonSegment,
-    IonSegmentContent,
-    IonSegmentView,
-    IonLabel,
     GameComponent,
     PinInputComponent,
     GameScoreToolbarComponent,
@@ -168,20 +167,21 @@ export class AddGamePage implements OnInit {
   );
 
   // computed state
-  seriesMaxscore = computed(() => {
-    return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0);
-  });
-
   seriesCurrentScore = computed(() => {
     return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.totalScores()[idx], 0);
   });
 
+  /** The Save button carries the series total, so the series needs no score line of its own. */
+  saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : `Save series · ${this.seriesCurrentScore()}`));
+
   // View Children & DOM References
   @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
+  readonly cards = viewChild<ElementRef<HTMLElement>>('cards');
   presentingElement!: HTMLElement | null;
 
   // Internal Logic State
   private isStorageReady = false;
+  #cardsScrollTimer?: ReturnType<typeof setTimeout>;
   private seriesId = '';
   private activeGameIndex = 0;
 
@@ -287,6 +287,14 @@ export class AddGamePage implements OnInit {
       chevronDown,
       chevronUp,
       chevronBack,
+      trashOutline,
+    });
+    // The cards follow the active game, whether a dot, a restored draft or a mode change picked it.
+    effect(() => {
+      const index = this.activeSegmentIndex();
+      const cardCount = this.gameVms().length;
+      // After the cards for a new mode or a restored draft have rendered.
+      setTimeout(() => this.scrollCardIntoView(Math.min(index, cardCount - 1)));
     });
     effect(() => {
       const games = this.games();
@@ -613,9 +621,19 @@ export class AddGamePage implements OnInit {
   }
 
   // UI INTERACTION
-  onSegmentChange(event: SegmentCustomEvent): void {
-    this.selectedSegment.set(event.detail.value as string);
+  /** A dot under the cards puts that game on screen; the cards follow. */
+  selectGame(index: number): void {
+    this.selectedSegment.set(this.segments()[index]);
     this.pinSheetOpen.set(false);
+  }
+
+  /** A swipe that settles on another card makes that game the active one. */
+  onCardsScroll(): void {
+    clearTimeout(this.#cardsScrollTimer);
+    this.#cardsScrollTimer = setTimeout(() => {
+      const index = this.cardIndexInView();
+      if (index !== this.activeSegmentIndex()) this.selectGame(index);
+    }, 80);
   }
 
   togglePinInputMode(): void {
@@ -680,6 +698,24 @@ export class AddGamePage implements OnInit {
     actionSheet.onWillDismiss().then(() => {
       this.sheetOpen = false;
       this.updateSegments();
+    });
+    await actionSheet.present();
+  }
+  /** A single game clears straight away; a series asks whether to clear the game on screen or all of them. */
+  async onClearClick(): Promise<void> {
+    if (this.selectedMode() === SeriesMode.Single) {
+      this.clearFrames();
+      return;
+    }
+
+    const index = this.activeSegmentIndex();
+    const actionSheet = await this.actionSheetCtrl.create({
+      header: 'Clear scores',
+      buttons: [
+        { text: `Clear game ${index + 1}`, handler: () => this.clearFrames(index) },
+        { text: 'Clear all games', role: 'destructive', handler: () => this.clearFrames() },
+        { text: 'Cancel', role: 'cancel' },
+      ],
     });
     await actionSheet.present();
   }
@@ -854,6 +890,22 @@ export class AddGamePage implements OnInit {
     if (this.liveSeriesStats) {
       this.isLiveStatsOpen = true;
     }
+  }
+
+  private cardIndexInView(): number {
+    const el = this.cards()?.nativeElement;
+    const first = el?.querySelector<HTMLElement>('.game-card');
+    if (!el || !first) return 0;
+    const step = first.offsetWidth + 8;
+    return Math.max(0, Math.min(this.gameVms().length - 1, Math.round(el.scrollLeft / step)));
+  }
+
+  private scrollCardIntoView(index: number): void {
+    const el = this.cards()?.nativeElement;
+    const card = el?.querySelectorAll<HTMLElement>('.game-card')[index];
+    if (!el || !card) return;
+    const left = card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2;
+    if (Math.abs(el.scrollLeft - left) > 2) el.scrollTo({ left, behavior: 'smooth' });
   }
 
   private propagateMetadataToSeries(): void {

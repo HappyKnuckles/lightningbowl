@@ -13,18 +13,6 @@
       </ion-button>
     </ion-buttons>
   </ion-toolbar>
-
-  @if (selectedMode() !== "Single") {
-    <ion-toolbar>
-      <ion-segment [value]="selectedSegment()" (ionChange)="onSegmentChange($event)" [scrollable]="true">
-        @for (segment of segments(); track segment) {
-          <ion-segment-button [value]="segment" [contentId]="segment">
-            <ion-label class="segment-label">{{ segment }}</ion-label>
-          </ion-segment-button>
-        }
-      </ion-segment>
-    </ion-toolbar>
-  }
 </ion-header>
 
 <ion-alert [isOpen]="isAlertOpen" header="Error" message="You didn't fill all inputs" [buttons]="['Dismiss']" (didDismiss)="isAlertOpen = false">
@@ -58,88 +46,74 @@
 }
 
 <ion-content [fullscreen]="true">
-  <ion-segment-view>
-    @for (vm of gameVms(); track vm.segment; let i = $index) {
-      <ion-segment-content [id]="vm.segment">
-        <app-game
-          #gameRef
-          [game]="vm.game"
-          [strikeDisabled]="toolbarDisabledState.strikeDisabled"
-          [spareDisabled]="toolbarDisabledState.spareDisabled"
-          [maxScore]="vm.maxScore"
-          [isPinInputMode]="isPinInputMode()"
-          [hidePinInput]="sheetPinInput"
-          [highlightCurrentThrow]="!sheetPinInput || pinSheetOpen()"
-          [pinsLeftStanding]="vm.pinsLeftStanding"
-          [currentFrameIndex]="vm.currentFrameIndex"
-          [currentThrowIndex]="vm.currentThrowIndex"
-          [canStrike]="vm.canStrike"
-          [canSpare]="vm.canSpare"
-          [canUndo]="vm.canUndo"
-          [isGameComplete]="vm.isGameComplete"
-          [carryOverGames]="vm.carryOverGames"
-          [patternModalId]="vm.patternModalId"
-          [ballSelectorId]="vm.ballSelectorId"
-          [showStatsButton]="selectedMode() !== 'Single'"
-          (throwInput)="handleThrowInput($event, i)"
-          (pinThrowConfirmed)="onPinThrowConfirmed($event, i)"
-          (pinUndoRequested)="handlePinUndoRequested(i)"
-          (scoreCellClick)="onScoreCellClick($event, i)"
-          (leagueChanged)="onLeagueChange($event)"
-          (patternChanged)="onPatternChange($event)"
-          (isPracticeChanged)="onIsPracticeChange($event, i)"
-          (toolbarStateChanged)="onToolbarStateChange($event)"
-          (noteChanged)="onNoteChange($event, i)"
-          (ballsChanged)="onBallsChange($event, i)"
-          (throwBallChanged)="onThrowBallChange($event, i)"
-          (inputFocused)="onInputFocused($event, i)"
-          (seriesStatsClick)="onSeriesStatsClick()"
-          [statsEnabled]="hasLiveStats()"
-          [(detailsOpen)]="detailsOpen">
-        </app-game>
-        @if (selectedMode() !== "Single") {
-          <ion-grid>
-            <ion-row class="button-row">
-              <ion-col>
-                <ion-button (click)="clearFrames(i)">Clear Score {{ i + 1 }}</ion-button>
-              </ion-col>
-            </ion-row>
-          </ion-grid>
-        }
-      </ion-segment-content>
+  <!--
+    The game you're bowling gets the full grid; the other games of the series fold into one line each,
+    in order around it. Every game keeps its own app-game (and its pickers), only the active one shows.
+  -->
+  @for (vm of gameVms(); track vm.segment; let i = $index) {
+    @if (i !== activeSegmentIndex()) {
+      <button type="button" class="game-line" [class.not-started]="!vm.marks" (click)="selectGame(i)">
+        <span class="game-line-label">G{{ i + 1 }}</span>
+        <span class="game-line-marks">{{ vm.marks || "Not started" }}</span>
+        <span class="game-line-score">{{ vm.marks ? vm.game.totalScore : "–" }}</span>
+        <ion-icon name="chevron-forward" aria-hidden="true"></ion-icon>
+      </button>
     }
-  </ion-segment-view>
-
-  @if (selectedMode() === "Single") {
-    <ion-grid>
-      <ion-row class="button-row">
-        <ion-col>
-          <ion-button (click)="clearFrames()">Clear Score</ion-button>
-        </ion-col>
-        <ion-col>
-          <ion-button (click)="calculateScore()">Save Score</ion-button>
-        </ion-col>
-      </ion-row>
-    </ion-grid>
-  }
-
-  @if (selectedMode() !== "Single") {
-    <ion-grid>
-      <ion-row>
-        <ion-col class="middle count">Score Series: {{ seriesCurrentScore() }}</ion-col>
-        <ion-col class="middle count">Max Series: {{ seriesMaxscore() }}</ion-col>
-      </ion-row>
-      <ion-row class="button-row">
-        <ion-col>
-          <ion-button (click)="clearFrames()">Clear All</ion-button>
-        </ion-col>
-        <ion-col>
-          <ion-button (click)="calculateScore()">Save Series</ion-button>
-        </ion-col>
-      </ion-row>
-    </ion-grid>
+    <div class="active-game" [hidden]="i !== activeSegmentIndex()">
+      <app-game
+        #gameRef
+        [game]="vm.game"
+        [strikeDisabled]="toolbarDisabledState.strikeDisabled"
+        [spareDisabled]="toolbarDisabledState.spareDisabled"
+        [maxScore]="vm.maxScore"
+        [isPinInputMode]="isPinInputMode()"
+        [hidePinInput]="sheetPinInput"
+        [highlightCurrentThrow]="!sheetPinInput || pinSheetOpen()"
+        [pinsLeftStanding]="vm.pinsLeftStanding"
+        [currentFrameIndex]="vm.currentFrameIndex"
+        [currentThrowIndex]="vm.currentThrowIndex"
+        [canStrike]="vm.canStrike"
+        [canSpare]="vm.canSpare"
+        [canUndo]="vm.canUndo"
+        [isGameComplete]="vm.isGameComplete"
+        [carryOverGames]="vm.carryOverGames"
+        [patternModalId]="vm.patternModalId"
+        [ballSelectorId]="vm.ballSelectorId"
+        [showStatsButton]="selectedMode() !== 'Single'"
+        (throwInput)="handleThrowInput($event, i)"
+        (pinThrowConfirmed)="onPinThrowConfirmed($event, i)"
+        (pinUndoRequested)="handlePinUndoRequested(i)"
+        (scoreCellClick)="onScoreCellClick($event, i)"
+        (leagueChanged)="onLeagueChange($event)"
+        (patternChanged)="onPatternChange($event)"
+        (isPracticeChanged)="onIsPracticeChange($event, i)"
+        (toolbarStateChanged)="onToolbarStateChange($event)"
+        (noteChanged)="onNoteChange($event, i)"
+        (ballsChanged)="onBallsChange($event, i)"
+        (throwBallChanged)="onThrowBallChange($event, i)"
+        (inputFocused)="onInputFocused($event, i)"
+        (seriesStatsClick)="onSeriesStatsClick()"
+        [statsEnabled]="hasLiveStats()"
+        [(detailsOpen)]="detailsOpen">
+      </app-game>
+    </div>
   }
 </ion-content>
+
+<!-- Typing a score raises the strike/spare toolbar above the keyboard; the bar steps aside for it. -->
+@if (!showScoreToolbar) {
+  <ion-footer class="ion-no-border score-actions">
+    <ion-toolbar>
+      <div class="action-bar">
+        <!-- Clearing is the rare action, so it's a small round button and Save gets the width. -->
+        <ion-button class="clear-btn" aria-label="Clear" (click)="onClearClick()">
+          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+        </ion-button>
+        <ion-button class="save-btn" (click)="calculateScore()">{{ saveLabel() }}</ion-button>
+      </div>
+    </ion-toolbar>
+  </ion-footer>
+}
 
 @if (sheetPinInput && isPinInputMode()) {
   <ion-modal

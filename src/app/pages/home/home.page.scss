@@ -6,6 +6,14 @@ section {
   margin-bottom: 16px;
 }
 
+.sec-heading {
+  margin: 16px 0 12px;
+}
+
+.home > section:first-child > .sec-heading {
+  margin-top: 12px;
+}
+
 .card {
   background: var(--ion-card-background, #1a1b1a);
   border-radius: var(--card-border-radius);
@@ -89,18 +97,6 @@ section {
   flex: 0.7;
 }
 
-.league-night {
-  --background: var(--ion-card-background, #141414);
-  --padding-start: 16px;
-  --inner-padding-end: 8px;
-
-  border-radius: var(--card-border-radius);
-
-  h2 {
-    font-weight: 700;
-  }
-}
-
 .form-row {
   display: flex;
   align-items: flex-end;
@@ -153,13 +149,6 @@ section {
   }
 }
 
-.history-link {
-  margin: 0;
-
-  --padding-end: 0;
-  --color: var(--ion-color-medium);
-}
-
 .recent {
   background: transparent;
 
@@ -168,19 +157,300 @@ section {
     --padding-start: 4px;
     --inner-padding-end: 4px;
   }
+}
 
-  h3 {
-    font-weight: 600;
+.session-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  strong {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .muted {
+    font-size: 0.75rem;
   }
 }
 
-.session-total {
-  font-size: 1.375rem;
-  font-weight: 700;
+.title-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+
+.sync-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--ion-color-medium);
+
+  &.failed {
+    color: var(--ion-color-danger);
+  }
+}
+
+// Every row on Home: one title line and one detail line with the same spacing, so rows of all sections are the same height.
+ion-item ion-label {
+  margin: 12px 0;
+
+  h2 {
+    margin: 0 0 4px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+// Lists drawn as cards: the card's background and corners, the rows' own padding.
+ion-list.card {
+  padding: 4px 0;
+
+  ion-item {
+    --background: transparent;
+  }
+}
+
+.leagues {
+  margin-top: 8px;
+
+  ion-list-header {
+    min-height: 32px;
+    font-size: 0.75rem;
+    color: var(--ion-color-medium);
+  }
+}
+
+.league-start {
+  --border-color: color-mix(in srgb, var(--ion-color-secondary) 40%, transparent);
+  --color: var(--ion-color-secondary);
+  --border-radius: 8px;
+
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.goal {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--ion-thin-border-color, rgb(255 255 255 / 7%));
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.goal-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.875rem;
+}
+
+.goal-bar {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: var(--ion-color-step-150, #262626);
+}
+
+.goal-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ion-color-secondary);
+}
+
+.set-goal {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+
+  --padding-start: 0;
+  --color: var(--ion-color-medium);
+}
+
+.alley {
+  --background: var(--ion-card-background, #141414);
+  --padding-start: 16px;
+
+  border-radius: var(--card-border-radius);
+}
+
+.milestone-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ion-color-secondary) 15%, transparent);
+  color: var(--ion-color-secondary);
+  font-size: 1.125rem;
+}
+
+.setup-count {
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.setup {
+  ion-icon[slot="start"] {
+    margin-inline-end: 16px;
+    font-size: 1.5rem;
+    color: var(--ion-color-medium);
+  }
+
+  .done {
+    ion-icon[slot="start"] {
+      color: var(--ion-color-secondary);
+    }
+
+    h2 {
+      color: var(--ion-color-medium);
+      text-decoration: line-through;
+    }
+  }
+}
+
+// A section title that leads on to the page with the full picture.
+.sec-heading.link {
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    font-size: 0.875rem;
+  }
+}
+
+.list-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+
+  ion-icon {
+    font-size: 0.875rem;
+  }
+}
+
+// Cards that open their page as a whole.
+ion-card.card {
+  --background: var(--ion-card-background, #1a1b1a);
+
+  margin: 0;
+  border: 0;
   color: var(--ion-text-color);
 }
 
-.empty {
+.recap-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.recap-games {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.game-score {
+  min-width: 48px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--ion-color-step-150, #262626);
+  font-weight: 700;
   text-align: center;
-  margin-top: 32px;
+
+  &.best {
+    background: color-mix(in srgb, var(--ion-color-secondary) 20%, transparent);
+    color: var(--ion-color-secondary);
+  }
+}
+
+.recap-total {
+  margin-inline-start: auto;
+}
+
+.stat-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ion-color-success);
+
+  &.down {
+    color: var(--ion-color-danger);
+  }
+}
+
+.recap-usual {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+}
+
+.recap-gear {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ion-thin-border-color, rgb(255 255 255 / 7%));
+  font-size: 0.875rem;
+  color: var(--ion-color-medium);
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: 1rem;
+  }
+}
+
+.spare {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  app-pin-deck {
+    flex: none;
+  }
+}
+
+.spare-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
 }

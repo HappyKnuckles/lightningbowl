@@ -172,3 +172,27 @@ test.describe('add game — series mode', () => {
     await expect(app.active().locator('ion-button', { hasText: 'Save Series' })).toBeVisible();
   });
 });
+
+test.describe('add game — opened from Home', () => {
+  test('starts in the mode picked on Home', async ({ app }) => {
+    await app.boot('/tabs/home');
+
+    await app.active().locator('.start-chip', { hasText: '4-Series' }).click();
+    await app.scoreSheet().waitFor({ state: 'visible' });
+
+    await expect(app.scoreSheet().locator('ion-title').first()).toContainText('New 4-Series');
+    await expect(app.scoreSheet().locator('ion-header ion-segment-button')).toHaveCount(4);
+  });
+
+  test('Continue picks up the unfinished game without asking', async ({ app }) => {
+    const draft = makePinDraft([X(), sp([7, 10])], firstBall([10]));
+    await app.boot('/tabs/home', { seed: 'empty', extraLocal: { bowling_game_draft: draft } });
+
+    await app.active().locator('.draft-card ion-button', { hasText: 'Continue' }).click();
+    await app.scoreSheet().waitFor({ state: 'visible' });
+    await settle(app.page, 600);
+
+    await expect(app.page.locator('ion-alert:not(.overlay-hidden)')).toHaveCount(0);
+    expect(await app.scoreSheet().locator('.grid-container app-pin-deck').count()).toBeGreaterThan(0);
+  });
+});

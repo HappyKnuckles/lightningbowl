@@ -81,7 +81,7 @@ describe('AppFacade', () => {
     leaguesStore.addLeague.mockResolvedValue(undefined);
     leaguesStore.deleteLeague.mockResolvedValue(undefined);
 
-    settingsStore = createSpyObj<SettingsStore>(['loadPinInputMode', 'loadBallTracking', 'loadHandedness', 'loadFit', 'loadLayoutPresets']);
+    settingsStore = createSpyObj<SettingsStore>(['loadPinInputMode', 'loadBallTracking', 'loadHandedness', 'loadAverageGoal', 'loadFit', 'loadLayoutPresets']);
 
     ballService = createSpyObj<BallService>(['getBrands', 'getCores', 'getCoverstocks']);
     ballService.getBrands.mockResolvedValue([]);
@@ -108,6 +108,7 @@ describe('AppFacade', () => {
       expect(settingsStore.loadPinInputMode).toHaveBeenCalled();
       expect(settingsStore.loadBallTracking).toHaveBeenCalled();
       expect(settingsStore.loadHandedness).toHaveBeenCalled();
+      expect(settingsStore.loadAverageGoal).toHaveBeenCalled();
       expect(settingsStore.loadFit).toHaveBeenCalled();
       expect(settingsStore.loadLayoutPresets).toHaveBeenCalled();
       expect(ballsStore.loadBallCache).toHaveBeenCalled();

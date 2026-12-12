@@ -1,94 +1,26 @@
 import { Component } from '@angular/core';
+import { IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  add,
-  statsChartOutline,
-  receipt,
-  bowlingBallOutline,
-  ellipsisHorizontal,
-  bagAddOutline,
-  settingsOutline,
-  mapOutline,
-  gameControllerOutline,
-  scaleOutline,
-  trophyOutline,
-} from 'ionicons/icons';
-import { BehaviorSubject } from 'rxjs';
-import { NavigationEnd, Router, RouterModule } from '@angular/router';
-import { filter } from 'rxjs/operators';
-import { IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel, IonContent, IonList, IonItem, IonModal } from '@ionic/angular';
-import { AsyncPipe } from '@angular/common';
-interface MoreTab {
-  path: string;
-  label: string;
-  icon?: string;
-  src?: string;
-}
+import { add, homeOutline, receipt, statsChartOutline, trophyOutline } from 'ionicons/icons';
+
+import { ScoreSheetService } from 'src/app/core/services/score-sheet/score-sheet.service';
+
+/**
+ * Home, Stats, History and Leagues as tabs, with the + in the middle opening the score sheet.
+ * Everything else (equipment, lanes, data, settings) lives in the side menu.
+ */
 @Component({
   selector: 'app-tabs',
   templateUrl: 'tabs.page.html',
   styleUrls: ['tabs.page.scss'],
-  imports: [IonModal, RouterModule, AsyncPipe, IonItem, IonList, IonContent, IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel],
+  imports: [IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel],
 })
 export class TabsPage {
-  activeMoreTab$ = new BehaviorSubject<boolean>(false);
-  readonly moreTabs: MoreTab[] = [
-    {
-      path: '/tabs/arsenal',
-      label: 'Arsenal',
-      src: 'assets/svg/ball-bag-svgrepo-com.svg',
-    },
-    {
-      path: '/tabs/balls',
-      label: 'Ball Library',
-      icon: 'bowling-ball-outline',
-    },
-    {
-      path: '/tabs/ball-comparison',
-      label: 'Ball Comparison',
-      icon: 'scale-outline',
-    },
-    {
-      path: '/tabs/pattern',
-      label: 'Pattern Library',
-      src: 'assets/svg/lane.svg',
-    },
-    {
-      path: '/tabs/map',
-      label: 'Map',
-      icon: 'map-outline',
-    },
-    {
-      path: '/tabs/minigame',
-      label: 'Minigame',
-      icon: 'game-controller-outline',
-    },
-    {
-      path: '/tabs/settings',
-      label: 'Settings',
-      icon: 'settings-outline',
-    },
-  ];
+  constructor(private scoreSheet: ScoreSheetService) {
+    addIcons({ add, homeOutline, statsChartOutline, receipt, trophyOutline });
+  }
 
-  private tabPaths = this.moreTabs.map((t) => t.path);
-  constructor(private router: Router) {
-    addIcons({
-      add,
-      statsChartOutline,
-      receipt,
-      trophyOutline,
-      ellipsisHorizontal,
-      bowlingBallOutline,
-      mapOutline,
-      settingsOutline,
-      bagAddOutline,
-      gameControllerOutline,
-      scaleOutline,
-    });
-
-    this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
-      const isMoreActive = this.tabPaths.some((path) => this.router.url.includes(path));
-      this.activeMoreTab$.next(isMoreActive);
-    });
+  openScoreSheet(): void {
+    void this.scoreSheet.open();
   }
 }

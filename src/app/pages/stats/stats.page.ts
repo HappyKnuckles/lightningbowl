@@ -2,9 +2,11 @@ import { animate, state, style, transition, trigger } from '@angular/animations'
 import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
+  DestroyRef,
   effect,
   ElementRef,
   OnInit,
@@ -12,7 +14,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ImpactStyle } from '@capacitor/haptics';
 import { ModalController, RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
 import {
@@ -307,8 +311,21 @@ export class StatsPage implements OnInit {
     private utilsService: UtilsService,
     private chartService: ChartGenerationService,
     private toastService: ToastService,
+    private route: ActivatedRoute,
+    private cdr: ChangeDetectorRef,
+    private destroyRef: DestroyRef,
   ) {
     addIcons({ filterOutline, calendarNumberOutline, calendarNumber, trendingUpOutline, trendingDownOutline });
+
+    // Home links straight to a tab: /tabs/stats?segment=Pins for its spare, Overall for its form.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const segment = params.get('segment');
+      if (!segment || !this.segments.includes(segment) || segment === this.selectedSegment) return;
+      this.selectedSegment = segment;
+      this.cdr.markForCheck();
+      // The tab's chart canvases render first.
+      setTimeout(() => this.generateCharts());
+    });
 
     effect(() => {
       if (this.gameFilterService.filteredGames().length > 0) {

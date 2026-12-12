@@ -59,6 +59,7 @@ export class AppFacade {
       this.settingsStore.loadPinInputMode();
       this.settingsStore.loadBallTracking();
       this.settingsStore.loadHandedness();
+      this.settingsStore.loadAverageGoal();
       const ballData = Promise.all([this.ballsStore.loadBallCache(), this.gamesStore.loadGameHistory(), this.ballsStore.loadArsenal()]).then(() =>
         this.gamesStore.migrateBallWeights(this.ballsStore.arsenal(), this.ballsStore.knownBalls()),
       );

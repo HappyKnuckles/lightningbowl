@@ -56,6 +56,23 @@ ion-card {
   background: var(--ion-thin-border-color, rgba(255, 255, 255, 0.07));
 }
 
+// Section title with a rule running out to the right: <h2 class="sec-heading"><span>Title</span><span class="divider-line"></span></h2>
+.sec-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 16px 12px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ion-color-medium, #7c7c7a);
+
+  &:first-child {
+    margin-top: 12px;
+  }
+}
+
 ion-list-header .open-icon {
   margin-left: auto;
   margin-right: 16px;
@@ -415,4 +432,12 @@ ion-content::part(scroll) {
 ion-segment {
   --background: var(--ion-color-dark);
   --background: #252525;
+}
+
+// New Game opened from the tab bar's + or Home (ScoreSheetService): full screen on every size,
+// since on a tablet or desktop the default modal is too small for the score grid.
+ion-modal.score-sheet-modal {
+  --width: 100%;
+  --height: 100%;
+  --border-radius: 0;
 }

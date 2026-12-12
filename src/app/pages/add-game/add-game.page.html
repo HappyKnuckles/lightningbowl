@@ -1,7 +1,13 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
     <ion-buttons slot="start">
-      <ion-menu-button menu="main-menu"></ion-menu-button>
+      @if (isModal) {
+        <ion-button class="close-btn" aria-label="Close" (click)="close()">
+          <ion-icon slot="icon-only" name="close"></ion-icon>
+        </ion-button>
+      } @else {
+        <ion-menu-button menu="main-menu"></ion-menu-button>
+      }
     </ion-buttons>
     <ion-title (click)="presentActionSheet()" style="cursor: pointer">
       New {{ selectedMode() === "Single" ? "Game" : selectedMode() }}

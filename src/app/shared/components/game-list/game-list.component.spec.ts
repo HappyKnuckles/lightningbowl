@@ -63,6 +63,21 @@ describe('GameListComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it("shows each month's average game on its divider", () => {
+    fixture.componentRef.setInput('games', [
+      makeGame({ gameId: 'a', date: new Date(2026, 10, 20).getTime(), totalScore: 200 }),
+      makeGame({ gameId: 'b', date: new Date(2026, 10, 10).getTime(), totalScore: 181 }),
+      makeGame({ gameId: 'c', date: new Date(2026, 9, 5).getTime(), totalScore: 150 }),
+    ]);
+
+    const months = component.displayRows().filter((row) => row.kind === 'month');
+
+    expect(months.map((row) => [row.count, row.avg])).toEqual([
+      [2, 191],
+      [1, 150],
+    ]);
+  });
+
   describe('game-level ball selection', () => {
     const modal = { dismiss: vi.fn() } as unknown as IonModal;
     const throwTrackedGame = () =>

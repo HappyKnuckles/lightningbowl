@@ -15,24 +15,32 @@
     justify-content: flex-start;
     align-items: center;
   }
+}
 
-  .throw-ball-thumb {
+.score-throw,
+.score-throw-rack {
+  cursor: pointer;
+}
+
+.grid-container ion-grid {
+  overflow: hidden;
+}
+
+.score-throw {
+  position: relative;
+
+  .throw-ball-badge {
+    position: absolute;
+    inset: auto 0 0 auto;
+    translate: calc(100% / 6) calc(100% / 3); 
+    z-index: 3; 
     width: 12px;
     height: 12px;
     border-radius: 50%;
     object-fit: cover;
-    margin-top: 8px;
+    box-shadow: 0 0 0 2px var(--ion-color-quartiary);
+    pointer-events: none;
   }
-
-  .throw-ball-fallback-icon {
-    color: var(--ion-color-medium);
-    font-size: 12px;
-    border: none;
-  }
-}
-
-.grid-container.reserve-ball-slot .pin-deck-row {
-  min-height: 42px;
 }
 
 .ball-selector,

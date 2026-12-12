@@ -35,6 +35,13 @@ ion-item-divider {
     margin-inline-start: 8px;
   }
 
+  .month-avg {
+    margin-inline-start: 8px;
+    font-size: 0.875rem;
+    color: var(--ion-color-medium);
+    white-space: nowrap;
+  }
+
   ion-badge {
     background: var(--ion-card-background);
     margin-left: 8px;

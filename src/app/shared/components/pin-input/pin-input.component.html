@@ -116,7 +116,7 @@
   </ng-template>
 </ion-modal>
 
-<ion-modal [isOpen]="isAddBallModalOpen()" (didDismiss)="closeAddBallModal()">
+<ion-modal [isOpen]="isAddBallModalOpen()" (didDismiss)="closeAddBallModal()" [presentingElement]="presentingElement">
   <ng-template>
     <app-generic-typeahead [items]="ballsStore.arsenal()" [config]="ballTypeaheadConfig" (selectedObjectsChange)="onBallAdd($event)">
     </app-generic-typeahead>

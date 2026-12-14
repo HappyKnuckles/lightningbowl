@@ -146,6 +146,13 @@ test.describe('add game — ball select', () => {
     await modal.locator('ion-content').evaluate(async (content: HTMLIonContentElement) => content.scrollToBottom(0));
     await expect(last).toBeInViewport();
   });
+
+  test('with no arsenal, the pin deck opens the all-balls picker as a card, not full screen (#766)', async ({ app }) => {
+    await app.boot('/tabs/add', { seed: 'empty', mockApi: 'balls', extraLocal: { pinInputMode: 'true' } });
+    await app.page.locator('app-pin-input .ball-selector-corner ion-button').last().click();
+
+    await expect(app.page.locator('ion-modal.show-modal').last()).toHaveClass(/modal-card/);
+  });
 });
 
 /**

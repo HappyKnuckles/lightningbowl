@@ -420,13 +420,36 @@ ion-segment {
 /*
  * The ball select (app-ball-select), wherever it's opened: game details, history edit,
  * the pin deck's corner button and the game filter. A small dialog sized to its list and
- * capped at the screen, so a long arsenal scrolls inside it (#766). Ionic 9 sizes
+ * capped at about eight balls, so a long arsenal scrolls inside it (#766). Ionic 9 sizes
  * ion-content to its content here; without the cap the dialog grows past the screen.
  */
 .ball-modal {
   --width: fit-content;
   --min-width: 250px;
   --height: fit-content;
-  --max-height: calc(100% - 64px - var(--ion-safe-area-top, 0px) - var(--ion-safe-area-bottom, 0px));
+  --max-height: min(560px, 100% - 64px - var(--ion-safe-area-top, 0px) - var(--ion-safe-area-bottom, 0px));
   --border-radius: 13px;
+}
+
+/*
+ * The same card for picking from all balls, when there's no arsenal to pick from.
+ * A fixed height rather than sized to the list: the list changes with every letter
+ * typed into the search, and the dialog shouldn't jump with it.
+ */
+.ball-modal.ball-search-modal {
+  --width: min(400px, 100% - 32px);
+  --height: min(560px, 100% - 64px - var(--ion-safe-area-top, 0px) - var(--ion-safe-area-bottom, 0px));
+
+  // The typeahead is built for a full-screen modal (its ion-content is 85vh tall);
+  // here it fills the card and only its list scrolls.
+  app-generic-typeahead {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  app-generic-typeahead > ion-content {
+    flex: 1 1 0;
+    height: auto !important;
+  }
 }

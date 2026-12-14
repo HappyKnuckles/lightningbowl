@@ -68,6 +68,7 @@ import { GameCardTemplateDirective } from './game-card-template.directive';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface MonthRow {
   kind: 'month';
@@ -355,7 +356,7 @@ export class GameListComponent implements OnInit {
   ngOnInit(): void {
     this.loadedCount.set(this.initialBatchSize());
 
-    this.presentingElement = document.querySelector('.ion-page')!;
+    this.presentingElement = getPresentingElement() ?? undefined;
   }
 
   // PAGINATION

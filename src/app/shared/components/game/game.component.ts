@@ -66,6 +66,7 @@ import { PinInputComponent, ThrowConfirmedEvent } from '../pin-input/pin-input.c
 import { formatThrowDisplay } from 'src/app/core/utils/game-utils/score-input.utils';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface ThrowCellView {
   value: number | undefined;
@@ -323,7 +324,7 @@ export class GameComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    this.presentingElement = document.querySelector('.ion-page')!;
+    this.presentingElement = getPresentingElement();
   }
 
   onDetailsToggle(event: AccordionGroupCustomEvent): void {

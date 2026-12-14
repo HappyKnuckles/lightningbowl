@@ -237,12 +237,7 @@
                     </ng-template>
                   </ion-modal>
                 } @else {
-                  <ion-modal
-                    #allBallsModal
-                    class="ball-modal ball-search-modal"
-                    [enterAnimation]="enterAnimation"
-                    [leaveAnimation]="leaveAnimation"
-                    trigger="ball-selector-{{ game.gameId }}">
+                  <ion-modal #allBallsModal [presentingElement]="presentingElement" trigger="ball-selector-{{ game.gameId }}">
                     <ng-template>
                       <app-generic-typeahead
                         [config]="ballTypeaheadConfig"

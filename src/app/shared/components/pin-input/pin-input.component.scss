@@ -63,14 +63,6 @@
   object-fit: cover;
 }
 
-.ball-modal {
-  --width: fit-content;
-  --min-width: 250px;
-  --height: fit-content;
-  --border-radius: 13px;
-  --max-height: auto;
-}
-
 .rack-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

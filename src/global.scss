@@ -416,3 +416,17 @@ ion-segment {
   --background: var(--ion-color-dark);
   --background: #252525;
 }
+
+/*
+ * The ball select (app-ball-select), wherever it's opened: game details, history edit,
+ * the pin deck's corner button and the game filter. A small dialog sized to its list and
+ * capped at the screen, so a long arsenal scrolls inside it (#766). Ionic 9 sizes
+ * ion-content to its content here; without the cap the dialog grows past the screen.
+ */
+.ball-modal {
+  --width: fit-content;
+  --min-width: 250px;
+  --height: fit-content;
+  --max-height: calc(100% - 64px - var(--ion-safe-area-top, 0px) - var(--ion-safe-area-bottom, 0px));
+  --border-radius: 13px;
+}

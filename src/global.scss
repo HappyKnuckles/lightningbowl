@@ -420,13 +420,14 @@ ion-segment {
 /*
  * The ball select (app-ball-select), wherever it's opened: game details, history edit,
  * the pin deck's corner button and the game filter. A small dialog sized to its list and
- * capped at about eight balls, so a long arsenal scrolls inside it (#766). Ionic 9 sizes
+ * capped at 343px — the height it always had before Ionic 9 (a 240px list plus header
+ * and footer) — so a long arsenal scrolls inside it (#766). Ionic 9 sizes
  * ion-content to its content here; without the cap the dialog grows past the screen.
  */
 .ball-modal {
   --width: fit-content;
   --min-width: 250px;
   --height: fit-content;
-  --max-height: min(560px, 100% - 64px - var(--ion-safe-area-top, 0px) - var(--ion-safe-area-bottom, 0px));
+  --max-height: min(343px, 100% - 64px - var(--ion-safe-area-top, 0px) - var(--ion-safe-area-bottom, 0px));
   --border-radius: 13px;
 }

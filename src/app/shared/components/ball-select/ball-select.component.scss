@@ -1,6 +1,3 @@
-// The modal is a flex column capped at the screen (.ball-modal in global.scss). This host
-// sits between it and header/content/footer, so it passes the column on and may shrink:
-// that leaves ion-content as the part that scrolls (#766).
 :host {
   display: flex;
   flex-direction: column;

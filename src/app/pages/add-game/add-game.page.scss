@@ -7,21 +7,38 @@
   }
 }
 
-ion-grid {
-  background-color: var(--ion-color-quartiary);
-  --ion-grid-padding: 0;
-  border-radius: var(--card-border-radius);
-  margin: 5px;
+.score-actions ion-toolbar {
+  --padding-start: 12px;
+  --padding-end: 12px;
+  --padding-top: 8px;
+  --padding-bottom: 8px;
 }
 
-.button-row {
+.action-bar {
   display: flex;
-  justify-content: space-between;
-  text-align: center;
+  gap: 12px;
 
   ion-button {
-    --background: var(--ion-color-dark);
-    color: white;
+    flex: 1;
+    height: 44px;
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .clear-btn {
+    --padding-start: 0;
+    --padding-end: 0;
+    --border-radius: 50%;
+
+    flex: none;
+    width: 44px;
+    --background: var(--ion-color-step-150, #262626);
+    --color: var(--ion-text-color);
+  }
+
+  .save-btn {
+    --background: var(--ion-color-secondary);
+    --color: var(--background-color, #000);
   }
 }
 
@@ -34,5 +51,94 @@ ion-grid {
   &::part(content) {
     backdrop-filter: saturate(180%) blur(24px);
     -webkit-backdrop-filter: saturate(180%) blur(24px);
+  }
+}
+
+// Games as cards in a row: the active one centred, its neighbours peeking in at the edges.
+.game-cards {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &.single {
+    padding: 0 8px 4px;
+
+    .game-card {
+      flex-basis: 100%;
+    }
+  }
+}
+
+.game-card {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  padding: 12px 4px 4px;
+  border-radius: 20px;
+  background: var(--ion-color-step-100, #1a1a1a);
+  opacity: 0.5;
+  transition: opacity 0.2s;
+
+  &.active {
+    opacity: 1;
+  }
+}
+
+.game-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 8px 8px;
+}
+
+.game-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.game-card-score {
+  font-size: 0.875rem;
+  color: var(--ion-color-medium);
+
+  strong {
+    font-size: 1.125rem;
+    color: var(--ion-text-color);
+  }
+}
+
+.card-dots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 0 8px;
+
+  button {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+
+    &::after {
+      content: "";
+      display: block;
+      width: 8px;
+      height: 8px;
+      margin: auto;
+      border-radius: 4px;
+      background: var(--ion-color-step-300, #4d4d4d);
+      transition: width 0.2s;
+    }
+
+    &.on::after {
+      width: 20px;
+      background: var(--ion-color-secondary);
+    }
   }
 }

@@ -220,3 +220,33 @@ export function isFirstBallThrow(frame: Frame, frameIndex: number, throwIndex: n
   }
   return false;
 }
+
+/**
+ * A game as the marks a scoresheet would show, one group per bowled frame: "X 8/ 9– X 9/ 6".
+ * Strikes are X, spares /, misses –; the tenth frame lists all its balls ("X9/").
+ */
+export function frameMarks(frames: Frame[]): string {
+  const mark = (value: number) => (value === 10 ? 'X' : value === 0 ? '–' : String(value));
+  return frames
+    .map((frame, frameIndex) => {
+      const values = getThrowValues(frame);
+      if (values.length === 0) return '';
+      if (frameIndex < 9) {
+        if (values[0] === 10) return 'X';
+        if (values.length > 1 && values[0] + values[1] === 10) return `${mark(values[0])}/`;
+        return values.map(mark).join('');
+      }
+      // Tenth frame: a ball after a strike or a spare faces a fresh rack.
+      let rackLeft = 10;
+      return values
+        .map((value) => {
+          const fresh = rackLeft === 10;
+          const text = !fresh && value === rackLeft ? '/' : mark(value);
+          rackLeft = rackLeft - value === 0 ? 10 : rackLeft - value;
+          return text;
+        })
+        .join('');
+    })
+    .filter(Boolean)
+    .join(' ');
+}

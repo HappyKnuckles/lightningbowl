@@ -8,6 +8,7 @@ import {
   createEmptyFrames,
   createEmptyGame,
   createThrow,
+  frameMarks,
   getThrowValue,
   getThrowValues,
   isAllFramesComplete,
@@ -411,5 +412,23 @@ describe('isFirstBallThrow', () => {
     expect(isFirstBallThrow(double, 9, 2)).toBe(true);
     expect(isFirstBallThrow(spare, 9, 2)).toBe(true);
     expect(isFirstBallThrow(strikeThenOpen, 9, 2)).toBe(false);
+  });
+});
+
+describe('frameMarks', () => {
+  it('writes strikes, spares and misses the way a scoresheet does', () => {
+    const frames = numberArraysToFrames([[10], [8, 2], [9, 0], [10], [9, 1], [6]]);
+
+    expect(frameMarks(frames)).toBe('X 8/ 9– X 9/ 6');
+  });
+
+  it('lists every ball of the tenth frame', () => {
+    const frames = numberArraysToFrames([...Array.from({ length: 9 }, () => [10]), [10, 9, 1]]);
+
+    expect(frameMarks(frames).split(' ').pop()).toBe('X9/');
+  });
+
+  it('is empty for a game not started', () => {
+    expect(frameMarks(createEmptyFrames())).toBe('');
   });
 });

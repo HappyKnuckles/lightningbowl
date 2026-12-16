@@ -29,6 +29,8 @@ export interface BootOptions {
   seed?: SeedProfileName;
   /** Extra localStorage entries merged on top of the seed (drafts, prefs, …). */
   extraLocal?: Record<string, string>;
+  /** Extra Ionic Storage entries added to the seed (e.g. a bigger arsenal). */
+  extraIdb?: [string, unknown][];
   /**
    * Mock a network-backed library API with a fixed fixture so its page is
    * deterministic offline. Omit to leave the live API in place (the default).
@@ -63,6 +65,7 @@ export class AppHarness {
 
     const bundle = getSeedBundle(opts.seed ?? 'rich');
     if (opts.extraLocal) bundle.local = { ...bundle.local, ...opts.extraLocal };
+    if (opts.extraIdb) bundle.idb = [...bundle.idb, ...opts.extraIdb];
     await applySeed(page, bundle);
 
     await this.gotoWithBoot(`${baseURL}${route}`);

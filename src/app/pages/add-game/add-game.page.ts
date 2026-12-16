@@ -66,6 +66,7 @@ import { GameComponent } from 'src/app/shared/components/game/game.component';
 import { PinInputComponent, ThrowConfirmedEvent } from 'src/app/shared/components/pin-input/pin-input.component';
 import { StatDisplayComponent } from 'src/app/shared/components/stat-display/stat-display.component';
 import { StatPinLeaveComponent } from 'src/app/shared/components/stat-pin-leave/stat-pin-leave.component';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface GameVm {
   ballSelectorId: string;
@@ -317,7 +318,7 @@ export class AddGamePage implements OnInit {
   async ngOnInit(): Promise<void> {
     this.loadPinInputMode();
     await this.checkAndRestoreDraft();
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
     this.focusCurrentThrowCell();
   }
 

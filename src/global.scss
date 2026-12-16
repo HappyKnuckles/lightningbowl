@@ -416,3 +416,11 @@ ion-segment {
   --background: var(--ion-color-dark);
   --background: #252525;
 }
+
+.ball-modal {
+  --width: fit-content;
+  --min-width: 250px;
+  --height: fit-content;
+  --max-height: min(343px, 100% - 64px - var(--ion-safe-area-top, 0px) - var(--ion-safe-area-bottom, 0px));
+  --border-radius: 13px;
+}

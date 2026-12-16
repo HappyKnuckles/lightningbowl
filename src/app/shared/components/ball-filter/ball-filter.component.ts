@@ -30,6 +30,7 @@ import { BallFilterService } from 'src/app/core/services/ball-filter/ball-filter
 import { BallService } from 'src/app/core/services/ball/ball.service';
 import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 @Component({
   selector: 'app-ball-filter',
@@ -89,7 +90,7 @@ export class BallFilterComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   cancel(): Promise<boolean> {

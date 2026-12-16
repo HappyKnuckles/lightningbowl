@@ -15,6 +15,7 @@ import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert
 import { BallSelectComponent } from '../ball-select/ball-select.component';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 export interface ThrowConfirmedEvent {
   pinsKnockedDown: number[];
@@ -75,6 +76,8 @@ export class PinInputComponent {
   readonly isAddBallModalOpen = signal(false);
   enterAnimation = alertEnterAnimation;
   leaveAnimation = alertLeaveAnimation;
+  /** So the all-balls picker opens as a card like everywhere else, not full screen (#766). */
+  readonly presentingElement = getPresentingElement();
 
   /** Current ThrowBall as the selection list BallSelectComponent takes */
   readonly selectedBalls = computed<ThrowBall[]>(() => {

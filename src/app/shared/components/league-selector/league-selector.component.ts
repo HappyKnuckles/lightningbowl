@@ -27,6 +27,7 @@ import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-leagu
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { AppFacade } from 'src/app/core/stores/app.facade';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 @Component({
   selector: 'app-league-selector',
@@ -79,7 +80,7 @@ export class LeagueSelectorComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   availableLeagues = computed(() => {

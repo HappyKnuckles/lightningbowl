@@ -190,4 +190,21 @@ test.describe('add game — details', () => {
 
     await expect(line.locator('.details-note')).toBeVisible();
   });
+
+  test("in a series, each game's line opens that game's sheet", async ({ app }) => {
+    await app.boot('/tabs/add');
+    await new AddGamePage(app.page).selectMode('3-Series');
+    await app.active().locator('ion-segment-button', { hasText: 'Game 2' }).click();
+
+    const lines = app.active().locator('.details-line');
+    await lines.nth(1).click();
+    const open = app.page.locator('ion-modal.details-modal.show-modal');
+    await expect(open).toHaveCount(1);
+    await open.locator('ion-textarea textarea').fill('second game');
+    await open.locator('.details-done').click();
+    await expect(open).toHaveCount(0);
+
+    await expect(lines.nth(1).locator('.details-note')).toBeVisible();
+    await expect(lines.nth(0).locator('.details-note')).toHaveCount(0);
+  });
 });

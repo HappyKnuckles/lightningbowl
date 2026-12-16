@@ -134,7 +134,7 @@
 @if (showMetadata() && currentGame()) {
   <!-- League and pattern on the left, the ball on the right; tapping it opens all the details in a sheet. -->
   @let line = detailsLine();
-  <ion-item class="details-line" button [detail]="false" lines="none" id="details-modal">
+  <ion-item class="details-line" button [detail]="false" lines="none" [id]="detailsTriggerId">
     <ion-label>
       <span class="details-title">{{ line.league }}</span>
       <span class="details-pattern" [class.empty]="!line.pattern">{{ line.pattern ?? "No pattern" }}</span>
@@ -160,7 +160,7 @@
   -->
   <ion-modal
     class="details-modal"
-    trigger="details-modal"
+    [trigger]="detailsTriggerId"
     #detailsModal
     [keepContentsMounted]="true"
     [initialBreakpoint]="1"

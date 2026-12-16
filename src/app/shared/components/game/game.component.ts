@@ -11,7 +11,6 @@ import {
   inject,
   input,
   output,
-  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
@@ -91,6 +90,9 @@ interface FrameView {
   showScore: boolean;
   showZeroPlaceholder: boolean;
 }
+
+/** Counts game components, so each one's details line has its own trigger id. */
+let detailsTriggerCount = 0;
 
 @Component({
   selector: 'app-game',
@@ -323,6 +325,8 @@ export class GameComponent implements OnInit {
 
   private keyboardToolbar = inject(KeyboardToolbarService);
   readonly toolbarState = this.keyboardToolbar.state;
+  /** A series renders one game component per game; a shared id would hook every sheet onto the first line. */
+  readonly detailsTriggerId = `game-details-${++detailsTriggerCount}`;
   private localFrameIndex = 0;
   private localThrowIndex = 0;
 

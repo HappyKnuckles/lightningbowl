@@ -26,12 +26,7 @@
   }
 
   .clear-btn {
-    --padding-start: 0;
-    --padding-end: 0;
-    --border-radius: 50%;
-
     flex: none;
-    width: 44px;
     --background: var(--ion-color-step-150, #262626);
     --color: var(--ion-text-color);
   }

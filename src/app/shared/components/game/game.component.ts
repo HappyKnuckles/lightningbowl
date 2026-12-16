@@ -300,15 +300,13 @@ export class GameComponent implements OnInit {
   );
 
   /**
-   * The details item under the grid: the league (or practice / regular game) on top, the pattern below
-   * it, and the ball on the right with "+N" for more balls. Empty parts are null, shown as prompts.
+   * The details selector under the grid.
    */
   detailsLine = computed(() => {
     const game = this.currentGame();
     const balls = this.isThrowTracking() ? this.throwBallSummary().balls.map((ball) => ball.label) : getGameBallLabels(game);
     return {
-      // A game without a league is practice.
-      title: game.league || 'Practice',
+      league: game.league || 'Practice',
       pattern: this.patternsText() || null,
       ball: balls[0] ?? null,
       moreBalls: Math.max(balls.length - 1, 0),
@@ -324,8 +322,6 @@ export class GameComponent implements OnInit {
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
 
   private keyboardToolbar = inject(KeyboardToolbarService);
-  /** Whether the details sheet is up. */
-  readonly detailsOpen = signal(false);
   readonly toolbarState = this.keyboardToolbar.state;
   private localFrameIndex = 0;
   private localThrowIndex = 0;
@@ -349,13 +345,6 @@ export class GameComponent implements OnInit {
     this.presentingElement = document.querySelector('.ion-page')!;
   }
 
-  openDetails(): void {
-    this.detailsOpen.set(true);
-  }
-
-  closeDetails(): void {
-    this.detailsOpen.set(false);
-  }
 
   // PIN INPUT MODE - PASS-THROUGH HANDLERS
   onPinThrowConfirmed(event: ThrowConfirmedEvent): void {

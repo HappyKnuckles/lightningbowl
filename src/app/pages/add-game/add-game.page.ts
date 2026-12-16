@@ -667,6 +667,7 @@ export class AddGamePage implements OnInit {
     });
     await actionSheet.present();
   }
+  
   /** A single game clears straight away; a series asks whether to clear the game on screen or all of them. */
   async onClearClick(): Promise<void> {
     if (this.selectedMode() === SeriesMode.Single) {

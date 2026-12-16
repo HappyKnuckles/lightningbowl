@@ -105,9 +105,8 @@
   <ion-footer class="ion-no-border score-actions">
     <ion-toolbar>
       <div class="action-bar">
-        <!-- Clearing is the rare action, so it's a small round button and Save gets the width. -->
         <ion-button class="clear-btn" aria-label="Clear" (click)="onClearClick()">
-          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+          Clear Score
         </ion-button>
         <ion-button class="save-btn" (click)="calculateScore()">{{ saveLabel() }}</ion-button>
       </div>

@@ -29,7 +29,6 @@
     <ion-content>
       <ion-list>
         @if (isAddPage() && !searchTerm().trim()) {
-          <!-- A game without a league is practice. -->
           <ion-item button [detail]="false" (click)="onLeagueTap('')">
             <ion-label>Practice</ion-label>
             @if (selectedLeague() === "") {

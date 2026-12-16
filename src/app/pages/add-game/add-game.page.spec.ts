@@ -202,13 +202,21 @@ describe('AddGamePage', () => {
   });
 
   describe('bottom bar', () => {
-    it('saves a single game, and a series with its total', () => {
+    it('saves a single game or a series', () => {
       expect(component.saveLabel()).toBe('Save game');
 
       component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
-      component.totalScores.set([100, 90, 80, ...Array(16).fill(0)]);
 
-      expect(component.saveLabel()).toBe('Save series · 270');
+      expect(component.saveLabel()).toBe('Save series');
+    });
+
+    it("sums the series' games for its score and max line", () => {
+      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+      component.totalScores.set([100, 90, 80, ...Array(16).fill(0)]);
+      component.maxScores.set([100, 245, 300, ...Array(16).fill(300)]);
+
+      expect(component.seriesCurrentScore()).toBe(270);
+      expect(component.seriesMaxscore()).toBe(645);
     });
 
     it('clears a single game straight away', async () => {

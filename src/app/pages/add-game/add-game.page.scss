@@ -14,6 +14,25 @@
   --padding-bottom: 8px;
 }
 
+.series-line {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4px 8px;
+  color: var(--ion-color-medium);
+  font-size: 0.875rem;
+
+  .series-stat {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  strong {
+    color: var(--ion-text-color);
+    font-size: 1rem;
+  }
+}
+
 .action-bar {
   display: flex;
   gap: 12px;

@@ -168,8 +168,9 @@ export class AddGamePage implements OnInit {
     return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.totalScores()[idx], 0);
   });
 
-  /** The Save button carries the series total, so the series needs no score line of its own. */
-  saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : `Save series · ${this.seriesCurrentScore()}`));
+  /** The most the series can still reach, shown next to its score above the Save button. */
+  seriesMaxscore = computed(() => this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0));
+  saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : 'Save series'));
 
   // View Children & DOM References
   @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
@@ -667,7 +668,7 @@ export class AddGamePage implements OnInit {
     });
     await actionSheet.present();
   }
-  
+
   /** A single game clears straight away; a series asks whether to clear the game on screen or all of them. */
   async onClearClick(): Promise<void> {
     if (this.selectedMode() === SeriesMode.Single) {

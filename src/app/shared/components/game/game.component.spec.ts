@@ -89,7 +89,7 @@ describe('GameComponent', () => {
 
   describe('details line', () => {
     it('reads practice without a league and leaves the rest empty while nothing is set', () => {
-      expect(component.detailsLine()).toEqual({ title: 'Practice', pattern: null, ball: null, moreBalls: 0, hasNote: false });
+      expect(component.detailsLine()).toEqual({ league: 'Practice', pattern: null, ball: null, moreBalls: 0, hasNote: false });
     });
 
     it('shows league, pattern, the first ball with a count of the rest, and whether there is a note', () => {
@@ -103,7 +103,7 @@ describe('GameComponent', () => {
         }),
       );
 
-      expect(component.detailsLine()).toEqual({ title: 'Monday Night', pattern: 'Kegel Navigation', ball: 'Phaze II', moreBalls: 1, hasNote: true });
+      expect(component.detailsLine()).toEqual({ league: 'Monday Night', pattern: 'Kegel Navigation', ball: 'Phaze II', moreBalls: 1, hasNote: true });
     });
 
     it('ignores a blank note', () => {
@@ -114,12 +114,10 @@ describe('GameComponent', () => {
   });
 
   describe('details sheet', () => {
-    it('opens from the line and closes again', () => {
-      component.openDetails();
-      expect(component.detailsOpen()).toBe(true);
+    it('gets a trigger id of its own, so every game in a series opens its own sheet', () => {
+      const other = TestBed.createComponent(GameComponent).componentInstance;
 
-      component.closeDetails();
-      expect(component.detailsOpen()).toBe(false);
+      expect(other.detailsTriggerId).not.toBe(component.detailsTriggerId);
     });
   });
 

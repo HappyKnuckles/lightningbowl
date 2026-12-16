@@ -104,10 +104,21 @@
 @if (!showScoreToolbar) {
   <ion-footer class="ion-no-border score-actions">
     <ion-toolbar>
+      @if (selectedMode() !== "Single") {
+        <!-- The series' score and the most it can still reach, always in view next to Save. -->
+        <div class="series-line">
+          <div class="series-stat">
+            <span>Series</span>
+            <strong>{{ seriesCurrentScore() }}</strong>
+          </div>
+          <div class="series-stat">
+            <span>Max</span>
+            <strong>{{ seriesMaxscore() }}</strong>
+          </div>
+        </div>
+      }
       <div class="action-bar">
-        <ion-button class="clear-btn" aria-label="Clear" (click)="onClearClick()">
-          Clear Score
-        </ion-button>
+        <ion-button class="clear-btn" (click)="onClearClick()">Clear Score</ion-button>
         <ion-button class="save-btn" (click)="calculateScore()">{{ saveLabel() }}</ion-button>
       </div>
     </ion-toolbar>

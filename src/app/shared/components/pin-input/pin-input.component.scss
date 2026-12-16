@@ -1,4 +1,5 @@
 .pin-input-container {
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -63,14 +64,6 @@
   object-fit: cover;
 }
 
-.ball-modal {
-  --width: fit-content;
-  --min-width: 250px;
-  --height: fit-content;
-  --border-radius: 13px;
-  --max-height: auto;
-}
-
 .rack-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -99,8 +92,8 @@
 .pin-body {
   position: relative;
   display: block;
-  width: 36px;
-  height: 58px;
+  width: 41px;
+  height: 67px;
 
   // Tips around its middle, so it stays clear of the pins next to it.
   transform-origin: 50% 55%;
@@ -109,8 +102,8 @@
 
 .pin-shape {
   display: block;
-  width: 36px;
-  height: 58px;
+  width: 41px;
+  height: 67px;
 
   // The outline is drawn half outside the path.
   overflow: visible;
@@ -125,7 +118,7 @@
 
 .pin-number {
   position: absolute;
-  top: 30px;
+  top: 35px;
   left: 0;
   right: 0;
   line-height: 20px;
@@ -136,9 +129,9 @@
 }
 
 .pin {
-  width: 44px;
+  width: 50px;
   min-height: 0;
-  height: 60px;
+  height: 69px;
   --padding-top: 0;
   --padding-bottom: 0;
   --padding-start: 0;
@@ -148,7 +141,7 @@
   --background-hover: transparent;
   --box-shadow: none;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: 1rem;
   margin: 0;
 
   // A tipped-over pin reaches past the button's edges. Ionic's inner button hides overflow and sets
@@ -297,5 +290,36 @@
     color: var(--ion-color-danger);
     font-weight: 700;
     opacity: 1;
+  }
+}
+
+/*
+ * The back row is 236px wide and the 44px buttons beside it need air, so a narrow deck (the
+ * history edit card, a 360px phone) first lets the deck into the container's side padding and
+ * closes the pin gaps up, and only a still narrower one scales the pins down. Without this the
+ * ball button sits on pin 10. `zoom` shrinks the layout box too, unlike a transform.
+ * Kept at the end of the file: the plain `.throw-row` width above would otherwise win.
+ */
+@container (width < 348px) {
+  .pin-deck,
+  .throw-row {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+  }
+
+  .pin-row {
+    gap: 8px;
+  }
+}
+
+@container (width < 304px) {
+  .pin-row {
+    zoom: 0.88;
+  }
+}
+
+@container (width < 277px) {
+  .pin-row {
+    zoom: 0.8;
   }
 }

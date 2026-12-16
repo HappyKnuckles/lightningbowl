@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { GitHubIssue } from '../../models/github-issue.model';
+import { GitHubRelease } from '../../models/github-release.model';
 
 @Injectable({
   providedIn: 'root',
@@ -33,6 +34,19 @@ export class GitHubService {
       return response.filter((issue) => !issue.pull_request);
     } catch (error) {
       console.error('Error fetching GitHub issues:', error);
+      return [];
+    }
+  }
+
+  /** The latest releases, newest first, with their notes rendered to HTML; empty when GitHub can't be reached. */
+  async getReleases(perPage = 10): Promise<GitHubRelease[]> {
+    try {
+      const url = `${this.baseUrl}/repos/${this.repoOwner}/${this.repoName}/releases`;
+      return await firstValueFrom(
+        this.http.get<GitHubRelease[]>(url, { params: { per_page: perPage }, headers: { Accept: 'application/vnd.github.html+json' } }),
+      );
+    } catch (error) {
+      console.error('Error fetching GitHub releases:', error);
       return [];
     }
   }

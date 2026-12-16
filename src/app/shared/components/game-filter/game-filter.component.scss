@@ -9,14 +9,6 @@ ion-modal {
   }
 }
 
-.ball-modal {
-  --width: fit-content;
-  --min-width: 250px;
-  --height: fit-content;
-  --border-radius: 13px;
-  --max-height: auto;
-}
-
 .ball-selector::part(detail-icon) {
   opacity: 1;
   color: var(--ion-color-step-650, var(--ion-text-color-step-350, #595959));

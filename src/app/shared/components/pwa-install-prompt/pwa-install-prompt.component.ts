@@ -17,6 +17,7 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { close, flash, wifiOutline, notifications, phonePortrait, download, shareOutline, checkmark, add, checkmarkCircle } from 'ionicons/icons';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 @Component({
   selector: 'app-pwa-install-prompt',
@@ -134,7 +135,7 @@ export class PwaInstallPromptComponent implements OnInit {
 
   ngOnInit(): void {
     this.detectBrowser();
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   private detectBrowser(): void {

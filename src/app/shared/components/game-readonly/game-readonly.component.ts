@@ -1,7 +1,5 @@
 import { Component, ElementRef, ViewChild, computed, inject, input } from '@angular/core';
-import { IonCol, IonGrid, IonIcon, IonRow } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { bowlingBallOutline } from 'ionicons/icons';
+import { IonCol, IonGrid, IonRow } from '@ionic/angular';
 import { PinDeckComponent } from '../pin-deck/pin-deck.component';
 import { Game, ThrowBall } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
@@ -15,7 +13,6 @@ interface ReadonlyThrowVm {
   isSplit: boolean;
   pinShow: boolean;
   pinPins: number[];
-  hasBall: boolean;
   ballThumb: string | undefined;
   ballLabel: string;
 }
@@ -33,7 +30,7 @@ interface ReadonlyFrameVm {
   selector: 'app-game-readonly',
   templateUrl: './game-readonly.component.html',
   styleUrls: ['./game-readonly.component.scss'],
-  imports: [IonGrid, IonRow, IonCol, IonIcon, PinDeckComponent],
+  imports: [IonGrid, IonRow, IonCol, PinDeckComponent],
 })
 export class GameReadonlyComponent {
   readonly game = input.required<Game>();
@@ -42,10 +39,6 @@ export class GameReadonlyComponent {
   private ballsStore = inject(BallsStore);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   @ViewChild('captureRoot') private captureRoot?: ElementRef<HTMLElement>;
-
-  constructor() {
-    addIcons({ bowlingBallOutline });
-  }
 
   /** Element the share service should rasterize. */
   get captureElement(): HTMLElement {
@@ -99,7 +92,6 @@ export class GameReadonlyComponent {
           isSplit: frame?.throws?.[throwIndex]?.isSplit ?? false,
           pinShow,
           pinPins: frame?.throws?.[throwIndex]?.pinsLeftStanding ?? [],
-          hasBall: !!ball,
           ballThumb: ball ? resolveThumb(ball) : undefined,
           ballLabel: formatThrowBall(ball),
         };

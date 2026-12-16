@@ -68,7 +68,7 @@
           [spareDisabled]="toolbarDisabledState.spareDisabled"
           [maxScore]="vm.maxScore"
           [isPinInputMode]="isPinInputMode()"
-          [hidePinInput]="sheetPinInput"
+          [hidePinInput]="true"
           [highlightCurrentThrow]="!sheetPinInput || pinSheetOpen()"
           [pinsLeftStanding]="vm.pinsLeftStanding"
           [currentFrameIndex]="vm.currentFrameIndex"
@@ -109,6 +109,11 @@
       </ion-segment-content>
     }
   </ion-segment-view>
+  @if (!sheetPinInput && isPinInputMode()) {
+    <div class="inline-deck">
+      <ng-container *ngTemplateOutlet="pinDeck; context: { $implicit: false }"></ng-container>
+    </div>
+  }
 
   @if (selectedMode() === "Single") {
     <ion-grid>
@@ -151,26 +156,7 @@
     [backdropDismiss]="false"
     (willDismiss)="pinSheetOpen.set(false)">
     <ng-template>
-      @let sheetVm = pinSheetVm();
-      <app-pin-input
-        [sheet]="true"
-        [pinsLeftStanding]="sheetVm.pinsLeftStanding"
-        [canStrike]="sheetVm.canStrike"
-        [canSpare]="sheetVm.canSpare"
-        [canUndo]="sheetVm.canUndo"
-        [inputLocked]="sheetVm.inputLocked"
-        [selectHitPins]="settingsStore.pinInputMode()"
-        [showStatsButton]="selectedMode() !== 'Single'"
-        [selectedBall]="sheetVm.selectedBall"
-        [showBallSelector]="sheetVm.showBallSelector"
-        [statsEnabled]="hasLiveStats()"
-        [selectedPins]="pinSheetSelection()"
-        (selectedPinsChange)="onPinSheetSelectionChange($event)"
-        (throwConfirmed)="onPinThrowConfirmed($event, activeSegmentIndex())"
-        (undoRequested)="handlePinUndoRequested(activeSegmentIndex())"
-        (ballSelected)="onSheetBallSelected($event, activeSegmentIndex())"
-        (statsClick)="onSeriesStatsClick()">
-      </app-pin-input>
+      <ng-container *ngTemplateOutlet="pinDeck; context: { $implicit: true }"></ng-container>
     </ng-template>
   </ion-modal>
 }
@@ -204,3 +190,31 @@
     </ion-content>
   </ng-template>
 </ion-modal>
+
+<!--
+  The one pin deck for New Game. On phones it sits in the sheet above; elsewhere it's inline under the
+  games, outside the segments: one deck for the whole series that always enters the throw of the game
+  on screen (pinSheetVm), so switching games doesn't slide it away with the game.
+-->
+<ng-template #pinDeck let-sheet>
+  @let deckVm = pinSheetVm();
+  <app-pin-input
+    [sheet]="sheet"
+    [pinsLeftStanding]="deckVm.pinsLeftStanding"
+    [canStrike]="deckVm.canStrike"
+    [canSpare]="deckVm.canSpare"
+    [canUndo]="deckVm.canUndo"
+    [inputLocked]="deckVm.inputLocked"
+    [selectHitPins]="settingsStore.pinInputMode()"
+    [showStatsButton]="selectedMode() !== 'Single'"
+    [selectedBall]="deckVm.selectedBall"
+    [showBallSelector]="deckVm.showBallSelector"
+    [statsEnabled]="hasLiveStats()"
+    [selectedPins]="pinSheetSelection()"
+    (selectedPinsChange)="onPinSheetSelectionChange($event)"
+    (throwConfirmed)="onPinThrowConfirmed($event, activeSegmentIndex())"
+    (undoRequested)="handlePinUndoRequested(activeSegmentIndex())"
+    (ballSelected)="onSheetBallSelected($event, activeSegmentIndex())"
+    (statsClick)="onSeriesStatsClick()">
+  </app-pin-input>
+</ng-template>

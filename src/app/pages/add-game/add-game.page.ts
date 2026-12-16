@@ -1,4 +1,5 @@
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, HostListener, OnInit, QueryList, signal, untracked, ViewChildren } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ImpactStyle } from '@capacitor/haptics';
 import { ModalController, SegmentCustomEvent, Platform } from '@ionic/angular/lazy';
 import {
@@ -103,6 +104,7 @@ defineCustomElements(window);
   styleUrls: ['add-game.page.scss'],
   providers: [ModalController],
   imports: [
+    NgTemplateOutlet,
     IonHeader,
     IonToolbar,
     IonButton,
@@ -244,7 +246,8 @@ export class AddGamePage implements OnInit {
   readonly #pinSheetDraft = signal<{ key: string; pins: number[] } | undefined>(undefined);
 
   /**
-   * Mobile installed presents the deck as a bottom sheet over the score grid.
+   * Phones present the deck as a bottom sheet over the score grid; bigger screens show the same
+   * deck inline under the games. Either way it's one page-level deck, not one per game.
    */
   readonly sheetPinInput = this.platform.is('mobile');
 

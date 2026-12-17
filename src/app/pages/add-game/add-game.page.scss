@@ -94,3 +94,12 @@
     -webkit-backdrop-filter: saturate(180%) blur(24px);
   }
 }
+
+// Centred under the games, the full width of the page. The deck lays itself out from its own
+// width (container queries), so it has to get the page's width rather than shrink to fit.
+.inline-deck app-pin-input {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}

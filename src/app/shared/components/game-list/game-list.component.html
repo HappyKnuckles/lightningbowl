@@ -166,6 +166,16 @@
               </p>
             }
           </ion-label>
+          @if (balls.thumbs.length) {
+            <span class="ball-thumbs" slot="end" role="img" [attr.aria-label]="balls.text">
+              @for (ball of balls.thumbs; track ball.key) {
+                <img class="ball-thumb" loading="lazy" [src]="ball.src" alt="" (error)="$any($event.target).src = ballPlaceholder" />
+              }
+              @if (balls.moreThumbs) {
+                <span class="ball-thumb more">+{{ balls.moreThumbs }}</span>
+              }
+            </span>
+          }
           <div class="score-badge" slot="end">
             <div class="score-text">
               {{ game.totalScore }}
@@ -186,12 +196,14 @@
               } -->
               @if (balls.names.length > 0) {
                 <ion-item button class="arsenal" [lines]="game.note ? '' : 'none'" (click)="navigateToBallsPage(balls.names)">
-                  @if (balls.thumbnail; as thumb) {
-                    <img class="arsenal-thumb" slot="start" [src]="thumb" [alt]="balls.text + ' thumbnail'" />
-                  } @else {
-                    <ion-icon name="bowling-ball-outline" slot="start"></ion-icon>
-                  }
-                  <ion-text>{{ balls.text }}</ion-text>
+                  <div class="ball-rows">
+                    @for (ball of balls.balls; track ball.key) {
+                      <div class="ball-row">
+                        <img class="ball-thumb" loading="lazy" [src]="ball.src" alt="" (error)="$any($event.target).src = ballPlaceholder" />
+                        <ion-text>{{ ball.label }}</ion-text>
+                      </div>
+                    }
+                  </div>
                 </ion-item>
               }
               @if (game.note) {

@@ -284,7 +284,6 @@
                 [currentThrowIndex]="editService.getFocus(game.gameId)?.throwIndex ?? 0"
                 [game]="editService.getEditedGame(game.gameId)!"
                 [isPinInputMode]="game.isPinMode"
-                [patternModalId]="game.gameId"
                 [pinsLeftStanding]="getPinsLeftStandingForEditedGame(game)"
                 [showMetadata]="false"
                 (pinThrowConfirmed)="onPinThrowConfirmed($event, game)"

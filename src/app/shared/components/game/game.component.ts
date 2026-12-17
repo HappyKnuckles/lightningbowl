@@ -10,19 +10,16 @@ import {
   effect,
   inject,
   input,
-  model,
   output,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AccordionGroupCustomEvent, InputCustomEvent } from '@ionic/angular/lazy';
+import { InputCustomEvent } from '@ionic/angular/lazy';
 import {
   AlertController,
-  IonAccordion,
-  IonAccordionGroup,
-  IonCheckbox,
   IonCol,
   IonGrid,
+  IonIcon,
   IonInput,
   IonItem,
   IonLabel,
@@ -30,9 +27,11 @@ import {
   IonModal,
   IonRow,
   IonTextarea,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronExpandOutline } from 'ionicons/icons';
+import { bowlingBallOutline, chevronExpandOutline, chevronForward, documentTextOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
 import { Ball } from 'src/app/core/models/ball.model';
 import { BallTracking, Frame, Game, ThrowBall } from 'src/app/core/models/game.model';
@@ -96,13 +95,13 @@ interface FrameView {
   providers: [KeyboardToolbarService],
   imports: [
     IonList,
-    IonCheckbox,
     IonItem,
     IonTextarea,
     IonGrid,
     IonRow,
     IonCol,
-      IonInput,
+    IonIcon,
+    IonInput,
     FormsModule,
     LeagueSelectorComponent,
     IonModal,
@@ -111,20 +110,15 @@ interface FrameView {
     BallSelectComponent,
     PinInputComponent,
     PinDeckComponent,
-    IonAccordion,
-    IonAccordionGroup,
+    IonToolbar,
+    IonTitle,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class GameComponent implements OnInit {
-  private static readonly DETAILS_ACCORDION = 'details';
-
   // --- Inputs ---
-  ballSelectorId = input<string>();
   showMetadata = input<boolean>(true);
-  patternModalId = input.required<string>();
   game = input.required<Game>();
-  maxScore = input<number | undefined>(undefined);
   strikeDisabled = input<boolean>(true);
   spareDisabled = input<boolean>(true);
   isPinInputMode = input<boolean>(false);
@@ -146,7 +140,6 @@ export class GameComponent implements OnInit {
   // --- Outputs ---
   throwInput = output<{ frameIndex: number; throwIndex: number; value: string }>();
   leagueChanged = output<string>();
-  isPracticeChanged = output<boolean>();
   patternChanged = output<string[]>();
   noteChanged = output<string>();
   ballsChanged = output<ThrowBall[]>();
@@ -160,15 +153,12 @@ export class GameComponent implements OnInit {
   seriesStatsClick = output<void>();
   showStatsButton = input<boolean>(false);
   statsEnabled = input<boolean>(true);
-  /** Whether "Game Details" is open. Bound two-way by the page so every game in a series shares it. */
-  detailsOpen = model<boolean>(false);
   // Pin mode edit - score cell clicked
   scoreCellClick = output<{ frameIndex: number; throwIndex: number }>();
 
   // --- View Children ---
   @ViewChildren(IonInput) inputs!: QueryList<IonInput>;
   @ViewChild('leagueSelector') leagueSelector!: LeagueSelectorComponent;
-  @ViewChild('checkbox') checkbox!: IonCheckbox;
 
   // --- Computed State ---
   currentGame: Signal<Game> = computed(() => this.game() || createEmptyGame());
@@ -233,7 +223,6 @@ export class GameComponent implements OnInit {
     });
   });
 
-  detailsAccordionValue = computed(() => (this.detailsOpen() ? GameComponent.DETAILS_ACCORDION : undefined));
   ballsText = computed(() => getGameBallLabels(this.currentGame()).join(', '));
 
   /**
@@ -265,7 +254,6 @@ export class GameComponent implements OnInit {
     return true;
   });
 
-
   /** Read-only summary of the balls used per throw: "IQ Tour · 34 throws". */
   throwBallSummary = computed(() => {
     const counts = new Map<string, { label: string; throws: number }>();
@@ -296,6 +284,21 @@ export class GameComponent implements OnInit {
     getThrowBallForPosition(this.game()?.frames ?? [], this.currentFrameIndex(), this.currentThrowIndex(), this.carryOverGames()),
   );
 
+  /**
+   * The details selector under the grid.
+   */
+  detailsLine = computed(() => {
+    const game = this.currentGame();
+    const balls = this.isThrowTracking() ? this.throwBallSummary().balls.map((ball) => ball.label) : getGameBallLabels(game);
+    return {
+      league: game.league || 'Practice',
+      pattern: this.patternsText() || null,
+      ball: balls[0] ?? null,
+      moreBalls: Math.max(balls.length - 1, 0),
+      hasNote: !!game.note?.trim(),
+    };
+  });
+
   // --- Local UI State ---
   enterAnimation = alertEnterAnimation;
   leaveAnimation = alertLeaveAnimation;
@@ -319,17 +322,12 @@ export class GameComponent implements OnInit {
     private typeaheadConfigService: TypeaheadConfigService,
     private alertController: AlertController,
   ) {
-    addIcons({ chevronExpandOutline });
+    addIcons({ bowlingBallOutline, chevronExpandOutline, chevronForward, documentTextOutline });
     effect(() => this.toolbarStateChanged.emit(this.toolbarState()));
   }
 
   async ngOnInit(): Promise<void> {
     this.presentingElement = getPresentingElement();
-  }
-
-  onDetailsToggle(event: AccordionGroupCustomEvent): void {
-    if (event.target !== event.currentTarget) return;
-    this.detailsOpen.set(event.detail.value === GameComponent.DETAILS_ACCORDION);
   }
 
   // PIN INPUT MODE - PASS-THROUGH HANDLERS
@@ -433,9 +431,6 @@ export class GameComponent implements OnInit {
   }
   onNoteChange(note: string) {
     this.noteChanged.emit(note);
-  }
-  onIsPracticeChange(isPractice: boolean) {
-    this.isPracticeChanged.emit(isPractice);
   }
 
   private async saveBallToArsenal(balls: Ball[]): Promise<void> {

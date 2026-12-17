@@ -112,10 +112,13 @@ describe('GameComponent', () => {
 
   describe('details line', () => {
     it('reads practice without a league and leaves the rest empty while nothing is set', () => {
-      expect(component.detailsLine()).toEqual({ league: 'Practice', pattern: null, ball: null, moreBalls: 0, hasNote: false });
+      expect(component.detailsLine()).toEqual({ league: 'Practice', pattern: null, balls: [], ballsLabel: '', moreBalls: 0, hasNote: false });
     });
 
-    it('shows league, pattern, the first ball with a count of the rest, and whether there is a note', () => {
+    it('shows league, pattern, the balls as thumbnails, and whether there is a note', () => {
+      mockBallsStore.knownBalls.mockReturnValueOnce([
+        makeBall({ ball_name: 'Phaze II', core_weight: '', thumbnail_image: 'https://img.test/phaze.png' }),
+      ]);
       fixture.componentRef.setInput(
         'game',
         makeGame({
@@ -126,7 +129,25 @@ describe('GameComponent', () => {
         }),
       );
 
-      expect(component.detailsLine()).toEqual({ league: 'Monday Night', pattern: 'Kegel Navigation', ball: 'Phaze II', moreBalls: 1, hasNote: true });
+      expect(component.detailsLine()).toEqual({
+        league: 'Monday Night',
+        pattern: 'Kegel Navigation',
+        balls: [
+          { label: 'Phaze II', src: 'https://img.test/phaze.png' },
+          { label: 'Hyroad', src: 'assets/svg/ball-placeholder.svg' },
+        ],
+        ballsLabel: 'Phaze II, Hyroad',
+        moreBalls: 0,
+        hasNote: true,
+      });
+    });
+
+    it('stacks five thumbnails and counts the rest', () => {
+      const balls = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => ({ name }));
+      fixture.componentRef.setInput('game', makeGame({ balls }));
+
+      expect(component.detailsLine().balls.map((ball) => ball.label)).toEqual(['A', 'B', 'C', 'D', 'E']);
+      expect(component.detailsLine().moreBalls).toBe(2);
     });
 
     it('ignores a blank note', () => {

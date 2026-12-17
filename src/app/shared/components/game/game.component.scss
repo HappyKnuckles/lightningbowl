@@ -75,9 +75,7 @@
   .details-title,
   .details-pattern {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .details-title {
@@ -94,19 +92,38 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    max-width: 45%;
     margin-inline-start: 12px;
     font-size: 0.875rem;
   }
 
-  .details-ball {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .details-balls {
+    display: flex;
+    align-items: center;
+
+    img,
+    .details-more {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--ion-color-step-150, #262626);
+      box-shadow: 0 0 0 2px var(--ion-item-background, var(--ion-background-color));
+    }
+
+    img {
+      object-fit: cover;
+    }
+
+    > * + * {
+      margin-left: -12px;
+    }
   }
 
   .details-more {
-    color: var(--ion-color-medium);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
   }
 
   .details-ball-icon,

@@ -226,6 +226,26 @@ test.describe('add game — details', () => {
     await expect(line.locator('.details-note')).toBeVisible();
   });
 
+  test('shows the picked balls as a stack of thumbnails', async ({ app }) => {
+    await app.boot('/tabs/add', { seed: 'rich' });
+    const line = app.active().locator('.details-line');
+    await line.click();
+    const sheet = app.page.locator('ion-modal.details-modal');
+    await sheet.locator('ion-item.ball-selector').click();
+
+    const picker = app.page.locator('ion-modal.show-modal').last();
+    const checkboxes = picker.locator('ion-item ion-checkbox');
+    await checkboxes.first().waitFor({ state: 'visible' });
+    for (let i = 0; i < 5; i++) await checkboxes.nth(i).click();
+    await picker.locator('ion-button', { hasText: 'OK' }).click();
+    await settle(app.page, 400);
+    await app.page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+
+    await expect(line.locator('.details-balls img')).toHaveCount(5);
+    await expect(line.locator('.details-ball')).toHaveCount(0);
+  });
+
   test("in a series, each game's line opens that game's sheet", async ({ app }) => {
     await app.boot('/tabs/add');
     await new AddGamePage(app.page).selectMode('3-Series');

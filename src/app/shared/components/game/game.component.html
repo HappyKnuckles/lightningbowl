@@ -51,9 +51,6 @@
             @if (frame.showScore) {
               {{ frame.score }}
             }
-            @if (frame.isTenth && !isGameComplete() && maxScore() !== undefined) {
-              <span style="color: var(--ion-color-secondary)"> ({{ maxScore() }}) </span>
-            }
           </ion-col>
           @if (frame.showZeroPlaceholder) {
             <ion-col class="middle count" style="color: var(--ion-color-quartiary)">0</ion-col>
@@ -117,9 +114,6 @@
           <ion-col class="middle count">
             @if (frame.showScore) {
               {{ frame.score }}
-            }
-            @if (frame.isTenth && !isGameComplete() && maxScore() !== undefined) {
-              <span style="color: var(--ion-color-secondary)"> ({{ maxScore() }}) </span>
             }
           </ion-col>
           @if (frame.showZeroPlaceholder) {

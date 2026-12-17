@@ -75,7 +75,6 @@ interface GameVm {
   game: Game;
   inputLocked: boolean;
   isGameComplete: boolean;
-  maxScore: number;
   patternModalId: string;
   pinsLeftStanding: number[];
   segment: string;
@@ -168,8 +167,27 @@ export class AddGamePage implements OnInit {
     return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.totalScores()[idx], 0);
   });
 
-  /** The most the series can still reach, shown next to its score above the Save button. */
+  /** The most the series can still reach. */
   seriesMaxscore = computed(() => this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0));
+  /**
+   * The bars above Clear and Save: the open game, plus the series when there is one. Each runs to a
+   * perfect score (300 per game); `reachable` is the most it can still get, and `max` repeats it as a
+   * number until the game or series is finished (then it equals the score).
+   */
+  scoreBars = computed(() => {
+    const index = this.activeSegmentIndex();
+    const bar = (label: string, score: number, reachable: number, full: number) => ({
+      label,
+      score,
+      reachable,
+      full,
+      max: reachable === score ? null : reachable,
+    });
+    const gameScore = this.totalScores()[index] ?? 0;
+    const game = bar(this.selectedMode() === SeriesMode.Single ? 'Game' : `Game ${index + 1}`, gameScore, this.maxScores()[index] ?? gameScore, 300);
+    if (this.selectedMode() === SeriesMode.Single) return [game];
+    return [game, bar('Series', this.seriesCurrentScore(), this.seriesMaxscore(), 300 * this.getActiveTrackIndexes().length)];
+  });
   saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : 'Save series'));
 
   // View Children & DOM References
@@ -206,7 +224,6 @@ export class AddGamePage implements OnInit {
     this.segments().map((segment, index) => ({
       segment,
       game: this.games()[index],
-      maxScore: this.maxScores()[index],
       patternModalId: index.toString(),
       ballSelectorId: 'modal-ball-selector' + index,
       pinsLeftStanding: this.getPinsLeftStanding(index),

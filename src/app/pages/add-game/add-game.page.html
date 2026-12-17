@@ -66,7 +66,6 @@
           [game]="vm.game"
           [strikeDisabled]="toolbarDisabledState.strikeDisabled"
           [spareDisabled]="toolbarDisabledState.spareDisabled"
-          [maxScore]="vm.maxScore"
           [isPinInputMode]="isPinInputMode()"
           [hidePinInput]="sheetPinInput"
           [highlightCurrentThrow]="!sheetPinInput || pinSheetOpen()"
@@ -104,19 +103,32 @@
 @if (!showScoreToolbar) {
   <ion-footer class="ion-no-border score-actions">
     <ion-toolbar>
-      @if (selectedMode() !== "Single") {
-        <!-- The series' score and the most it can still reach, always in view next to Save. -->
-        <div class="series-line">
-          <div class="series-stat">
-            <span>Series</span>
-            <strong>{{ seriesCurrentScore() }}</strong>
+
+      <div class="score-bars">
+        @for (bar of scoreBars(); track bar.label) {
+          <div class="score-bar">
+            <div class="score-bar-head">
+              <span>
+                {{ bar.label }}
+                <strong>{{ bar.score }}</strong>
+              </span>
+              @if (bar.max !== null) {
+                <span>max {{ bar.max }}</span>
+              }
+            </div>
+            <div
+              class="score-bar-track"
+              role="meter"
+              [attr.aria-label]="bar.label"
+              aria-valuemin="0"
+              [attr.aria-valuemax]="bar.full"
+              [attr.aria-valuenow]="bar.score">
+              <div class="score-bar-reachable" [style.width.%]="(bar.reachable / bar.full) * 100"></div>
+              <div class="score-bar-fill" [style.width.%]="(bar.score / bar.full) * 100"></div>
+            </div>
           </div>
-          <div class="series-stat">
-            <span>Max</span>
-            <strong>{{ seriesMaxscore() }}</strong>
-          </div>
-        </div>
-      }
+        }
+      </div>
       <div class="action-bar">
         <ion-button class="clear-btn" (click)="onClearClick()">Clear Score</ion-button>
         <ion-button class="save-btn" (click)="calculateScore()">{{ saveLabel() }}</ion-button>

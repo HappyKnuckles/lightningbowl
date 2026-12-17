@@ -103,10 +103,7 @@
 @if (!showScoreToolbar) {
   <ion-footer class="ion-no-border score-actions">
     <ion-toolbar>
-      <!--
-        Score bars: the open game, and in a series the series too. Filled is what's scored, grey what's still
-        reachable, the rest of the track out of reach. The max goes once a game or the series is finished.
-      -->
+
       <div class="score-bars">
         @for (bar of scoreBars(); track bar.label) {
           <div class="score-bar">

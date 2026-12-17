@@ -167,9 +167,11 @@ test.describe('add game — series mode', () => {
 
     await new AddGamePage(app.page).selectMode('3-Series');
 
-    // One segment tab per game in the series, the series score and max, and the series save action.
+    // One segment tab per game in the series, a score bar for the open game and the series, and the series save action.
     await expect(app.active().locator('ion-segment-button')).toHaveCount(3);
-    await expect(app.active().locator('ion-footer .series-line')).toHaveText(/Series\s*0\s*Max\s*900/);
+    const bars = app.active().locator('ion-footer .score-bar-head');
+    await expect(bars.nth(0)).toHaveText(/Game 1\s*0\s*max 300/);
+    await expect(bars.nth(1)).toHaveText(/Series\s*0\s*max 900/);
     await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
   });
 });

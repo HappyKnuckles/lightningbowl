@@ -14,23 +14,50 @@
   --padding-bottom: 8px;
 }
 
-.series-line {
+.score-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px 8px;
+}
+
+.score-bar-head {
   display: flex;
   justify-content: space-between;
-  padding: 0 4px 8px;
+  align-items: baseline;
+  margin-bottom: 4px;
   color: var(--ion-color-medium);
-  font-size: 0.875rem;
-
-  .series-stat {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-  }
+  font-size: 0.75rem;
 
   strong {
+    margin-left: 4px;
     color: var(--ion-text-color);
-    font-size: 1rem;
+    font-size: 0.875rem;
   }
+}
+
+// The track is a perfect score; grey is what's still reachable, the fill what's scored.
+.score-bar-track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ion-color-step-150, #262626);
+}
+
+.score-bar-reachable,
+.score-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+}
+
+.score-bar-reachable {
+  background: var(--ion-color-step-300, #4d4d4d);
+}
+
+.score-bar-fill {
+  background: var(--ion-color-secondary);
 }
 
 .action-bar {

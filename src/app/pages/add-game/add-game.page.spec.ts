@@ -210,13 +210,42 @@ describe('AddGamePage', () => {
       expect(component.saveLabel()).toBe('Save series');
     });
 
-    it("sums the series' games for its score and max line", () => {
+    it("sums the series' games for its score and max", () => {
       component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
       component.totalScores.set([100, 90, 80, ...Array(16).fill(0)]);
       component.maxScores.set([100, 245, 300, ...Array(16).fill(300)]);
 
       expect(component.seriesCurrentScore()).toBe(270);
       expect(component.seriesMaxscore()).toBe(645);
+    });
+  });
+
+  describe('score bars', () => {
+    it('a single game has one bar out of 300, with its max while it can still change', () => {
+      component.totalScores.set([117, ...Array(18).fill(0)]);
+      component.maxScores.set([249, ...Array(18).fill(300)]);
+
+      expect(component.scoreBars()).toEqual([{ label: 'Game', score: 117, reachable: 249, full: 300, max: 249 }]);
+    });
+
+    it('drops the max once the game is finished', () => {
+      component.totalScores.set([213, ...Array(18).fill(0)]);
+      component.maxScores.set([213, ...Array(18).fill(300)]);
+
+      expect(component.scoreBars()[0].max).toBeNull();
+    });
+
+    it('a series has a bar for the open game and one for the series, out of 300 per game', () => {
+      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+      component.segments.set(['Game 1', 'Game 2', 'Game 3']);
+      component.selectedSegment.set('Game 2');
+      component.totalScores.set([184, 77, 0, ...Array(16).fill(0)]);
+      component.maxScores.set([184, 247, 300, ...Array(16).fill(300)]);
+
+      expect(component.scoreBars()).toEqual([
+        { label: 'Game 2', score: 77, reachable: 247, full: 300, max: 247 },
+        { label: 'Series', score: 261, reachable: 731, full: 900, max: 731 },
+      ]);
     });
 
     it('clears a single game straight away', async () => {

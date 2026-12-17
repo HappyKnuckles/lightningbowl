@@ -53,7 +53,6 @@ import {
   getGameBallLabels,
   getThrowBallForPosition,
   getThrowBallKey,
-  hasThrowLevelBalls,
   resolveBallTracking,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { createEmptyGame, getThrowValue } from 'src/app/core/utils/game-utils/frame.utils';
@@ -66,6 +65,7 @@ import { PinInputComponent, ThrowConfirmedEvent } from '../pin-input/pin-input.c
 import { formatThrowDisplay } from 'src/app/core/utils/game-utils/score-input.utils';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface ThrowCellView {
   value: number | undefined;
@@ -74,7 +74,6 @@ interface ThrowCellView {
   pinsStanding: number[];
   showPinDeck: boolean;
   disabled: boolean;
-  hasBall: boolean;
   ballThumb: string | undefined;
   ballLabel: string;
 }
@@ -203,7 +202,6 @@ export class GameComponent implements OnInit {
           pinsStanding: frame?.throws?.[throwIndex]?.pinsLeftStanding ?? [],
           showPinDeck: value !== undefined && (throwIndex !== 1 || isTenth || first !== 10),
           disabled: (throwIndex === 1 && !isTenth && first === 10) || (throwIndex === 2 && first !== 10 && (first ?? 0) + (second ?? 0) !== 10),
-          hasBall: !!ball,
           ballThumb: ball ? resolveThumb(ball) : undefined,
           ballLabel: formatThrowBall(ball),
         };
@@ -255,11 +253,6 @@ export class GameComponent implements OnInit {
     }
     return true;
   });
-
-  /**
-   * Whether the deck row keeps room for the per-throw ball indicator.
-   */
-  reservesBallSlot = computed(() => this.isThrowTracking() || hasThrowLevelBalls(this.game()?.frames ?? []));
 
   /** Read-only summary of the balls used per throw: "IQ Tour · 34 throws". */
   throwBallSummary = computed(() => {
@@ -334,9 +327,8 @@ export class GameComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    this.presentingElement = document.querySelector('.ion-page')!;
+    this.presentingElement = getPresentingElement();
   }
-
 
   // PIN INPUT MODE - PASS-THROUGH HANDLERS
   onPinThrowConfirmed(event: ThrowConfirmedEvent): void {

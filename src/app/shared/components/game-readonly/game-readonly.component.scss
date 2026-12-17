@@ -1,5 +1,5 @@
 .input-col {
-  .cell {
+  .throw {
     color: var(--ion-input-color);
     text-align: center;
     background-color: var(--ion-color-secondary);
@@ -13,25 +13,32 @@
   }
 }
 
-.grid-container.reserve-ball-slot .pin-deck-row {
-  min-height: 42px;
-}
-
 .pin-deck-row .input-col {
   flex-direction: column;
   justify-content: flex-start;
+}
 
-  .throw-ball-thumb {
+// A badge on a frame's last throw reaches over the frame's edge; the frame cuts off what would sit on
+// the black between frames.
+.grid-container ion-grid {
+  overflow: hidden;
+}
+
+// The ball thrown sits on the throw's corner instead of in a row of its own under the rack.
+.input-col {
+  position: relative;
+
+  .throw-ball-badge {
+    position: absolute;
+
+    // Pulled out over the corner only as far as the throw's own margin, so it stays inside the frame.
+    right: -2px;
+    bottom: -4px;
+    z-index: 3;
     width: 12px;
     height: 12px;
     border-radius: 50%;
     object-fit: cover;
-    margin-top: 8px;
-  }
-
-  .throw-ball-fallback-icon {
-    color: var(--ion-color-medium);
-    font-size: 12px;
-    border: none;
+    box-shadow: 0 0 0 2px var(--ion-color-quartiary);
   }
 }

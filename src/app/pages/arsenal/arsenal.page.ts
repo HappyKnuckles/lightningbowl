@@ -83,6 +83,7 @@ import { GenericTypeaheadComponent } from 'src/app/shared/components/generic-typ
 import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
 import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 @Component({
   selector: 'app-arsenal',
@@ -237,7 +238,7 @@ export class ArsenalPage implements OnInit {
   }
 
   ngOnInit() {
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   private generateBallDistributionChart(): void {

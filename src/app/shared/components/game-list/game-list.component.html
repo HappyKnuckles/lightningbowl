@@ -8,6 +8,7 @@
             <ion-label>{{ row.name }}</ion-label>
             <ion-badge>{{ row.count }}</ion-badge>
             <div class="divider-line"></div>
+            <span class="month-avg">avg {{ row.avg }}</span>
           </ion-item-divider>
         }
         @case ("single") {

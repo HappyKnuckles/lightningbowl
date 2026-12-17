@@ -3,6 +3,7 @@ import { settle } from '../screenshots/lib/stabilize';
 import { AddGamePage } from '../screenshots/pages/add-game.page';
 import { makePinDraft } from '../screenshots/fixtures-data/drafts';
 import { firstBall, op, sp, X } from '../screenshots/lib/scoring';
+import REAL_BALLS from '../screenshots/fixtures-data/real-balls.json';
 
 /**
  * The pin-by-pin scoring deck is the app's headline feature, so it gets the
@@ -93,7 +94,7 @@ test.describe('add game — pin input', () => {
     const deck = app.page.locator('app-pin-input');
     const pin = (n: number) => deck.locator('ion-button.pin', { hasText: new RegExp(`^\\s*${n}\\s*$`) });
 
-    await app.active().locator('.score-cell').first().click();
+    await app.active().locator('.score-throw').first().click();
     await deck.waitFor({ state: 'visible' });
     await pin(4).click();
     await pin(9).click();
@@ -101,7 +102,7 @@ test.describe('add game — pin input', () => {
     // A tap outside the deck puts the sheet away; the score cell brings it back on the same throw.
     await app.active().locator('.middle.frame').nth(7).click();
     await expect(deck).toBeHidden();
-    await app.active().locator('.score-cell').first().click();
+    await app.active().locator('.score-throw').first().click();
     await deck.waitFor({ state: 'visible' });
 
     await expect(pin(4)).not.toHaveClass(/active/);
@@ -120,6 +121,37 @@ test.describe('add game — pin input', () => {
     // game has none.
     await expect(app.page.locator('app-pin-input')).toBeVisible();
     expect(await app.active().locator('.grid-container app-pin-deck').count()).toBeGreaterThan(0);
+  });
+});
+
+test.describe('add game — ball select', () => {
+  // 8 balls × 4 weights: far more than fit on a phone.
+  const bigArsenal = (REAL_BALLS as unknown as { ball_id: string }[]).flatMap((ball) =>
+    [12, 13, 14, 15].map((weight) => [`arsenal_${ball.ball_id}_${weight}`, { ...ball, core_weight: String(weight) }] as [string, unknown]),
+  );
+
+  test('a long arsenal scrolls inside the select instead of growing it past the screen (#766)', async ({ app }) => {
+    await app.page.setViewportSize({ width: 390, height: 844 });
+    await app.boot('/tabs/add', { extraLocal: { pinInputMode: 'true' }, extraIdb: bigArsenal });
+    await app.page.locator('app-pin-input .ball-selector-corner ion-button').click();
+    const modal = app.page.locator('ion-modal.show-modal').last();
+    await modal.locator('ion-item').first().waitFor({ state: 'visible' });
+    await settle(app.page, 400);
+
+    // The OK button stays on screen…
+    await expect(modal.locator('ion-button', { hasText: 'OK' })).toBeInViewport();
+    // …and the last ball is reached by scrolling the list, not the page.
+    const last = modal.locator('ion-item').last();
+    await expect(last).not.toBeInViewport();
+    await modal.locator('ion-content').evaluate(async (content: HTMLIonContentElement) => content.scrollToBottom(0));
+    await expect(last).toBeInViewport();
+  });
+
+  test('with no arsenal, the pin deck opens the all-balls picker as a card, not full screen (#766)', async ({ app }) => {
+    await app.boot('/tabs/add', { seed: 'empty', mockApi: 'balls', extraLocal: { pinInputMode: 'true' } });
+    await app.page.locator('app-pin-input .ball-selector-corner ion-button').last().click();
+
+    await expect(app.page.locator('ion-modal.show-modal').last()).toHaveClass(/modal-card/);
   });
 });
 

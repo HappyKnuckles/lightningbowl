@@ -68,12 +68,14 @@ import { GameCardTemplateDirective } from './game-card-template.directive';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface MonthRow {
   kind: 'month';
   id: string;
   name: string;
   count: number;
+  avg: number;
 }
 
 interface SingleRow {
@@ -249,9 +251,11 @@ export class GameListComponent implements OnInit {
     };
 
     const monthCounts = new Map<string, number>();
+    const monthTotals = new Map<string, number>();
     for (const game of games) {
       const key = getMonthKey(game.date);
       monthCounts.set(key, (monthCounts.get(key) || 0) + 1);
+      monthTotals.set(key, (monthTotals.get(key) || 0) + game.totalScore);
     }
 
     let currentMonthKey = '';
@@ -262,11 +266,13 @@ export class GameListComponent implements OnInit {
       const monthKey = getMonthKey(game.date);
       if (monthKey !== currentMonthKey) {
         currentMonthKey = monthKey;
+        const count = monthCounts.get(monthKey) || 0;
         rows.push({
           kind: 'month',
           id: `month-${monthKey}`,
           name: new Date(game.date).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
-          count: monthCounts.get(monthKey) || 0,
+          count,
+          avg: count ? Math.round((monthTotals.get(monthKey) || 0) / count) : 0,
         });
       }
 
@@ -350,7 +356,7 @@ export class GameListComponent implements OnInit {
   ngOnInit(): void {
     this.loadedCount.set(this.initialBatchSize());
 
-    this.presentingElement = document.querySelector('.ion-page')!;
+    this.presentingElement = getPresentingElement() ?? undefined;
   }
 
   // PAGINATION

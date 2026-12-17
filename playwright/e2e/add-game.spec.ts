@@ -220,7 +220,7 @@ test.describe('add game — details', () => {
     const sheet = app.page.locator('ion-modal.details-modal');
     await expect(sheet.locator('ion-title')).toHaveText('Game details');
     await sheet.locator('ion-textarea textarea').fill('lanes dry');
-    await sheet.locator('.details-done').click();
+    await app.page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
 
     await expect(line.locator('.details-note')).toBeVisible();
@@ -236,7 +236,7 @@ test.describe('add game — details', () => {
     const open = app.page.locator('ion-modal.details-modal.show-modal');
     await expect(open).toHaveCount(1);
     await open.locator('ion-textarea textarea').fill('second game');
-    await open.locator('.details-done').click();
+    await app.page.keyboard.press('Escape');
     await expect(open).toHaveCount(0);
 
     await expect(lines.nth(1).locator('.details-note')).toBeVisible();

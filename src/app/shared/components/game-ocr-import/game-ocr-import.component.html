@@ -20,15 +20,13 @@
       <h2 class="ion-text-center">Edit wrong game data</h2>
       <app-game
         #gameGrid
-        [ballSelectorId]="gameData().gameId + '-modal-ball-selector'"
         [game]="gameData()"
         [isPinInputMode]="false"
         (throwInput)="handleThrowInput($event)"
         (leagueChanged)="onLeagueChange($event)"
         (noteChanged)="onNoteChange($event)"
         (ballsChanged)="onBallsChange($event)"
-        (patternChanged)="onPatternChange($event)"
-        [patternModalId]="gameData().gameId">
+        (patternChanged)="onPatternChange($event)">
       </app-game>
     </ion-content>
   </ng-template>

@@ -17,8 +17,6 @@ import { ImpactStyle } from '@capacitor/haptics';
 import { InputCustomEvent } from '@ionic/angular/lazy';
 import {
   AlertController,
-  IonButton,
-  IonButtons,
   IonCol,
   IonGrid,
   IonIcon,
@@ -91,9 +89,6 @@ interface FrameView {
   showZeroPlaceholder: boolean;
 }
 
-/** Counts game components, so each one's details line has its own trigger id. */
-let detailsTriggerCount = 0;
-
 @Component({
   selector: 'app-game',
   templateUrl: './game.component.html',
@@ -118,16 +113,12 @@ let detailsTriggerCount = 0;
     PinDeckComponent,
     IonToolbar,
     IonTitle,
-    IonButtons,
-    IonButton,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class GameComponent implements OnInit {
   // --- Inputs ---
-  ballSelectorId = input<string>();
   showMetadata = input<boolean>(true);
-  patternModalId = input.required<string>();
   game = input.required<Game>();
   strikeDisabled = input<boolean>(true);
   spareDisabled = input<boolean>(true);
@@ -324,8 +315,6 @@ export class GameComponent implements OnInit {
 
   private keyboardToolbar = inject(KeyboardToolbarService);
   readonly toolbarState = this.keyboardToolbar.state;
-  /** A series renders one game component per game; a shared id would hook every sheet onto the first line. */
-  readonly detailsTriggerId = `game-details-${++detailsTriggerCount}`;
   private localFrameIndex = 0;
   private localThrowIndex = 0;
 

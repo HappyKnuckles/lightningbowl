@@ -40,7 +40,6 @@ describe('GameComponent', () => {
     fixture = TestBed.createComponent(GameComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('game', makeGame());
-    fixture.componentRef.setInput('patternModalId', 'test-pattern-modal');
     fixture.detectChanges();
   });
 
@@ -110,14 +109,6 @@ describe('GameComponent', () => {
       fixture.componentRef.setInput('game', makeGame({ note: '   ' }));
 
       expect(component.detailsLine().hasNote).toBe(false);
-    });
-  });
-
-  describe('details sheet', () => {
-    it('gets a trigger id of its own, so every game in a series opens its own sheet', () => {
-      const other = TestBed.createComponent(GameComponent).componentInstance;
-
-      expect(other.detailsTriggerId).not.toBe(component.detailsTriggerId);
     });
   });
 

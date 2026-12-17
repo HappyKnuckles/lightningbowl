@@ -66,7 +66,6 @@ import { StatDisplayComponent } from 'src/app/shared/components/stat-display/sta
 import { StatPinLeaveComponent } from 'src/app/shared/components/stat-pin-leave/stat-pin-leave.component';
 
 interface GameVm {
-  ballSelectorId: string;
   canSpare: boolean;
   canStrike: boolean;
   canUndo: boolean;
@@ -75,7 +74,6 @@ interface GameVm {
   game: Game;
   inputLocked: boolean;
   isGameComplete: boolean;
-  patternModalId: string;
   pinsLeftStanding: number[];
   segment: string;
   selectedBall: ThrowBall | undefined;
@@ -224,8 +222,6 @@ export class AddGamePage implements OnInit {
     this.segments().map((segment, index) => ({
       segment,
       game: this.games()[index],
-      patternModalId: index.toString(),
-      ballSelectorId: 'modal-ball-selector' + index,
       pinsLeftStanding: this.getPinsLeftStanding(index),
       currentFrameIndex: this.getCurrentFrameIndex(index),
       currentThrowIndex: this.getCurrentThrowIndex(index),

@@ -94,9 +94,9 @@ export class AddGamePage extends BasePage {
     return disabled === 'true';
   }
 
-  /** Persist the current single game via the "Save Score" button. */
+  /** Persist the current single game via the "Save game" button in the bottom bar. */
   async saveSingleGame(): Promise<void> {
-    await this.active().locator('ion-button', { hasText: 'Save Score' }).click();
+    await this.active().locator('ion-footer ion-button', { hasText: 'Save game' }).click();
     await settle(this.page, 600);
   }
 }

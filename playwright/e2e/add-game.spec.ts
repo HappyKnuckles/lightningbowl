@@ -217,8 +217,47 @@ test.describe('add game — series mode', () => {
 
     await new AddGamePage(app.page).selectMode('3-Series');
 
-    // One segment tab per game in the series, plus the series save action.
+    // One segment tab per game in the series, a score bar for the open game and the series, and the series save action.
     await expect(app.active().locator('ion-segment-button')).toHaveCount(3);
-    await expect(app.active().locator('ion-button', { hasText: 'Save Series' })).toBeVisible();
+    const bars = app.active().locator('ion-footer .score-bar-head');
+    await expect(bars.nth(0)).toHaveText(/Game 1\s*0\s*max 300/);
+    await expect(bars.nth(1)).toHaveText(/Series\s*0\s*max 900/);
+    await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
+  });
+});
+
+test.describe('add game — details', () => {
+  test('the details line shows what is set and opens the sheet', async ({ app }) => {
+    await app.boot('/tabs/add');
+    const line = app.active().locator('.details-line');
+    await expect(line.locator('.details-pattern')).toHaveText('No pattern');
+    await expect(line.locator('.details-ball')).toHaveText('Add ball');
+    await expect(line.locator('.details-note')).toHaveCount(0);
+
+    await line.click();
+    const sheet = app.page.locator('ion-modal.details-modal');
+    await expect(sheet.locator('ion-title')).toHaveText('Game details');
+    await sheet.locator('ion-textarea textarea').fill('lanes dry');
+    await app.page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+
+    await expect(line.locator('.details-note')).toBeVisible();
+  });
+
+  test("in a series, each game's line opens that game's sheet", async ({ app }) => {
+    await app.boot('/tabs/add');
+    await new AddGamePage(app.page).selectMode('3-Series');
+    await app.active().locator('ion-segment-button', { hasText: 'Game 2' }).click();
+
+    const lines = app.active().locator('.details-line');
+    await lines.nth(1).click();
+    const open = app.page.locator('ion-modal.details-modal.show-modal');
+    await expect(open).toHaveCount(1);
+    await open.locator('ion-textarea textarea').fill('second game');
+    await app.page.keyboard.press('Escape');
+    await expect(open).toHaveCount(0);
+
+    await expect(lines.nth(1).locator('.details-note')).toBeVisible();
+    await expect(lines.nth(0).locator('.details-note')).toHaveCount(0);
   });
 });

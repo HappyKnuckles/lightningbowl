@@ -50,9 +50,6 @@
             @if (frame.showScore) {
               {{ frame.score }}
             }
-            @if (frame.isTenth && !isGameComplete() && maxScore() !== undefined) {
-              <span style="color: var(--ion-color-secondary)"> ({{ maxScore() }}) </span>
-            }
           </ion-col>
           @if (frame.showZeroPlaceholder) {
             <ion-col class="middle count" style="color: var(--ion-color-quartiary)">0</ion-col>
@@ -117,9 +114,6 @@
             @if (frame.showScore) {
               {{ frame.score }}
             }
-            @if (frame.isTenth && !isGameComplete() && maxScore() !== undefined) {
-              <span style="color: var(--ion-color-secondary)"> ({{ maxScore() }}) </span>
-            }
           </ion-col>
           @if (frame.showZeroPlaceholder) {
             <ion-col class="middle count" style="color: var(--ion-color-quartiary)">0</ion-col>
@@ -131,35 +125,44 @@
 }
 
 @if (showMetadata() && currentGame()) {
-  <ion-accordion-group [value]="detailsAccordionValue()" (ionChange)="onDetailsToggle($event)" style="margin: 0 5px 5px">
-    <ion-accordion value="details" style="border-radius: var(--card-border-radius)">
-      <ion-item slot="header">
-        <ion-label
-          >Game Details
-          <p>{{ game().isPractice ? "Practice" : "Regular" }}</p>
-          @if (game().league) {
-            <p>{{ game().league }}</p>
-          }
-          @if (ballsText()) {
-            <p>{{ ballsText() }}</p>
-          }
-          @if (game().patterns) {
-            <p>{{ patternsText() }}</p>
-          }
-        </ion-label>
-      </ion-item>
+  <!-- League and pattern on the left, the ball on the right; tapping it opens all the details in a sheet. -->
+  @let line = detailsLine();
+  <ion-item class="details-line" button [detail]="false" lines="none" (click)="detailsModal.present()">
+    <ion-label>
+      <span class="details-title">{{ line.league }}</span>
+      <span class="details-pattern" [class.empty]="!line.pattern">{{ line.pattern ?? "No pattern" }}</span>
+    </ion-label>
+    <div slot="end" class="details-end">
+      @if (line.hasNote) {
+        <ion-icon class="details-note" name="document-text-outline" aria-label="Has a note"></ion-icon>
+      }
+      <ion-icon class="details-ball-icon" name="bowling-ball-outline" aria-hidden="true"></ion-icon>
+      <span class="details-ball" [class.empty]="!line.ball">
+        {{ line.ball ?? "Add ball" }}
+        @if (line.moreBalls) {
+          <span class="details-more">+{{ line.moreBalls }}</span>
+        }
+      </span>
+      <ion-icon class="details-chevron" name="chevron-forward" aria-hidden="true"></ion-icon>
+    </div>
+  </ion-item>
 
-      <div slot="content">
+  <!--
+    The details live in a sheet. keepContentsMounted keeps the league selector around while
+    it's closed too: New Game keeps them in step across a series.
+  -->
+  <ion-modal
+    class="details-modal"
+    #detailsModal
+    [keepContentsMounted]="true"
+    [initialBreakpoint]="1"
+    [breakpoints]="[0, 1]">
+    <ng-template>
+      <div class="details-sheet">
+        <ion-toolbar>
+          <ion-title>Game details</ion-title>
+        </ion-toolbar>
         <ion-list lines="full">
-          <ion-item>
-            <ion-checkbox
-              [checked]="currentGame().isPractice"
-              name="isPractice"
-              #checkbox
-              (ionChange)="onIsPracticeChange($any($event.target).checked)"
-              >Practice</ion-checkbox
-            >
-          </ion-item>
           <!-- TODO make this reset on save-->
           <app-league-selector [isAddPage]="true" (leagueChanged)="onLeagueChanged($event)" #leagueSelector></app-league-selector>
           @if (isThrowTracking()) {
@@ -180,18 +183,22 @@
               </span>
             </ion-item>
           } @else {
-            <ion-item [id]="ballSelectorId()" class="ball-selector" button detail="true" detailIcon="chevron-expand-outline">
-              <ion-label>Balls</ion-label>
-              <span class="ion-text-right">{{ ballsText() || "None" }}</span>
-            </ion-item>
             @if (ballsStore.arsenal().length > 0) {
-              <ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal [trigger]="ballSelectorId()" class="ball-modal">
+              <ion-item class="ball-selector" button detail="true" detailIcon="chevron-expand-outline" (click)="modal.present()">
+                <ion-label>Balls</ion-label>
+                <span class="ion-text-right">{{ ballsText() || "None" }}</span>
+              </ion-item>
+              <ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal class="ball-modal">
                 <ng-template>
                   <app-ball-select (ballSelect)="onBallSelect($event, modal)" [selectedBalls]="currentGame().balls || []"></app-ball-select>
                 </ng-template>
               </ion-modal>
             } @else {
-              <ion-modal [trigger]="ballSelectorId()" [presentingElement]="presentingElement">
+              <ion-item class="ball-selector" button detail="true" detailIcon="chevron-expand-outline" (click)="ballSearchModal.present()">
+                <ion-label>Balls</ion-label>
+                <span class="ion-text-right">{{ ballsText() || "None" }}</span>
+              </ion-item>
+              <ion-modal #ballSearchModal [presentingElement]="presentingElement">
                 <ng-template>
                   <app-generic-typeahead
                     [items]="ballPicker().items"
@@ -203,11 +210,11 @@
               </ion-modal>
             }
           }
-          <ion-item class="pattern-selector" [id]="patternModalId()" button detail="true" detailIcon="chevron-expand-outline">
+          <ion-item class="pattern-selector" button detail="true" detailIcon="chevron-expand-outline" (click)="patternModal.present()">
             <ion-label>Patterns</ion-label>
             <span class="ion-text-right">{{ patternsText() || "None" }}</span>
           </ion-item>
-          <ion-modal [presentingElement]="presentingElement" [trigger]="patternModalId()">
+          <ion-modal #patternModal [presentingElement]="presentingElement">
             <ng-template>
               <app-generic-typeahead
                 [items]="patternsStore.myPatterns()"
@@ -230,6 +237,6 @@
           </ion-item>
         </ion-list>
       </div>
-    </ion-accordion>
-  </ion-accordion-group>
+    </ng-template>
+  </ion-modal>
 }

@@ -46,7 +46,6 @@ import {
   findBall,
   formatThrowBall,
   getBallTracking,
-  getGameBallLabels,
   getGameBallNames,
   getThrowBallKey,
   getUniqueGameBalls,
@@ -236,7 +235,6 @@ export class GameListComponent implements OnInit {
     const vms: Record<string, GameBallVm> = {};
     for (const game of this.showingGames()) {
       const names = getGameBallNames(game);
-      const labels = getGameBallLabels(game);
       const throwTracked = getBallTracking(game) === 'throw';
       const balls = getUniqueGameBalls(game).map((ball) => ({
         key: getThrowBallKey(ball),
@@ -250,7 +248,7 @@ export class GameListComponent implements OnInit {
 
       vms[game.gameId] = {
         names,
-        text: labels.length > 0 ? labels.join(', ') : 'None',
+        text: balls.length > 0 ? balls.map((ball) => ball.label).join(', ') : 'None',
         balls,
         thumbs: balls.slice(0, ROW_BALL_THUMBS),
         moreThumbs: Math.max(balls.length - ROW_BALL_THUMBS, 0),

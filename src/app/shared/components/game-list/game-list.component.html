@@ -196,14 +196,8 @@
               } -->
               @if (balls.names.length > 0) {
                 <ion-item button class="arsenal" [lines]="game.note ? '' : 'none'" (click)="navigateToBallsPage(balls.names)">
-                  <div class="ball-rows">
-                    @for (ball of balls.balls; track ball.key) {
-                      <div class="ball-row">
-                        <img class="ball-thumb" loading="lazy" [src]="ball.src" alt="" (error)="$any($event.target).src = ballPlaceholder" />
-                        <ion-text>{{ ball.label }}</ion-text>
-                      </div>
-                    }
-                  </div>
+                  <ion-icon name="bowling-ball-outline" slot="start"></ion-icon>
+                  <ion-text>{{ balls.text }}</ion-text>
                 </ion-item>
               }
               @if (game.note) {

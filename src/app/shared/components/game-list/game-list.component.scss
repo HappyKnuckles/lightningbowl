@@ -169,7 +169,7 @@ ion-item-divider {
   }
 }
 
-// The game's balls: an overlapping strip on the closed game row, one row per ball in the open game.
+// The game's balls as an overlapping strip on the closed game row.
 .ball-thumb {
   flex-shrink: 0;
   width: 24px;
@@ -196,24 +196,6 @@ ion-item-divider {
 
   .ball-thumb:not(:last-child) {
     mask: radial-gradient(circle at calc(100% + 4px) 50%, transparent 13px, #000 13.5px);
-  }
-}
-
-.ball-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 0;
-
-  .ball-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .ball-thumb {
-    width: 30px;
-    height: 30px;
   }
 }
 

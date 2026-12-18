@@ -176,10 +176,9 @@ ion-item-divider {
   height: 24px;
   border-radius: 50%;
   object-fit: cover;
-  background: var(--ion-color-step-150, #262626);
-  box-shadow: 0 0 0 2px var(--ion-item-background, var(--ion-background-color));
 
   &.more {
+    background: var(--ion-color-step-150, #262626);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -190,10 +189,13 @@ ion-item-divider {
 .ball-thumbs {
   display: flex;
   align-items: center;
-  margin-inline-end: 8px;
 
   .ball-thumb + .ball-thumb {
     margin-left: -8px;
+  }
+
+  .ball-thumb:not(:last-child) {
+    mask: radial-gradient(circle at calc(100% + 4px) 50%, transparent 13px, #000 13.5px);
   }
 }
 
@@ -210,8 +212,8 @@ ion-item-divider {
   }
 
   .ball-thumb {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 }
 

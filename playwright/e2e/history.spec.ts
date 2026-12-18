@@ -35,6 +35,22 @@ test.describe('game history', () => {
     await expect(app.active().locator('ion-accordion div[slot="content"]').first()).toBeVisible();
   });
 
+  test("shows each game's balls as thumbnails, and their names once opened", async ({ app }) => {
+    await app.boot('/tabs/history');
+    const history = new HistoryPage(app.page);
+    await history.waitForGames();
+
+    // The seeded games each use two balls.
+    const firstRow = app.active().locator('ion-accordion .expansion-header').first();
+    await expect(firstRow.locator('.ball-thumbs img')).toHaveCount(2);
+    await expect(firstRow.locator('.ball-thumbs')).toHaveAttribute('aria-label', /lbs, .+lbs/);
+
+    await history.expandFirstGame();
+    const rows = app.active().locator('ion-accordion div[slot="content"] .ball-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText(/lbs$/);
+  });
+
   test('shows the empty state when there are no games', async ({ app }) => {
     await app.boot('/tabs/history', { seed: 'empty' });
 

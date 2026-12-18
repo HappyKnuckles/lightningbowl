@@ -7,21 +7,79 @@
   }
 }
 
-ion-grid {
-  background-color: var(--ion-color-quartiary);
-  --ion-grid-padding: 0;
-  border-radius: var(--card-border-radius);
-  margin: 5px;
+.score-actions ion-toolbar {
+  --padding-start: 12px;
+  --padding-end: 12px;
+  --padding-top: 8px;
+  --padding-bottom: 8px;
 }
 
-.button-row {
+.score-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px 8px;
+}
+
+.score-bar-head {
   display: flex;
   justify-content: space-between;
-  text-align: center;
+  align-items: baseline;
+  margin-bottom: 4px;
+  color: var(--ion-color-medium);
+  font-size: 0.75rem;
+
+  strong {
+    margin-left: 4px;
+    color: var(--ion-text-color);
+    font-size: 0.875rem;
+  }
+}
+
+// The track is a perfect score; grey is what's still reachable, the fill what's scored.
+.score-bar-track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ion-color-step-150, #262626);
+}
+
+.score-bar-reachable,
+.score-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+}
+
+.score-bar-reachable {
+  background: var(--ion-color-step-300, #4d4d4d);
+}
+
+.score-bar-fill {
+  background: var(--ion-color-secondary);
+}
+
+.action-bar {
+  display: flex;
+  gap: 12px;
 
   ion-button {
-    --background: var(--ion-color-dark);
-    color: white;
+    flex: 1;
+    height: 44px;
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .clear-btn {
+    flex: none;
+    --background: var(--ion-color-step-150, #262626);
+    --color: var(--ion-text-color);
+  }
+
+  .save-btn {
+    --background: var(--ion-color-secondary);
+    --color: var(--background-color, #000);
   }
 }
 

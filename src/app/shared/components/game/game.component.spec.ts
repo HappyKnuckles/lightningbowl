@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AlertController, IonModal } from '@ionic/angular';
-import { AccordionGroupCustomEvent } from '@ionic/angular/lazy';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
@@ -41,7 +40,6 @@ describe('GameComponent', () => {
     fixture = TestBed.createComponent(GameComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('game', makeGame());
-    fixture.componentRef.setInput('patternModalId', 'test-pattern-modal');
     fixture.detectChanges();
   });
 
@@ -112,35 +110,50 @@ describe('GameComponent', () => {
     });
   });
 
-  describe('game details accordion', () => {
-    const toggleEvent = (value: string | undefined, fromNestedControl = false): AccordionGroupCustomEvent => {
-      const group = document.createElement('ion-accordion-group');
-      const target = fromNestedControl ? document.createElement('ion-checkbox') : group;
-      return { detail: { value }, target, currentTarget: group } as unknown as AccordionGroupCustomEvent;
-    };
-
-    it('follows detailsOpen', () => {
-      expect(component.detailsAccordionValue()).toBeUndefined();
-
-      fixture.componentRef.setInput('detailsOpen', true);
-
-      expect(component.detailsAccordionValue()).toBe('details');
+  describe('details line', () => {
+    it('reads practice without a league and leaves the rest empty while nothing is set', () => {
+      expect(component.detailsLine()).toEqual({ league: 'Practice', pattern: null, balls: [], ballsLabel: '', moreBalls: 0, hasNote: false });
     });
 
-    it('reports opening and closing back through detailsOpen', () => {
-      component.onDetailsToggle(toggleEvent('details'));
-      expect(component.detailsOpen()).toBe(true);
+    it('shows league, pattern, the balls as thumbnails, and whether there is a note', () => {
+      mockBallsStore.knownBalls.mockReturnValueOnce([
+        makeBall({ ball_name: 'Phaze II', core_weight: '', thumbnail_image: 'https://img.test/phaze.png' }),
+      ]);
+      fixture.componentRef.setInput(
+        'game',
+        makeGame({
+          league: 'Monday Night',
+          patterns: ['Kegel Navigation'],
+          balls: [{ name: 'Phaze II' }, { name: 'Hyroad' }],
+          note: 'lanes dry',
+        }),
+      );
 
-      component.onDetailsToggle(toggleEvent(undefined));
-      expect(component.detailsOpen()).toBe(false);
+      expect(component.detailsLine()).toEqual({
+        league: 'Monday Night',
+        pattern: 'Kegel Navigation',
+        balls: [
+          { label: 'Phaze II', src: 'https://img.test/phaze.png' },
+          { label: 'Hyroad', src: 'assets/svg/ball-placeholder.svg' },
+        ],
+        ballsLabel: 'Phaze II, Hyroad',
+        moreBalls: 0,
+        hasNote: true,
+      });
     });
 
-    it('ignores ionChange bubbling up from controls inside the accordion', () => {
-      fixture.componentRef.setInput('detailsOpen', true);
+    it('stacks five thumbnails and counts the rest', () => {
+      const balls = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => ({ name }));
+      fixture.componentRef.setInput('game', makeGame({ balls }));
 
-      component.onDetailsToggle(toggleEvent(undefined, true));
+      expect(component.detailsLine().balls.map((ball) => ball.label)).toEqual(['A', 'B', 'C', 'D', 'E']);
+      expect(component.detailsLine().moreBalls).toBe(2);
+    });
 
-      expect(component.detailsOpen()).toBe(true);
+    it('ignores a blank note', () => {
+      fixture.componentRef.setInput('game', makeGame({ note: '   ' }));
+
+      expect(component.detailsLine().hasNote).toBe(false);
     });
   });
 

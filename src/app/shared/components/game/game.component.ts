@@ -10,19 +10,16 @@ import {
   effect,
   inject,
   input,
-  model,
   output,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AccordionGroupCustomEvent, InputCustomEvent } from '@ionic/angular/lazy';
+import { InputCustomEvent } from '@ionic/angular/lazy';
 import {
   AlertController,
-  IonAccordion,
-  IonAccordionGroup,
-  IonCheckbox,
   IonCol,
   IonGrid,
+  IonIcon,
   IonInput,
   IonItem,
   IonLabel,
@@ -30,9 +27,11 @@ import {
   IonModal,
   IonRow,
   IonTextarea,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronExpandOutline } from 'ionicons/icons';
+import { bowlingBallOutline, chevronExpandOutline, chevronForward, documentTextOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
 import { Ball } from 'src/app/core/models/ball.model';
 import { BallTracking, Frame, Game, ThrowBall } from 'src/app/core/models/game.model';
@@ -53,6 +52,7 @@ import {
   formatThrowBall,
   getGameBallLabels,
   getThrowBallForPosition,
+  getUniqueGameBalls,
   getThrowBallKey,
   resolveBallTracking,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
@@ -64,7 +64,7 @@ import { LeagueSelectorComponent } from '../league-selector/league-selector.comp
 import { PinDeckComponent } from '../pin-deck/pin-deck.component';
 import { PinInputComponent, ThrowConfirmedEvent } from '../pin-input/pin-input.component';
 import { formatThrowDisplay } from 'src/app/core/utils/game-utils/score-input.utils';
-import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
+import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
@@ -78,6 +78,9 @@ interface ThrowCellView {
   ballThumb: string | undefined;
   ballLabel: string;
 }
+
+/** Ball thumbnails stacked on the details line before the rest collapse into "+N". */
+const DETAILS_BALL_THUMBS = 5;
 
 interface FrameView {
   frameIndex: number;
@@ -96,13 +99,13 @@ interface FrameView {
   providers: [KeyboardToolbarService],
   imports: [
     IonList,
-    IonCheckbox,
     IonItem,
     IonTextarea,
     IonGrid,
     IonRow,
     IonCol,
-      IonInput,
+    IonIcon,
+    IonInput,
     FormsModule,
     LeagueSelectorComponent,
     IonModal,
@@ -111,20 +114,15 @@ interface FrameView {
     BallSelectComponent,
     PinInputComponent,
     PinDeckComponent,
-    IonAccordion,
-    IonAccordionGroup,
+    IonToolbar,
+    IonTitle,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class GameComponent implements OnInit {
-  private static readonly DETAILS_ACCORDION = 'details';
-
   // --- Inputs ---
-  ballSelectorId = input<string>();
   showMetadata = input<boolean>(true);
-  patternModalId = input.required<string>();
   game = input.required<Game>();
-  maxScore = input<number | undefined>(undefined);
   strikeDisabled = input<boolean>(true);
   spareDisabled = input<boolean>(true);
   isPinInputMode = input<boolean>(false);
@@ -146,7 +144,6 @@ export class GameComponent implements OnInit {
   // --- Outputs ---
   throwInput = output<{ frameIndex: number; throwIndex: number; value: string }>();
   leagueChanged = output<string>();
-  isPracticeChanged = output<boolean>();
   patternChanged = output<string[]>();
   noteChanged = output<string>();
   ballsChanged = output<ThrowBall[]>();
@@ -160,15 +157,12 @@ export class GameComponent implements OnInit {
   seriesStatsClick = output<void>();
   showStatsButton = input<boolean>(false);
   statsEnabled = input<boolean>(true);
-  /** Whether "Game Details" is open. Bound two-way by the page so every game in a series shares it. */
-  detailsOpen = model<boolean>(false);
   // Pin mode edit - score cell clicked
   scoreCellClick = output<{ frameIndex: number; throwIndex: number }>();
 
   // --- View Children ---
   @ViewChildren(IonInput) inputs!: QueryList<IonInput>;
   @ViewChild('leagueSelector') leagueSelector!: LeagueSelectorComponent;
-  @ViewChild('checkbox') checkbox!: IonCheckbox;
 
   // --- Computed State ---
   currentGame: Signal<Game> = computed(() => this.game() || createEmptyGame());
@@ -233,7 +227,6 @@ export class GameComponent implements OnInit {
     });
   });
 
-  detailsAccordionValue = computed(() => (this.detailsOpen() ? GameComponent.DETAILS_ACCORDION : undefined));
   ballsText = computed(() => getGameBallLabels(this.currentGame()).join(', '));
 
   /**
@@ -265,7 +258,6 @@ export class GameComponent implements OnInit {
     return true;
   });
 
-
   /** Read-only summary of the balls used per throw: "IQ Tour · 34 throws". */
   throwBallSummary = computed(() => {
     const counts = new Map<string, { label: string; throws: number }>();
@@ -296,9 +288,30 @@ export class GameComponent implements OnInit {
     getThrowBallForPosition(this.game()?.frames ?? [], this.currentFrameIndex(), this.currentThrowIndex(), this.carryOverGames()),
   );
 
+  /**
+   * The details selector under the grid: league and pattern, and the game's balls as a stack of
+   * up to five thumbnails, the most thrown first, with a count of the rest.
+   */
+  detailsLine = computed(() => {
+    const game = this.currentGame();
+    const throws = new Map(this.throwBallSummary().balls.map((ball) => [ball.label, ball.throws]));
+    const known = this.ballsStore.knownBalls();
+    const balls = getUniqueGameBalls(game).map((ball) => ({ label: formatThrowBall(ball), src: ballImageUrl(findBall(ball, known)) }));
+    if (this.isThrowTracking()) balls.sort((a, b) => (throws.get(b.label) ?? 0) - (throws.get(a.label) ?? 0));
+    return {
+      league: game.league || 'Practice',
+      pattern: this.patternsText() || null,
+      balls: balls.slice(0, DETAILS_BALL_THUMBS),
+      ballsLabel: balls.map((ball) => ball.label).join(', '),
+      moreBalls: Math.max(balls.length - DETAILS_BALL_THUMBS, 0),
+      hasNote: !!game.note?.trim(),
+    };
+  });
+
   // --- Local UI State ---
   enterAnimation = alertEnterAnimation;
   leaveAnimation = alertLeaveAnimation;
+  ballPlaceholder = BALL_PLACEHOLDER_IMAGE;
   presentingElement!: HTMLElement | null;
   patternTypeaheadConfig: TypeaheadConfig<Partial<Pattern>> = this.typeaheadConfigService.partialPattern;
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
@@ -319,17 +332,12 @@ export class GameComponent implements OnInit {
     private typeaheadConfigService: TypeaheadConfigService,
     private alertController: AlertController,
   ) {
-    addIcons({ chevronExpandOutline });
+    addIcons({ bowlingBallOutline, chevronExpandOutline, chevronForward, documentTextOutline });
     effect(() => this.toolbarStateChanged.emit(this.toolbarState()));
   }
 
   async ngOnInit(): Promise<void> {
     this.presentingElement = getPresentingElement();
-  }
-
-  onDetailsToggle(event: AccordionGroupCustomEvent): void {
-    if (event.target !== event.currentTarget) return;
-    this.detailsOpen.set(event.detail.value === GameComponent.DETAILS_ACCORDION);
   }
 
   // PIN INPUT MODE - PASS-THROUGH HANDLERS
@@ -433,9 +441,6 @@ export class GameComponent implements OnInit {
   }
   onNoteChange(note: string) {
     this.noteChanged.emit(note);
-  }
-  onIsPracticeChange(isPractice: boolean) {
-    this.isPracticeChanged.emit(isPractice);
   }
 
   private async saveBallToArsenal(balls: Ball[]): Promise<void> {

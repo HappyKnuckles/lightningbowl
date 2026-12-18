@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Game } from 'src/app/core/models/game.model';
 import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
@@ -55,7 +55,7 @@ describe('PatternsStore', () => {
         { provide: StorageRepository, useValue: storage },
         { provide: CacheService, useValue: cacheService },
         { provide: GamesStore, useValue: { games } },
-        { provide: FavoritesService, useValue: { favoritePatterns: favorites } },
+        { provide: FavoritesService, useValue: { patterns: { all: computed(() => [...favorites().values()]) } } },
         {
           provide: NetworkService,
           useValue: {

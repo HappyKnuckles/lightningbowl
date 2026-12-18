@@ -85,7 +85,7 @@
             </ion-select>
             <ion-button fill="clear" size="default" (click)="toggleFavorite($event, ball)" style="margin: 0; height: auto; min-height: auto">
               <ion-icon
-                [name]="favoritesService.isBallFavorite(ball.ball_id, ball.core_weight) ? 'heart' : 'heart-outline'"
+                [name]="favoritesService.balls.has(ball) ? 'heart' : 'heart-outline'"
                 slot="icon-only"
                 style="color: var(--ion-color-primary); font-size: 24px">
               </ion-icon>

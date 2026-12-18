@@ -501,7 +501,7 @@ export class BallsPage implements OnInit {
 
   toggleFavorite(event: Event, ball: Ball): void {
     event.stopPropagation();
-    const isFavorited = this.favoritesService.toggleBallFavorite(ball);
+    const isFavorited = this.favoritesService.balls.toggle(ball);
 
     if (isFavorited) {
       this.toastService.showToast(`Added ${ball.ball_name} to favorites`, 'heart');
@@ -608,7 +608,7 @@ export class BallsPage implements OnInit {
       search: this.searchTerm(),
       sort: this.currentSortOption(),
       arsenalIds: this.ballsStore.arsenal().map((ball) => ball.ball_id),
-      favorites: this.favoritesFirst() ? [...untracked(() => this.favoritesService.favoriteBalls()).keys()] : [],
+      favorites: this.favoritesFirst() ? untracked(() => this.favoritesService.balls.keys()) : [],
       page,
       size: BALL_PAGE_SIZE,
     });

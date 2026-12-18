@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Ball, BallDrilling } from 'src/app/core/models/ball.model';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
@@ -50,7 +50,7 @@ describe('BallsStore', () => {
       providers: [
         { provide: StorageRepository, useValue: storageRepository },
         { provide: BallService, useValue: ballService },
-        { provide: FavoritesService, useValue: { favoriteBalls, updateFavoriteBalls } },
+        { provide: FavoritesService, useValue: { balls: { all: computed(() => [...favoriteBalls().values()]), update: updateFavoriteBalls } } },
         { provide: NetworkService, useValue: networkService },
         { provide: AnalyticsService, useValue: analyticsService },
       ],

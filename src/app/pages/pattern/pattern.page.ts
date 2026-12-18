@@ -347,7 +347,7 @@ export class PatternPage implements OnInit {
       search: this.searchTerm(),
       sortField: field,
       sortDirection: direction,
-      favorites: this.favoritesFirst() ? [...untracked(() => this.favoritesService.favoritePatterns()).keys()] : [],
+      favorites: this.favoritesFirst() ? untracked(() => this.favoritesService.patterns.keys()) : [],
     };
   }
 
@@ -396,7 +396,7 @@ export class PatternPage implements OnInit {
 
   toggleFavorite(event: Event, pattern: PatternSummary): void {
     event.stopPropagation();
-    const isFavorited = this.favoritesService.toggleFavorite(pattern);
+    const isFavorited = this.favoritesService.patterns.toggle(pattern);
 
     if (isFavorited) {
       this.toastService.showToast(`Added ${pattern.title} to favorites`, 'heart');

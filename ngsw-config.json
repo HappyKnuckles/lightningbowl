@@ -14,7 +14,15 @@
       "installMode": "prefetch",
       "updateMode": "prefetch",
       "resources": {
-        "files": ["/assets/**", "/*.svg", "/*.jpg", "/*.png"]
+        "files": ["/assets/**", "!/assets/opencv/**", "/*.svg", "/*.jpg", "/*.png"]
+      }
+    },
+    {
+      "name": "opencv",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": ["/assets/opencv/**"]
       }
     }
   ],

@@ -36,7 +36,7 @@ describe('ShotAnalysisPage', () => {
   let finish: { resolve: (result: ShotAnalysisResult) => void; reject: (error: unknown) => void };
   const analysisService = { analyzeOnDevice: vi.fn() };
   const toastService = { showToast: vi.fn() };
-  const patternService = { searchPattern: vi.fn(), getPatternData: vi.fn() };
+  const patternService = { findPatternByTitle: vi.fn(), getPatternData: vi.fn() };
 
   const el = () => fixture.nativeElement as HTMLElement;
 
@@ -56,7 +56,7 @@ describe('ShotAnalysisPage', () => {
         }),
     );
     toastService.showToast.mockReset();
-    patternService.searchPattern.mockReset().mockResolvedValue({ patterns: [] });
+    patternService.findPatternByTitle.mockReset().mockResolvedValue(undefined);
     patternService.getPatternData.mockReset();
     localStorage.removeItem('shot-analysis-pattern');
     // no real video element loads in the test, so nothing tries to decode the fake file
@@ -261,21 +261,23 @@ describe('ShotAnalysisPage', () => {
       distance_end: '30',
     };
 
-    it('loads the picked pattern with its oil through the search, not patterns/<url>', async () => {
-      const addison = makePattern({ url: 'https://patternlibrary.kegel.net/pattern/a', title: 'Addison', forwards_data: [oil] });
-      patternService.searchPattern.mockResolvedValue({ patterns: [makePattern({ title: 'Addison 2' }), addison] });
+    it('finds the picked pattern by title and loads it with its oil by id', async () => {
+      const addison = makePattern({ id: 'addison', title: 'Addison', forwards_data: [oil] });
+      patternService.findPatternByTitle.mockResolvedValue(makePattern({ id: 'addison', title: 'Addison' }));
+      patternService.getPatternData.mockResolvedValue(addison);
 
       await page.onPatternSelected(['Addison']);
 
-      expect(patternService.searchPattern).toHaveBeenCalledWith('Addison', true);
-      expect(patternService.getPatternData).not.toHaveBeenCalled();
+      expect(patternService.findPatternByTitle).toHaveBeenCalledWith('Addison');
+      expect(patternService.getPatternData).toHaveBeenCalledWith('addison');
       expect(page.pattern()).toBe(addison);
       expect(page.patternDetail()).toContain('mL');
       expect(localStorage.getItem('shot-analysis-pattern')).toBe('Addison');
     });
 
-    it('keeps no pattern when the search has no oil data for it', async () => {
-      patternService.searchPattern.mockResolvedValue({ patterns: [makePattern({ title: 'Addison' })] });
+    it('keeps no pattern when it has no oil data', async () => {
+      patternService.findPatternByTitle.mockResolvedValue(makePattern({ id: 'addison', title: 'Addison' }));
+      patternService.getPatternData.mockResolvedValue(makePattern({ id: 'addison', title: 'Addison' }));
 
       await page.onPatternSelected(['Addison']);
 

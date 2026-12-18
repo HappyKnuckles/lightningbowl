@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
-import { AlertController } from '@ionic/angular';
+import { AlertController } from '@ionic/angular/lazy';
+
 import { Game } from '../../models/game.model';
+import { getGameBallLabels } from '../../utils/game-utils/game-ball.utils';
 
 export interface GameDetails {
   league?: string;
@@ -132,10 +134,11 @@ export class HighScoreAlertService {
    * Get formatted game details for display
    */
   private getGameDetails(game: Game): GameDetails {
+    const balls = getGameBallLabels(game);
     return {
       league: game.league || undefined,
       patterns: game.patterns && game.patterns.length > 0 ? game.patterns : undefined,
-      balls: game.balls && game.balls.length > 0 ? game.balls : undefined,
+      balls: balls.length > 0 ? balls : undefined,
       date: new Date(game.date).toLocaleDateString(),
     };
   }

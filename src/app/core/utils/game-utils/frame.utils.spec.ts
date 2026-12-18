@@ -11,6 +11,7 @@ import {
   getThrowValue,
   getThrowValues,
   isAllFramesComplete,
+  isFirstBallThrow,
   isFrameComplete,
   isSpare,
   isStrike,
@@ -192,6 +193,26 @@ describe('frame.utils', () => {
       expect(target.throws[1]).toEqual({ value: 6, throwIndex: 2 });
     });
 
+    it('keeps the ball but drops the pin data of the throw it overwrites', () => {
+      const target: Frame = {
+        frameIndex: 1,
+        throws: [
+          {
+            value: 9,
+            throwIndex: 1,
+            pinsLeftStanding: [10],
+            pinsKnockedDown: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+            isSplit: false,
+            ball: { name: 'Phaze II', weight: '15' },
+          },
+        ],
+      };
+
+      setThrowInFrame(target, 0, 10);
+
+      expect(target.throws[0]).toEqual({ value: 10, throwIndex: 1, ball: { name: 'Phaze II', weight: '15' } });
+    });
+
     it('pads with zero throws when writing past the end', () => {
       const target = createEmptyFrame(10);
 
@@ -285,7 +306,7 @@ describe('frame.utils', () => {
   });
 
   describe('cloneGame', () => {
-    const game: Game = makeGame({ frames: [frame(1, [4, 3])], patterns: ['Shark'], balls: ['Hammer'] });
+    const game: Game = makeGame({ frames: [frame(1, [4, 3])], patterns: ['Shark'], balls: [{ name: 'Hammer', weight: '15' }] });
 
     it('deep-copies frames, scores, patterns and balls', () => {
       const copy = cloneGame(game);
@@ -293,12 +314,12 @@ describe('frame.utils', () => {
       copy.frames[0].throws[0].value = 9;
       copy.frameScores[0] = 99;
       copy.patterns.push('Cheetah');
-      copy.balls!.push('Spare');
+      copy.balls!.push({ name: 'Spare', weight: '15' });
 
       expect(game.frames[0].throws[0].value).toBe(4);
       expect(game.frameScores[0]).toBe(0);
       expect(game.patterns).toEqual(['Shark']);
-      expect(game.balls).toEqual(['Hammer']);
+      expect(game.balls).toEqual([{ name: 'Hammer', weight: '15' }]);
     });
 
     it('keeps balls undefined when the game has none', () => {
@@ -321,5 +342,74 @@ describe('frame.utils', () => {
         },
       ]);
     });
+  });
+});
+
+describe('isFirstBallThrow', () => {
+  it('treats the opening throw of any frame as a first ball', () => {
+    expect(isFirstBallThrow({ frameIndex: 0, throws: [] }, 0, 0)).toBe(true);
+    expect(isFirstBallThrow({ frameIndex: 9, throws: [] }, 9, 0)).toBe(true);
+  });
+
+  it('never treats the second throw of frames 1-9 as a first ball', () => {
+    const frame = {
+      frameIndex: 1,
+      throws: [
+        { value: 0, throwIndex: 1 },
+        { value: 10, throwIndex: 2 },
+      ],
+    };
+    expect(isFirstBallThrow(frame, 1, 1)).toBe(false);
+  });
+
+  it('treats the tenth frame second throw as a first ball only after a strike', () => {
+    const afterStrike = {
+      frameIndex: 9,
+      throws: [
+        { value: 10, throwIndex: 1 },
+        { value: 5, throwIndex: 2 },
+      ],
+    };
+    const afterOpen = {
+      frameIndex: 9,
+      throws: [
+        { value: 3, throwIndex: 1 },
+        { value: 4, throwIndex: 2 },
+      ],
+    };
+
+    expect(isFirstBallThrow(afterStrike, 9, 1)).toBe(true);
+    expect(isFirstBallThrow(afterOpen, 9, 1)).toBe(false);
+  });
+
+  it('treats the tenth frame third throw as a first ball after a double or a spare', () => {
+    const double = {
+      frameIndex: 9,
+      throws: [
+        { value: 10, throwIndex: 1 },
+        { value: 10, throwIndex: 2 },
+        { value: 7, throwIndex: 3 },
+      ],
+    };
+    const spare = {
+      frameIndex: 9,
+      throws: [
+        { value: 3, throwIndex: 1 },
+        { value: 7, throwIndex: 2 },
+        { value: 9, throwIndex: 3 },
+      ],
+    };
+    const strikeThenOpen = {
+      frameIndex: 9,
+      throws: [
+        { value: 10, throwIndex: 1 },
+        { value: 3, throwIndex: 2 },
+        { value: 4, throwIndex: 3 },
+      ],
+    };
+
+    expect(isFirstBallThrow(double, 9, 2)).toBe(true);
+    expect(isFirstBallThrow(spare, 9, 2)).toBe(true);
+    expect(isFirstBallThrow(strikeThenOpen, 9, 2)).toBe(false);
   });
 });

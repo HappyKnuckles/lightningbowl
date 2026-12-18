@@ -6,13 +6,7 @@
       "name": "app",
       "installMode": "prefetch",
       "resources": {
-        "files": [
-          "/favicon.ico",
-          "/index.html",
-          "/manifest.webmanifest",
-          "/*.css",
-          "/*.js"
-        ]
+        "files": ["/favicon.ico", "/index.html", "/manifest.webmanifest", "/*.css", "/*.js"]
       }
     },
     {
@@ -20,13 +14,7 @@
       "installMode": "prefetch",
       "updateMode": "prefetch",
       "resources": {
-        "files": [
-          "/assets/**",
-          "!/assets/opencv/**",
-          "/*.svg",
-          "/*.jpg",
-          "/*.png"
-        ]
+        "files": ["/assets/**", "!/assets/opencv/**", "/*.svg", "/*.jpg", "/*.png"]
       }
     },
     {
@@ -34,18 +22,24 @@
       "installMode": "lazy",
       "updateMode": "lazy",
       "resources": {
-        "files": [
-          "/assets/opencv/**"
-        ]
+        "files": ["/assets/opencv/**"]
       }
     }
   ],
   "dataGroups": [
     {
       "name": "ball-images",
-      "urls": [
-        "https://bowwwl.com/sites/default/files/styles/medium/public/balls/**"
-      ],
+      "urls": ["https://images.lightningbowl.de/balls/**"],
+      "cacheConfig": {
+        "strategy": "performance",
+        "maxSize": 1000,
+        "maxAge": "365d",
+        "timeout": "10s"
+      }
+    },
+    {
+      "name": "ball-images-bowwwl",
+      "urls": ["https://bowwwl.com/sites/default/files/**"],
       "cacheConfig": {
         "strategy": "performance",
         "maxSize": 500,
@@ -55,9 +49,7 @@
     },
     {
       "name": "ball-api",
-      "urls": [
-        "https://bowwwl.com/api/**"
-      ],
+      "urls": ["https://bowwwl.com/api/**"],
       "cacheConfig": {
         "strategy": "freshness",
         "maxSize": 100,
@@ -65,10 +57,18 @@
       }
     },
     {
+      "name": "pattern-charts",
+      "urls": ["https://images.lightningbowl.de/**"],
+      "cacheConfig": {
+        "strategy": "performance",
+        "maxSize": 500,
+        "maxAge": "30d",
+        "timeout": "10s"
+      }
+    },
+    {
       "name": "pattern-api",
-      "urls": [
-        "https://pattern.lightningbowl.de/api/**"
-      ],
+      "urls": ["https://pattern.lightningbowl.de/api/**"],
       "cacheConfig": {
         "strategy": "freshness",
         "maxSize": 5000,

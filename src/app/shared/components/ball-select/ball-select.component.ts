@@ -1,3 +1,4 @@
+import { BallImagePipe } from 'src/app/shared/pipes/ball-image-pipe/ball-image.pipe';
 import { Component, computed, inject, input, output, signal, OnInit } from '@angular/core';
 import {
   IonButtons,
@@ -12,14 +13,30 @@ import {
   IonList,
   IonAvatar,
   IonItem,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
+import { ThrowBall } from 'src/app/core/models/game.model';
+import { sameGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { countBallUsage, rankByUsage } from 'src/app/core/utils/game-utils/usage.utils';
 
 @Component({
   selector: 'app-ball-select',
-  imports: [IonItem, IonAvatar, IonList, IonLabel, IonTitle, IonHeader, IonContent, IonCheckbox, IonButton, IonToolbar, IonFooter, IonButtons],
+  imports: [
+    BallImagePipe,
+    IonItem,
+    IonAvatar,
+    IonList,
+    IonLabel,
+    IonTitle,
+    IonHeader,
+    IonContent,
+    IonCheckbox,
+    IonButton,
+    IonToolbar,
+    IonFooter,
+    IonButtons,
+  ],
   templateUrl: './ball-select.component.html',
   styleUrls: ['./ball-select.component.scss'],
 })
@@ -27,9 +44,10 @@ export class BallSelectComponent implements OnInit {
   ballsStore = inject(BallsStore);
   #gamesStore = inject(GamesStore);
 
-  selectedBalls = input.required<string[] | undefined>();
+  selectedBalls = input.required<ThrowBall[] | undefined>();
+  singleSelect = input<boolean>(false);
 
-  ballSelect = output<string[]>();
+  ballSelect = output<ThrowBall[]>();
 
   /** Arsenal sorted by how often each ball was thrown, most used first. */
   rankedArsenal = computed(() => {
@@ -37,7 +55,7 @@ export class BallSelectComponent implements OnInit {
     return rankByUsage(this.ballsStore.arsenal(), usage, (ball) => ball.ball_name + ball.core_weight);
   });
 
-  #tempSelectedBalls = signal<string[]>([]);
+  #tempSelectedBalls = signal<ThrowBall[]>([]);
 
   get tempSelectedBalls() {
     return this.#tempSelectedBalls();
@@ -47,20 +65,25 @@ export class BallSelectComponent implements OnInit {
     this.#tempSelectedBalls.set([...this.selectedBalls()!]);
   }
 
-  toggleBallSelection(ballName: string): void {
+  toggleBallSelection(ballName: string, ballWeight: string): void {
+    const ball: ThrowBall = { name: ballName, weight: ballWeight };
     const currentSelection = this.#tempSelectedBalls();
-    const index = currentSelection.indexOf(ballName);
+    const isSelected = currentSelection.some((selected) => sameGameBall(selected, ball));
 
-    if (index > -1) {
-      const updated = currentSelection.filter((name) => name !== ballName);
-      this.#tempSelectedBalls.set(updated);
+    if (this.singleSelect()) {
+      this.#tempSelectedBalls.set(isSelected ? [] : [ball]);
+      return;
+    }
+
+    if (isSelected) {
+      this.#tempSelectedBalls.set(currentSelection.filter((selected) => !sameGameBall(selected, ball)));
     } else {
-      this.#tempSelectedBalls.set([...currentSelection, ballName]);
+      this.#tempSelectedBalls.set([...currentSelection, ball]);
     }
   }
 
-  isBallSelected(ballName: string): boolean {
-    return this.#tempSelectedBalls().includes(ballName);
+  isBallSelected(ballName: string, ballWeight: string): boolean {
+    return this.#tempSelectedBalls().some((selected) => sameGameBall(selected, { name: ballName, weight: ballWeight }));
   }
 
   confirmBallSelection(): void {

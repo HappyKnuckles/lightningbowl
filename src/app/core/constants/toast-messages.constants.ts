@@ -47,4 +47,13 @@ export const TOAST_MESSAGES = {
   shotAnalysisNoPath: 'No ball path found. Check the lane corners and that the whole lane is in view.',
   shotAnalysisError: 'Error analyzing shot.',
   shotAnalysisVideoError: 'Error loading video.',
+  fitSaveSuccess: 'Fit saved successfully.',
+  fitSaveError: 'Error saving fit.',
+  drillingSaveError: 'Error saving drilling.',
+  layoutPresetSaveSuccess: 'Layout preset saved successfully.',
+  layoutPresetSaveError: 'Error saving layout preset.',
+  layoutPresetRemoveSuccess: 'Layout preset removed successfully.',
+  layoutPresetExists: 'This layout is already a preset.',
+  layoutPresetIncomplete: 'Fill in all layout values to save it as a preset.',
+  invalidMeasurement: 'Invalid measurement. Use inches like 4 1/2, 4.5 or 41/64.',
 };

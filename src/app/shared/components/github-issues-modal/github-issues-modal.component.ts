@@ -1,6 +1,6 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ModalController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular/lazy';
 import {
   IonAvatar,
   IonButton,
@@ -18,9 +18,9 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { documentOutline, openOutline, warningOutline } from 'ionicons/icons';
+import { chevronBack, documentOutline, openOutline, warningOutline } from 'ionicons/icons';
 import { GitHubIssue } from 'src/app/core/models/github-issue.model';
 import { GitHubService } from 'src/app/core/services/github/github.service';
 
@@ -60,6 +60,7 @@ export class GithubIssuesModalComponent implements OnInit {
       documentOutline,
       openOutline,
       warningOutline,
+      chevronBack,
     });
   }
 

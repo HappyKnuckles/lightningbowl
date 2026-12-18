@@ -1,0 +1,39 @@
+name: Release
+
+# Releases test in two steps. Run by hand, it drafts release vX.Y.Z for test's head. Edit the notes and
+# publish the draft on GitHub: that creates the tag and runs this again, which moves master (production)
+# to the released commit.
+# See https://github.com/HappyKnuckles/github-workflows#promote-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump (auto follows the commit types)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      dry-run:
+        description: Only show what would be released
+        type: boolean
+        default: false
+  release:
+    types: [published]
+
+concurrency: release
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      checks: read
+      statuses: read
+      actions: read
+    uses: HappyKnuckles/github-workflows/.github/workflows/promote-release.yml@v1
+    with:
+      source-branch: test
+      target-branch: master
+      bump: ${{ inputs.bump || 'auto' }}
+      dry-run: ${{ inputs.dry-run == true }}
+    secrets:
+      push-key: ${{ secrets.RELEASE_DEPLOY_KEY }}

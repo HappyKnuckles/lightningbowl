@@ -1,7 +1,10 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
 import { GameFilter, TimeRange } from 'src/app/core/models/filter.model';
 import { Game } from 'src/app/core/models/game.model';
+import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
+
+import { getGameBalls, getThrowBallKey, toGameBall } from '../../utils/game-utils/game-ball.utils';
 import { UtilsService } from '../../utils/utils.service';
 const FIFTY_YEARS_MS = 50 * 365.25 * 24 * 60 * 60 * 1000;
 
@@ -53,6 +56,7 @@ export class GameFilterService {
   constructor(
     private utilsService: UtilsService,
     private gamesStore: GamesStore,
+    private ballsStore: BallsStore,
   ) {
     this.setDefaultFilters();
   }
@@ -76,6 +80,13 @@ export class GameFilterService {
       return noneMatch || specificMatch;
     };
 
+    // Games hold canonical balls. A saved filter can predate that ("Phaze", "Phaze 15lbs"), so its
+    // values are brought to the same key the games use.
+    const arsenal = this.ballsStore.arsenal();
+    const known = this.ballsStore.knownBalls();
+    const toKey = (value: string) => (value === '' || value === 'all' ? value : getThrowBallKey(toGameBall(value, arsenal, known)));
+    const selectedBalls = filters.balls.map(toKey);
+
     return games.filter((game) => {
       const gameDate = formatDate(new Date(game.date).toISOString());
 
@@ -89,7 +100,7 @@ export class GameFilterService {
         (!filters.isClean || game.isClean) &&
         (filters.leagues.includes('all') || filters.leagues.length === 0 || filters.leagues.includes(game.league || '')) &&
         matchesMultiSelect(filters.patterns, game.patterns ?? []) &&
-        matchesMultiSelect(filters.balls, game.balls ?? [])
+        matchesMultiSelect(selectedBalls, getGameBalls(game))
       );
     });
   }

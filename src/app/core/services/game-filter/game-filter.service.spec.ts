@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { GameFilter } from 'src/app/core/models/filter.model';
 import { Game } from 'src/app/core/models/game.model';
+import { BallsStore } from 'src/app/core/stores/balls.store';
 import { createEmptyGame } from 'src/app/core/utils/game-utils/frame.utils';
+
 import { GameFilterService } from './game-filter.service';
 
 /**
@@ -28,6 +30,7 @@ describe('GameFilterService.filterGames', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({});
     service = TestBed.inject(GameFilterService);
+    TestBed.inject(BallsStore).arsenal.set([{ ball_name: 'Phaze II', core_weight: '15' } as never]);
     nextId = 0;
   });
 
@@ -125,12 +128,25 @@ describe('GameFilterService.filterGames', () => {
     });
 
     it('matches games containing a selected ball', () => {
-      const phaze = makeGame({ balls: ['Phaze II'] });
-      const other = makeGame({ balls: ['Zen Master'] });
+      const phaze = makeGame({ balls: [{ name: 'Phaze II', weight: '15' }] });
+      const other = makeGame({ balls: [{ name: 'Zen Master', weight: '15' }] });
 
       const result = service.filterGames([phaze, other], { ...baseFilters(), balls: ['Phaze II'] });
 
       expect(ids(result)).toEqual([phaze.gameId]);
+    });
+
+    it('matches a ball across the formats Game.balls has been stored in', () => {
+      // The picker emits "Name{weight}" keys; games saved before weights were tracked hold
+      // plain names, and imported ones hold the display string. All three are the same ball.
+      const key = makeGame({ balls: [{ name: 'Phaze II', weight: '15' }] });
+      const plain = makeGame({ balls: [{ name: 'Phaze II', weight: '15' }] });
+      const display = makeGame({ balls: [{ name: 'Phaze II', weight: '15' }] });
+      const other = makeGame({ balls: [{ name: 'Zen Master', weight: '15' }] });
+
+      const result = service.filterGames([key, plain, display, other], { ...baseFilters(), balls: ['Phaze II15'] });
+
+      expect(ids(result)).toEqual([key.gameId, plain.gameId, display.gameId]);
     });
   });
 

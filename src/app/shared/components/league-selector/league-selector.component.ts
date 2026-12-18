@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, model, OnInit, output, signal } from '@angular/core';
-import { AlertController } from '@ionic/angular';
+import { AlertController } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -17,9 +17,9 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, checkmarkOutline, createOutline, trashOutline, trophyOutline } from 'ionicons/icons';
+import { addOutline, checkmarkOutline, chevronExpandOutline, createOutline, trashOutline, trophyOutline } from 'ionicons/icons';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { SearchBlurDirective } from 'src/app/core/directives/search-blur/search-blur.directive';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
@@ -27,6 +27,7 @@ import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-leagu
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { AppFacade } from 'src/app/core/stores/app.facade';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 @Component({
   selector: 'app-league-selector',
@@ -75,11 +76,11 @@ export class LeagueSelectorComponent implements OnInit {
     private alertController: AlertController,
     private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
   ) {
-    addIcons({ trophyOutline, addOutline, checkmarkOutline, createOutline, trashOutline });
+    addIcons({ trophyOutline, addOutline, checkmarkOutline, createOutline, trashOutline, chevronExpandOutline });
   }
 
   ngOnInit(): void {
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   availableLeagues = computed(() => {

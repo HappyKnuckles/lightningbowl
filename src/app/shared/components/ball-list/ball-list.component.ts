@@ -1,5 +1,6 @@
+import { BallImagePipe } from 'src/app/shared/pipes/ball-image-pipe/ball-image.pipe';
 import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter } from '@angular/core';
-import { IonItem, IonContent, IonAvatar, IonImg, IonList, IonLabel, IonHeader, IonToolbar, IonTitle } from '@ionic/angular/standalone';
+import { IonItem, IonContent, IonAvatar, IonImg, IonList, IonLabel, IonHeader, IonToolbar, IonTitle } from '@ionic/angular';
 import { Ball } from 'src/app/core/models/ball.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 
@@ -8,7 +9,7 @@ import { BallsStore } from 'src/app/core/stores/balls.store';
   templateUrl: './ball-list.component.html',
   styleUrls: ['./ball-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonTitle, IonToolbar, IonHeader, IonLabel, IonList, IonImg, IonAvatar, IonItem, IonContent],
+  imports: [BallImagePipe, IonTitle, IonToolbar, IonHeader, IonLabel, IonList, IonImg, IonAvatar, IonItem, IonContent],
 })
 export class BallListComponent {
   @Input() balls: Ball[] = [];

@@ -22,7 +22,7 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { arrowUndoOutline, folderOpenOutline, refreshOutline, sparklesOutline, videocamOutline } from 'ionicons/icons';
 
@@ -545,15 +545,11 @@ export class ShotAnalysisPage implements OnDestroy {
     this.loupeVisible.set(true);
   }
 
-  /**
-   * The picker's list carries no oil data, so the pattern is looked up again with it. This goes
-   * through the search: `patterns/<url>` can't be used, the URLs are full links and the double slash
-   * in them gets the request redirected.
-   */
+  /** The picker's list carries no oil data, so the pattern is found by its title and loaded again, oil rows included, by id. */
   async #loadPattern(title: string): Promise<void> {
-    const url = this.patternsStore.allPatterns().find((p) => p.title === title)?.url;
-    const { patterns } = await this.#patternService.searchPattern(title, true);
-    const pattern = (url && patterns.find((p) => p.url === url)) || patterns.find((p) => p.title === title);
+    const summary = await this.#patternService.findPatternByTitle(title);
+    if (!summary?.id) return;
+    const pattern = await this.#patternService.getPatternData(summary.id);
     if (pattern && (pattern.forwards_data?.length || pattern.reverse_data?.length)) {
       this.pattern.set(pattern);
       savePatternTitle(pattern.title);

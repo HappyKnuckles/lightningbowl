@@ -162,7 +162,7 @@
           <ng-template>
             <app-generic-typeahead
               [config]="patternTypeaheadConfig"
-              [items]="patternsStore.allPatterns()"
+              [items]="patternsStore.myPatterns()"
               [prevSelectedItems]="patternTitles()"
               (selectedItemsChange)="onPatternSelected($event)">
             </app-generic-typeahead>

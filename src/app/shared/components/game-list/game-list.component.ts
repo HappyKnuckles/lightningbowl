@@ -42,6 +42,7 @@ import {
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Game, ThrowBall } from 'src/app/core/models/game.model';
 import {
+  countThrowsByBall,
   findBall,
   formatThrowBall,
   getBallTracking,
@@ -49,6 +50,7 @@ import {
   getGameBallNames,
   getThrowBallKey,
   getUniqueGameBalls,
+  throwBallSummary,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { Pattern } from 'src/app/core/models/pattern.model';
 import { GameEditService } from 'src/app/core/services/game-edit/game-edit.service';
@@ -242,7 +244,7 @@ export class GameListComponent implements OnInit {
         src: ballImageUrl(findBall(ball, known)),
       }));
       if (throwTracked) {
-        const throws = countThrowsByBall(game);
+        const throws = countThrowsByBall(game.frames ?? []);
         balls.sort((a, b) => (throws.get(b.key) ?? 0) - (throws.get(a.key) ?? 0));
       }
 
@@ -253,7 +255,7 @@ export class GameListComponent implements OnInit {
         thumbs: balls.slice(0, ROW_BALL_THUMBS),
         moreThumbs: Math.max(balls.length - ROW_BALL_THUMBS, 0),
         throwTracked,
-        throwSummary: throwTracked ? throwBallSummary(game) : '',
+        throwSummary: throwTracked ? throwBallSummary(game.frames ?? []) : '',
       };
     }
     return vms;
@@ -717,34 +719,4 @@ export class GameListComponent implements OnInit {
     const { role } = await alert.onDidDismiss();
     return role === 'confirm';
   }
-}
-
-/** "IQ Tour 15lbs · 34 throws" per ball, most used first. */
-function throwBallSummary(game: Game): string {
-  const counts = new Map<string, number>();
-  for (const frame of game.frames ?? []) {
-    for (const t of frame.throws ?? []) {
-      if (!t.ball?.name) continue;
-      const label = formatThrowBall(t.ball);
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-    }
-  }
-
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, throws]) => `${label} · ${throws} throws`)
-    .join('\n');
-}
-
-/** How many recorded throws each ball (by `getThrowBallKey`) was thrown on. */
-function countThrowsByBall(game: Game): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const frame of game.frames ?? []) {
-    for (const t of frame.throws ?? []) {
-      if (!t.ball?.name) continue;
-      const key = getThrowBallKey(t.ball);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  return counts;
 }

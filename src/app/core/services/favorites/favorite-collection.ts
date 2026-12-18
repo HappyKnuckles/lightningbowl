@@ -14,26 +14,26 @@ export interface FavoriteCollectionOptions<T> {
  * On load, favorites saved in an older shape are normalized and saved again in the current one.
  */
 export class FavoriteCollection<T> {
-  readonly #items = signal(new Map<string, T>());
+  readonly #favorites = signal(new Map<string, T>());
   /** The favorites by key. */
-  readonly items: Signal<ReadonlyMap<string, T>> = this.#items.asReadonly();
+  readonly favorites: Signal<ReadonlyMap<string, T>> = this.#favorites.asReadonly();
   /** The favorites, in the order they were added. */
-  readonly all = computed(() => [...this.#items().values()]);
+  readonly all = computed(() => [...this.#favorites().values()]);
   /** The favorites' keys, in the order they were added. */
-  readonly keys = computed(() => [...this.#items().keys()]);
+  readonly keys = computed(() => [...this.#favorites().keys()]);
 
   constructor(private readonly options: FavoriteCollectionOptions<T>) {
     this.#load();
   }
 
   has(item: T): boolean {
-    return this.#items().has(this.options.keyOf(item));
+    return this.#favorites().has(this.options.keyOf(item));
   }
 
   /** Adds the item, or removes it if it's a favorite already; returns whether it's a favorite now. */
   toggle(item: T): boolean {
     const key = this.options.keyOf(item);
-    const next = new Map(this.#items());
+    const next = new Map(this.#favorites());
     const added = !next.delete(key);
     if (added) next.set(key, this.options.normalize(item));
     this.#set(next);
@@ -42,7 +42,7 @@ export class FavoriteCollection<T> {
 
   /** Swaps in fresher copies of items that are favorites; other items are ignored. */
   update(items: readonly T[]): void {
-    const current = this.#items();
+    const current = this.#favorites();
     const fresh = items.filter((item) => current.has(this.options.keyOf(item)));
     if (fresh.length === 0) return;
     const next = new Map(current);
@@ -51,7 +51,7 @@ export class FavoriteCollection<T> {
   }
 
   #set(items: Map<string, T>): void {
-    this.#items.set(items);
+    this.#favorites.set(items);
     this.#save();
   }
 
@@ -79,7 +79,7 @@ export class FavoriteCollection<T> {
       return;
     }
     const items = saved.filter((item) => typeof item === 'object' && item !== null).map(this.options.normalize);
-    this.#items.set(new Map(items.map((item) => [this.options.keyOf(item), item])));
+    this.#favorites.set(new Map(items.map((item) => [this.options.keyOf(item), item])));
     // saved in an older shape: write them back once in the current one
     if (JSON.stringify(this.all()) !== raw) this.#save();
   }
@@ -88,7 +88,6 @@ export class FavoriteCollection<T> {
     if (!this.options.migrateLegacy) return;
     try {
       const items = (await this.options.migrateLegacy(keys)).map(this.options.normalize);
-      // nothing found (e.g. offline): keep the old keys and try again on the next start
       if (items.length === 0) return;
       this.#set(new Map(items.map((item) => [this.options.keyOf(item), item])));
     } catch (error) {

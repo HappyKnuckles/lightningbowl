@@ -1,3 +1,6 @@
+import { Signal, Type, WritableSignal } from '@angular/core';
+import { TypeaheadConfig } from './typeahead-config.model';
+
 /* eslint-disable @typescript-eslint/consistent-type-definitions */
 export type GameFilter = {
   excludePractice: boolean;
@@ -75,10 +78,45 @@ export type FilterValue = string | number | boolean | string[] | null | undefine
 /** The keys of a filter type, as the configs name them. */
 export type FilterKey<F> = Extract<keyof F, string>;
 
+/** One choice in a select. */
+export interface FilterOption {
+  label: string;
+  value: FilterValue;
+}
+
+/**
+ * How a config is edited in the filter modal. The functions run in an injection context, so they can
+ * `inject()` what they need (a store's signal, a typeahead config).
+ */
+export type FilterInput =
+  /** An ion-toggle for a boolean. */
+  | { kind: 'toggle' }
+  /** An ion-select; `emptyValue` replaces an empty multi-selection (e.g. back to "all"). */
+  | {
+      kind: 'select';
+      options: readonly FilterOption[] | (() => Signal<readonly FilterOption[]>);
+      multiple?: boolean;
+      placeholder?: string;
+      emptyValue?: FilterValue;
+    }
+  /** A row that opens the generic typeahead in a modal, for long lists. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any item type; the typeahead only hands back keys
+  | { kind: 'typeahead'; items: () => Signal<unknown[]>; config: () => TypeaheadConfig<any> }
+  /** Two number inputs for a range; clearing one goes back to its default. */
+  | { kind: 'range'; inputmode?: 'decimal' | 'numeric'; maxlength?: number }
+  /** A field too special for config; the component edits the filter service itself. */
+  | { kind: 'component'; component: Type<unknown> };
+
 interface FilterConfigBase {
   label: string;
   prefix?: string;
   suffix?: string;
+  /** How the filter modal edits it; left out, it only shows as a chip. */
+  input?: FilterInput;
+  /** The modal's label, where it reads differently from the chip ("Exclude discontinued"). */
+  inputLabel?: string;
+  /** False for modal-only fields that never show as a chip. */
+  chip?: boolean;
 }
 
 /** One field of a filter, shown as a chip once it differs from its default. */
@@ -104,3 +142,22 @@ export type FilterConfig<F> = FilterFieldConfig<F> | FilterRangeConfig<F>;
 //   AVAILABLE = 'available',
 //   DISCONTINUED = 'discontinued',
 // }
+
+/** What the generic filter modal needs from a filter service. */
+export interface FilterSource<F> {
+  readonly activeFilterCount: Signal<number>;
+  readonly defaultFilters: F;
+  readonly filters: WritableSignal<F>;
+  /** The plural shown in the confirm button: "Confirm (12 Balls)". */
+  readonly itemLabel: string;
+  /** Matches for the current filters, when they are known right away (the confirm button follows it live). */
+  readonly liveMatchCount?: Signal<number>;
+  /** Matches for some filters, when that takes a request; called debounced while editing. */
+  countMatches?(filters: F): Promise<number>;
+  resetFilters(): void;
+  /** Goes back to the last saved filters (on Cancel). */
+  restoreSavedFilters(): void;
+  saveFilters(): void;
+  /** Analytics once the filters are applied. */
+  trackApplied?(filters: F, activeFilterCount: number): void;
+}

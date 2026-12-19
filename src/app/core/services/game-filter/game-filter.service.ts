@@ -1,6 +1,7 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
 import { GAME_FILTER_CONFIGS } from 'src/app/core/configs/filter/game-filter.config';
-import { GameFilter, TimeRange } from 'src/app/core/models/filter.model';
+import { FilterSource, GameFilter, TimeRange } from 'src/app/core/models/filter.model';
+import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { Game } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
@@ -12,7 +13,7 @@ const FIFTY_YEARS_MS = 50 * 365.25 * 24 * 60 * 60 * 1000;
 @Injectable({
   providedIn: 'root',
 })
-export class GameFilterService {
+export class GameFilterService implements FilterSource<GameFilter> {
   defaultFilters: GameFilter = {
     excludePractice: false,
     minScore: 0,
@@ -38,9 +39,14 @@ export class GameFilterService {
     return this.filterGames(games, filters);
   });
 
+  readonly liveMatchCount = computed(() => this.filteredGames().length);
+
+  readonly itemLabel = 'Games';
+
   constructor(
     private gamesStore: GamesStore,
     private ballsStore: BallsStore,
+    private analyticsService: AnalyticsService,
   ) {
     this.setDefaultFilters();
   }
@@ -95,6 +101,25 @@ export class GameFilterService {
 
   resetFilters(): void {
     this.filters.update(() => ({ ...this.defaultFilters }));
+  }
+
+  restoreSavedFilters(): void {
+    this.filters.set(this.loadInitialFilters());
+  }
+
+  trackApplied(filters: GameFilter, activeFilterCount: number): void {
+    void this.analyticsService.trackGameFilterApplied({
+      active_filter_count: activeFilterCount,
+      has_leagues: filters.leagues.length > 0,
+      has_balls: filters.balls.length > 0,
+      has_patterns: filters.patterns.length > 0,
+      has_date_range: !!filters.startDate || !!filters.endDate,
+      has_score_range: filters.minScore > 0 || filters.maxScore < 300,
+      exclude_practice: filters.excludePractice,
+      is_clean_only: filters.isClean,
+      is_perfect_only: filters.isPerfect,
+      time_range: filters.timeRange,
+    });
   }
 
   setDefaultFilters(): void {

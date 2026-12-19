@@ -1,6 +1,7 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
 import { Ball } from 'src/app/core/models/ball.model';
-import { BallFilter, CoreType, CoverstockType, Market } from 'src/app/core/models/filter.model';
+import { BallFilter, CoreType, CoverstockType, FilterSource, Market } from 'src/app/core/models/filter.model';
+import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { BallSortField, SortDirection } from 'src/app/core/models/sort.model';
 import { BALL_FILTER_CONFIGS } from 'src/app/core/configs/filter/ball-filter.config';
 import { BallsStore } from 'src/app/core/stores/balls.store';
@@ -12,7 +13,7 @@ import { NetworkService } from '../network/network.service';
 @Injectable({
   providedIn: 'root',
 })
-export class BallFilterService {
+export class BallFilterService implements FilterSource<BallFilter> {
   defaultFilters: BallFilter = {
     brands: [],
     coverstocks: [],
@@ -30,6 +31,7 @@ export class BallFilterService {
     inArsenal: false,
   };
 
+  // eslint-disable-next-line perfectionist/sort-classes -- loadInitialFilters() reads defaultFilters, so it must be set first
   readonly filters = signal<BallFilter>(this.loadInitialFilters());
 
   /** Active filters for the badge; a range counts once, as on the chips. */
@@ -42,10 +44,13 @@ export class BallFilterService {
     return this.filterBalls(balls, filters);
   });
 
+  readonly itemLabel = 'Balls';
+
   constructor(
     private ballsStore: BallsStore,
     private ballService: BallService,
     private networkService: NetworkService,
+    private analyticsService: AnalyticsService,
   ) {}
 
   /**
@@ -81,6 +86,25 @@ export class BallFilterService {
 
   resetFilters(): void {
     this.filters.update(() => ({ ...this.defaultFilters }));
+  }
+
+  restoreSavedFilters(): void {
+    this.filters.set(this.loadInitialFilters());
+  }
+
+  trackApplied(filters: BallFilter, activeFilterCount: number): void {
+    void this.analyticsService.trackBallFilterApplied({
+      active_filter_count: activeFilterCount,
+      has_brands: filters.brands.length > 0,
+      has_cores: filters.cores.length > 0,
+      has_coverstocks: filters.coverstocks.length > 0,
+      has_core_type: filters.coreType !== CoreType.ALL,
+      has_coverstock_types: filters.coverstockTypes.length > 0,
+      has_market: filters.market !== Market.ALL,
+      has_rg_range: filters.minRg > 0 || filters.maxRg < 999,
+      has_diff_range: filters.minDiff > 0 || filters.maxDiff < 999,
+      in_arsenal_only: filters.inArsenal,
+    });
   }
 
   filterBalls(balls: Ball[], filters: BallFilter): Ball[] {

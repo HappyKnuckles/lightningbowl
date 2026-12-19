@@ -1,0 +1,20 @@
+.filter-list {
+  padding-top: 8px;
+}
+
+.selection {
+  margin-left: 12px;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.typeahead-selector::part(detail-icon) {
+  opacity: 1;
+  color: var(--ion-color-step-650, var(--ion-text-color-step-350, #595959));
+  margin-inline-start: 4px;
+  margin-inline-end: 0;
+  font-size: 18px;
+  --ionicon-stroke-width: 48px;
+}

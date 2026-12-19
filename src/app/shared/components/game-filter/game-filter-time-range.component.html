@@ -1,0 +1,51 @@
+<ion-item>
+  <ion-select
+    name="timeRange"
+    label="Time Range"
+    [ngModel]="gameFilterService.filters().timeRange"
+    (ionChange)="updateTimeRange($event.detail.value)">
+    @for (range of timeRanges; track range.value) {
+      <ion-select-option [value]="range.value">{{ range.label }}</ion-select-option>
+    }
+  </ion-select>
+</ion-item>
+@defer {
+  <ion-item>
+    <ion-label>Advanced time range</ion-label>
+    <div class="range-group" slot="end">
+      <ion-datetime-button datetime="datetime-min"></ion-datetime-button>
+      <span class="range-separator">-</span>
+      <ion-datetime-button datetime="datetime-max"></ion-datetime-button>
+    </div>
+  </ion-item>
+}
+
+<ion-modal [keepContentsMounted]="true">
+  <ng-template>
+    <ion-datetime
+      id="datetime-min"
+      locale="de-DE"
+      name="startDate"
+      presentation="date"
+      [formatOptions]="dateFormat"
+      [ngModel]="gameFilterService.filters().startDate"
+      [highlightedDates]="highlightedDates()"
+      [min]="minStartDate()"
+      [max]="gameFilterService.filters().endDate"
+      (ionChange)="updateDate('startDate', $event.detail.value)"></ion-datetime>
+  </ng-template>
+</ion-modal>
+<ion-modal [keepContentsMounted]="true">
+  <ng-template>
+    <ion-datetime
+      id="datetime-max"
+      locale="de-DE"
+      name="endDate"
+      presentation="date"
+      [formatOptions]="dateFormat"
+      [ngModel]="gameFilterService.filters().endDate"
+      [highlightedDates]="highlightedDates()"
+      [min]="gameFilterService.filters().startDate"
+      (ionChange)="updateDate('endDate', $event.detail.value)"></ion-datetime>
+  </ng-template>
+</ion-modal>

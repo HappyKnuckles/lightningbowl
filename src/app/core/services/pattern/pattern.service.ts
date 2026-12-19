@@ -44,7 +44,6 @@ export class PatternService {
     const params: Record<string, string | number | string[]> = {
       page: query.page,
       size: PATTERN_PAGE_SIZE,
-      include_oil: 'false',
     };
     if (query.sortField !== PatternSortField.RELEVANCE) params['sort'] = `${query.sortField},${query.sortDirection}`;
     const term = query.search?.trim();

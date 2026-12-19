@@ -54,14 +54,14 @@ describe('PatternService', () => {
     page: { number, size, totalElements, totalPages: Math.ceil(totalElements / size) },
   });
 
-  it('loads a page of the list from /api/v2/patterns, without the oil rows', async () => {
+  it('loads a page of the list from /api/v2/patterns', async () => {
     const result = service.searchPatterns({ page: 2, sortField: 'distance', sortDirection: 'desc' });
 
     const req = await request('v2/patterns');
     expect(req.request.params.get('page')).toBe('2');
     expect(req.request.params.get('size')).toBe(String(PATTERN_PAGE_SIZE));
     expect(req.request.params.getAll('sort')).toEqual(['distance,desc']);
-    expect(req.request.params.get('include_oil')).toBe('false');
+    expect(req.request.params.has('include_oil')).toBe(false);
     expect(req.request.params.has('search')).toBe(false);
     expect(req.request.params.has('favorite')).toBe(false);
     for (const v1 of ['per_page', 'sort_field', 'sort_direction', 'q']) expect(req.request.params.has(v1)).toBe(false);

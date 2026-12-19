@@ -47,7 +47,7 @@ export class PatternService {
     };
     if (query.sortField !== PatternSortField.RELEVANCE) params['sort'] = `${query.sortField},${query.sortDirection}`;
     const term = query.search?.trim();
-    if (term) params['search'] = term;
+    if (term) params['q'] = term;
     if (query.favorites?.length) params['favorite'] = query.favorites;
     return firstValueFrom(this.http.get<PatternPage>(`${environment.patternEndpoint}v2/patterns`, { params }));
   }

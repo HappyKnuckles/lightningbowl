@@ -86,7 +86,7 @@ export async function installPatternMocks(page: Page, patterns: Pattern[]): Prom
   await page.route(/\/api\/v2\/patterns\?/, (route) => {
     const params = new URL(route.request().url()).searchParams;
     const number = Number(params.get('page') ?? 0);
-    const q = (params.get('search') ?? '').toLowerCase();
+    const q = (params.get('q') ?? '').toLowerCase();
     const matched = patterns.filter((p) => p.title.toLowerCase().includes(q));
     const summaries = matched.map(({ forwards_data: _f, reverse_data: _r, ...summary }) => summary);
     const size = Math.max(matched.length, 1);

@@ -62,9 +62,9 @@ describe('PatternService', () => {
     expect(req.request.params.get('size')).toBe(String(PATTERN_PAGE_SIZE));
     expect(req.request.params.getAll('sort')).toEqual(['distance,desc']);
     expect(req.request.params.has('include_oil')).toBe(false);
-    expect(req.request.params.has('search')).toBe(false);
+    expect(req.request.params.has('q')).toBe(false);
     expect(req.request.params.has('favorite')).toBe(false);
-    for (const v1 of ['per_page', 'sort_field', 'sort_direction', 'q']) expect(req.request.params.has(v1)).toBe(false);
+    for (const v1 of ['per_page', 'sort_field', 'sort_direction', 'search']) expect(req.request.params.has(v1)).toBe(false);
     req.flush(v2Page([{ url: 'u1', title: 'Badger' }], 2, 120));
 
     expect(await result).toMatchObject({ content: [{ title: 'Badger' }], page: { number: 2, totalElements: 120, totalPages: 3 } });
@@ -74,7 +74,7 @@ describe('PatternService', () => {
     const result = service.searchPatterns({ page: 0, sortField: 'title', sortDirection: 'asc', search: ' Shark ', favorites: ['u2', 'u1'] });
 
     const req = await request('v2/patterns');
-    expect(req.request.params.get('search')).toBe('Shark');
+    expect(req.request.params.get('q')).toBe('Shark');
     expect(req.request.params.getAll('favorite')).toEqual(['u2', 'u1']);
     req.flush(v2Page([{ url: 'u2', title: 'Shark' }], 0, 1));
     await result;
@@ -113,7 +113,7 @@ describe('PatternService', () => {
     const search = service.findPatternsPage('shark', 0);
     const searchReq = await request('v2/patterns');
     expect(searchReq.request.params.get('page')).toBe('0');
-    expect(searchReq.request.params.get('search')).toBe('shark');
+    expect(searchReq.request.params.get('q')).toBe('shark');
     expect(searchReq.request.params.has('sort')).toBe(false);
     searchReq.flush(v2Page([{ url: 'u2', title: 'Shark' }], 0, 1));
     expect((await search).hasMore).toBe(false);

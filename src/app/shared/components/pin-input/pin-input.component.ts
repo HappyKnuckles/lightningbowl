@@ -9,7 +9,8 @@ import { ThrowBall } from 'src/app/core/models/game.model';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
-import { findBall, formatThrowBall } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { findBall, toThrowBall } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { gameBallLabel } from 'src/app/core/utils/ball-utils/arsenal-ball.utils';
 import { pinsKnockedDownByThrow, getThrowOutcome } from 'src/app/core/utils/game-utils/pin.utils';
 import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
 import { BallSelectComponent } from '../ball-select/ball-select.component';
@@ -91,7 +92,7 @@ export class PinInputComponent {
     return arsenalBall?.thumbnail_image ? ballImageUrl(arsenalBall) : undefined;
   });
 
-  readonly selectedBallDisplayName = computed(() => formatThrowBall(this.selectedBall()));
+  readonly selectedBallDisplayName = computed(() => gameBallLabel(this.selectedBall(), this.ballsStore.arsenal()));
 
   /** Pins tapped but not confirmed. A model, so a parent that destroys the deck can keep them. */
   readonly selectedPins = model<number[]>([]);
@@ -182,7 +183,8 @@ export class PinInputComponent {
     if (saved.length === 0) return;
 
     if (saved.length === 1) {
-      this.ballSelected.emit({ name: saved[0].ball_name, weight: saved[0].core_weight });
+      // the arsenal ball it became, so the throw says which ball it was
+      this.ballSelected.emit(toThrowBall(findBall(toThrowBall(saved[0]), this.ballsStore.arsenal()) ?? saved[0]));
       return;
     }
 

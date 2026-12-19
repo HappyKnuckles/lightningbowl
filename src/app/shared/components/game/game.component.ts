@@ -49,10 +49,8 @@ import { SettingsStore } from 'src/app/core/stores/settings.store';
 import {
   countThrowBalls,
   findBall,
-  formatThrowBall,
-  getGameBallLabels,
-  getThrowBallForPosition,
   getUniqueGameBalls,
+  getThrowBallForPosition,
   getThrowBallKey,
   resolveBallTracking,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
@@ -65,7 +63,8 @@ import { PinDeckComponent } from '../pin-deck/pin-deck.component';
 import { PinInputComponent, ThrowConfirmedEvent } from '../pin-input/pin-input.component';
 import { formatThrowDisplay } from 'src/app/core/utils/game-utils/score-input.utils';
 import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
-import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
+import { gameBallLabel } from 'src/app/core/utils/ball-utils/arsenal-ball.utils';
+import { ballPickerFor, pickedGameBalls } from 'src/app/core/utils/ball-utils/ball-picker.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface ThrowCellView {
@@ -207,7 +206,7 @@ export class GameComponent implements OnInit {
           showPinDeck: value !== undefined && (throwIndex !== 1 || isTenth || first !== 10),
           disabled: (throwIndex === 1 && !isTenth && first === 10) || (throwIndex === 2 && first !== 10 && (first ?? 0) + (second ?? 0) !== 10),
           ballThumb: ball ? resolveThumb(ball) : undefined,
-          ballLabel: formatThrowBall(ball),
+          ballLabel: gameBallLabel(ball, arsenal),
         };
       });
 
@@ -227,7 +226,10 @@ export class GameComponent implements OnInit {
     });
   });
 
-  ballsText = computed(() => getGameBallLabels(this.currentGame()).join(', '));
+  ballsText = computed(() => {
+    const arsenal = this.ballsStore.arsenal();
+    return [...new Set(getUniqueGameBalls(this.currentGame()).map((ball) => gameBallLabel(ball, arsenal)))].join(', ');
+  });
 
   /**
    * Which ball UI this game gets. A game that already carries ball data keeps its own mode;
@@ -261,6 +263,7 @@ export class GameComponent implements OnInit {
   /** Read-only summary of the balls used per throw: "IQ Tour · 34 throws". */
   throwBallSummary = computed(() => {
     const counts = new Map<string, { label: string; throws: number }>();
+    const arsenal = this.ballsStore.arsenal();
     let untracked = 0;
     for (const frame of this.currentGame().frames ?? []) {
       for (const t of frame.throws ?? []) {
@@ -268,7 +271,7 @@ export class GameComponent implements OnInit {
           untracked++;
           continue;
         }
-        const label = formatThrowBall(t.ball);
+        const label = gameBallLabel(t.ball, arsenal);
         const entry = counts.get(label) ?? { label, throws: 0 };
         entry.throws++;
         counts.set(label, entry);
@@ -296,7 +299,8 @@ export class GameComponent implements OnInit {
     const game = this.currentGame();
     const throws = new Map(this.throwBallSummary().balls.map((ball) => [ball.label, ball.throws]));
     const known = this.ballsStore.knownBalls();
-    const balls = getUniqueGameBalls(game).map((ball) => ({ label: formatThrowBall(ball), src: ballImageUrl(findBall(ball, known)) }));
+    const arsenal = this.ballsStore.arsenal();
+    const balls = getUniqueGameBalls(game).map((ball) => ({ label: gameBallLabel(ball, arsenal), src: ballImageUrl(findBall(ball, known)) }));
     if (this.isThrowTracking()) balls.sort((a, b) => (throws.get(b.label) ?? 0) - (throws.get(a.label) ?? 0));
     return {
       league: game.league || 'Practice',
@@ -424,7 +428,7 @@ export class GameComponent implements OnInit {
     if (!(await this.confirmReplaceThrowBalls())) return;
     // picked balls may come from an API search, so keep them resolvable offline
     void this.ballsStore.rememberBalls(selected);
-    this.ballsChanged.emit(selected.map((b) => ({ name: b.ball_name, weight: b.core_weight })));
+    this.ballsChanged.emit(pickedGameBalls(selected, this.currentGame().balls, this.ballsStore.arsenal()));
     this.saveBallToArsenal(selected);
   }
 

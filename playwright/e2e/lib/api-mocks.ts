@@ -87,7 +87,17 @@ export async function installPatternMocks(page: Page, patterns: Pattern[]): Prom
     const params = new URL(route.request().url()).searchParams;
     const number = Number(params.get('page') ?? 0);
     const q = (params.get('q') ?? '').toLowerCase();
-    const matched = patterns.filter((p) => p.title.toLowerCase().includes(q));
+    // The filters the e2e uses: categories and the distance range
+    const categories = params.getAll('category').map((c) => c.toLowerCase());
+    const minDistance = Number(params.get('minDistance') ?? -Infinity);
+    const maxDistance = Number(params.get('maxDistance') ?? Infinity);
+    const matched = patterns.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) &&
+        (categories.length === 0 || categories.includes(p.category.toLowerCase())) &&
+        parseFloat(p.distance) >= minDistance &&
+        parseFloat(p.distance) <= maxDistance,
+    );
     const summaries = matched.map(({ forwards_data: _f, reverse_data: _r, ...summary }) => summary);
     const size = Math.max(matched.length, 1);
     return json(route, {

@@ -44,6 +44,7 @@ import {
   chevronBack,
   documentOutline,
   ellipsisVerticalOutline,
+  filterOutline,
   heart,
   heartOutline,
   linkOutline,
@@ -53,6 +54,10 @@ import { SearchBlurDirective } from 'src/app/core/directives/search-blur/search-
 import { SearchHistoryDirective } from 'src/app/core/directives/search-history/search-history.directive';
 import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
 import { PatternSortField, PatternSortOption, SortDirection } from 'src/app/core/models/sort.model';
+import { PATTERN_FILTER_CONFIGS } from 'src/app/core/configs/filter/pattern-filter.config';
+import { PatternFilterService } from 'src/app/core/services/pattern-filter/pattern-filter.service';
+import { GenericFilterActiveComponent } from 'src/app/shared/components/generic-filter-active/generic-filter-active.component';
+import { PatternFilterComponent } from 'src/app/shared/components/pattern-filter/pattern-filter.component';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { FavoritesService } from 'src/app/core/services/favorites/favorites.service';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
@@ -107,6 +112,7 @@ import { BowlingRefresherComponent } from '../../shared/components/bowling-refre
     SearchSuggestionsComponent,
     SortHeaderComponent,
     BowlingRefresherComponent,
+    GenericFilterActiveComponent,
   ],
 })
 export class PatternPage implements OnInit {
@@ -134,6 +140,8 @@ export class PatternPage implements OnInit {
     label: 'Title (A-Z)',
   });
   imagesUrl = environment.imagesUrl;
+  readonly patternFilterConfigs = PATTERN_FILTER_CONFIGS;
+  readonly isFilterActive = computed(() => this.patternFilterService.activeFilterCount() > 0);
   /** "Best Match" is offered only while searching. */
   readonly sortOptions = computed(() =>
     this.isSearching() ? [this.sortService.BEST_MATCH_OPTION, ...this.sortService.PATTERN_SORT_OPTIONS] : this.sortService.PATTERN_SORT_OPTIONS,
@@ -150,19 +158,23 @@ export class PatternPage implements OnInit {
   private firstPageLoading = false;
   /** The sort that was active when the search started, restored when it's cleared. */
   private sortBeforeSearch: PatternSortOption | null = null;
+  /** The filter modal edits the filters step by step; the list follows once it closes. */
+  private filterModalOpen = false;
+  private reloadAfterFilterModal = false;
 
   /** Everything that changes which patterns the API should return. */
   private readonly query = computed(() => ({
+    filters: this.patternFilterService.filterParams(),
     search: this.searchTerm(),
     sort: this.currentSortOption(),
     favoritesFirst: this.favoritesFirst(),
     online: this.isOnline(),
   }));
 
-  /** Offline: the known patterns matching the search. */
+  /** Offline: the known patterns matching the filters and the search. */
   private readonly offlineResult = computed(() => {
     const search = this.searchTerm().trim();
-    const known = this.patternsStore.knownPatterns();
+    const known = this.patternFilterService.filterPatterns(this.patternsStore.knownPatterns(), this.patternFilterService.filters());
     if (search === '') return known;
     const fuse = new Fuse(known, {
       keys: [
@@ -195,6 +207,7 @@ export class PatternPage implements OnInit {
     private networkService: NetworkService,
     public favoritesService: FavoritesService,
     private analyticsService: AnalyticsService,
+    public patternFilterService: PatternFilterService,
   ) {
     addIcons({
       addOutline,
@@ -207,6 +220,7 @@ export class PatternPage implements OnInit {
       heart,
       heartOutline,
       ellipsisVerticalOutline,
+      filterOutline,
     });
     toObservable(this.query)
       .pipe(debounceTime(150), takeUntilDestroyed())
@@ -247,7 +261,10 @@ export class PatternPage implements OnInit {
 
   /** A new search, sort or favorites setting (debounced): reload the list online; offline it's computed. */
   onQueryChange(online: boolean): void {
-    if (online) {
+    if (online && this.filterModalOpen) {
+      // the modal counts its own matches; only the final filters matter for this list
+      this.reloadAfterFilterModal = true;
+    } else if (online) {
       void this.loadFirstPage();
     } else {
       this.isPageLoading.set(false);
@@ -340,10 +357,29 @@ export class PatternPage implements OnInit {
     this.searchTerm.set(term);
   }
 
-  /** The API query for the current search and sort; favorites among the matches go first when asked. */
+  async openFilterModal(): Promise<void> {
+    const modal = await this.modalCtrl.create({
+      component: PatternFilterComponent,
+    });
+    this.filterModalOpen = true;
+    this.reloadAfterFilterModal = false;
+    void modal.onWillDismiss().then(() => {
+      this.filterModalOpen = false;
+      if (this.reloadAfterFilterModal && this.isOnline()) {
+        this.reloadAfterFilterModal = false;
+        this.isPageLoading.set(true);
+        void this.loadFirstPage();
+      }
+    });
+    void modal.onDidDismiss().then(() => this.scrollToTop());
+    return await modal.present();
+  }
+
+  /** The API query for the current filters, search and sort; favorites among the matches go first when asked. */
   private listQueryNow(): Omit<PatternQuery, 'page'> {
     const { field, direction } = this.currentSortOption();
     return {
+      filters: this.patternFilterService.filterParams(),
       search: this.searchTerm(),
       sortField: field,
       sortDirection: direction,

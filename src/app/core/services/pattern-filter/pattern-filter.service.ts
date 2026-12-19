@@ -55,6 +55,9 @@ export class PatternFilterService {
     return [...new Set(known.filter(Boolean))].sort((a, b) => a.localeCompare(b));
   });
 
+  /** The categories as items of the generic typeahead. */
+  readonly categoryItems = computed(() => this.categories().map((name) => ({ name })));
+
   constructor(
     private patternService: PatternService,
     private patternsStore: PatternsStore,
@@ -65,7 +68,8 @@ export class PatternFilterService {
   async loadCategories(): Promise<void> {
     if (this.#categories().length > 0 || this.networkService.isOffline) return;
     const categories = await this.patternService.getPatternCategories();
-    this.#categories.set([...categories].sort((a, b) => a.localeCompare(b)));
+    if (!Array.isArray(categories)) return;
+    this.#categories.set(categories.filter((category) => typeof category === 'string' && category).sort((a, b) => a.localeCompare(b)));
   }
 
   /**

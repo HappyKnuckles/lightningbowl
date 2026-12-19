@@ -51,4 +51,24 @@ test.describe('pattern library (mocked API)', () => {
     await expect(patterns.active().locator('ion-card')).toHaveCount(1);
     await expect(app.page.locator('app-generic-filter-active')).toContainText('Distance');
   });
+
+  test('filters by category with the generic typeahead', async ({ app }) => {
+    await app.boot('/tabs/pattern', { mockApi: 'patterns' });
+    const patterns = new PatternPage(app.page);
+    await patterns.waitForPatterns();
+
+    await app.page.locator('ion-button:has(ion-icon[name="filter-outline"])').click();
+    const filter = app.page.locator('ion-modal app-pattern-filter');
+    await filter.locator('#select-categories').click();
+    const typeahead = app.page.locator('ion-modal app-generic-typeahead');
+    await typeahead.locator('ion-checkbox', { hasText: 'Sport' }).click();
+    await typeahead.getByRole('button', { name: 'Save' }).click();
+
+    await expect(filter.locator('#select-categories')).toContainText('Sport');
+    await expect(filter.locator('.confirm-btn')).toHaveText(/\(2 Patterns\)/);
+    await filter.locator('.confirm-btn').click();
+
+    await expect(patterns.active().locator('ion-card')).toHaveCount(2);
+    await expect(app.page.locator('app-generic-filter-active')).toContainText('Sport');
+  });
 });

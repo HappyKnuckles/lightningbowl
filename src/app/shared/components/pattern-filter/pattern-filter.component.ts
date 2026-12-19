@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
@@ -11,13 +11,19 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonSelect,
-  IonSelectOption,
+  IonModal,
   IonTitle,
   IonToolbar,
-  ModalController,
 } from '@ionic/angular';
+import { ModalController } from '@ionic/angular/lazy';
+import { addIcons } from 'ionicons';
+import { chevronExpandOutline } from 'ionicons/icons';
 import { debounceTime, switchMap } from 'rxjs';
+import { PatternCategoryItem } from 'src/app/core/configs/typeahead/pattern.config';
+import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
+import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
+import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
 
 import { PatternFilter } from 'src/app/core/models/filter.model';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
@@ -45,6 +51,8 @@ const RANGE_LABELS: Record<PatternRangeField, { label: string; unit: string }> =
   selector: 'app-pattern-filter',
   templateUrl: './pattern-filter.component.html',
   styleUrls: ['./pattern-filter.component.scss'],
+  // the category typeahead dismisses its modal through this (controllers come from @ionic/angular/lazy)
+  providers: [ModalController],
   imports: [
     FormsModule,
     IonList,
@@ -58,13 +66,16 @@ const RANGE_LABELS: Record<PatternRangeField, { label: string; unit: string }> =
     IonTitle,
     IonToolbar,
     IonButtons,
-    IonSelect,
-    IonSelectOption,
+    IonModal,
+    GenericTypeaheadComponent,
   ],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
-export class PatternFilterComponent {
+export class PatternFilterComponent implements OnInit {
   /** Patterns matching the current filters, shown on the confirm button; null until the first count. */
   readonly matchCount = signal<number | null>(null);
+  categoryTypeaheadConfig: TypeaheadConfig<PatternCategoryItem> = this.typeaheadConfigService.patternCategory;
+  presentingElement: HTMLElement | null = null;
   readonly ranges: RangeRow[] = PATTERN_RANGE_FIELDS.map((field) => ({
     field,
     ...RANGE_LABELS[field],
@@ -76,7 +87,9 @@ export class PatternFilterComponent {
     public patternFilterService: PatternFilterService,
     private modalCtrl: ModalController,
     private analyticsService: AnalyticsService,
+    private typeaheadConfigService: TypeaheadConfigService,
   ) {
+    addIcons({ chevronExpandOutline });
     void this.patternFilterService.loadCategories();
     toObservable(this.patternFilterService.filters)
       .pipe(
@@ -85,6 +98,10 @@ export class PatternFilterComponent {
         takeUntilDestroyed(),
       )
       .subscribe((count) => this.matchCount.set(count));
+  }
+
+  ngOnInit(): void {
+    this.presentingElement = getPresentingElement();
   }
 
   cancel(): Promise<boolean> {

@@ -105,6 +105,8 @@ export async function installPatternMocks(page: Page, patterns: Pattern[]): Prom
       page: { number, size, totalElements: matched.length, totalPages: matched.length ? 1 : 0 },
     });
   });
+  // Categories for the filter.
+  await page.route(/\/api\/v2\/categories$/, (route) => json(route, [...new Set(patterns.map((p) => p.category))]));
   // A pattern's detail, with its oil rows.
   await page.route(/\/api\/v2\/patterns\/[^?]+$/, (route) => {
     const key = decodeURIComponent(route.request().url().split('/api/v2/patterns/')[1] ?? '');

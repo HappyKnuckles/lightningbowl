@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ModalController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular/lazy';
 import { vi } from 'vitest';
 
 import { PatternFilter } from 'src/app/core/models/filter.model';
@@ -31,6 +31,7 @@ describe('PatternFilterComponent', () => {
   let filterService: {
     activeFilterCount: ReturnType<typeof signal<number>>;
     categories: ReturnType<typeof signal<string[]>>;
+    categoryItems: ReturnType<typeof signal<{ name: string }[]>>;
     countMatches: ReturnType<typeof vi.fn>;
     defaultFilters: PatternFilter;
     filterParams: ReturnType<typeof signal<Record<string, unknown>>>;
@@ -48,6 +49,7 @@ describe('PatternFilterComponent', () => {
       defaultFilters: defaults,
       filters: signal({ ...defaults }),
       categories: signal(['House', 'Sport']),
+      categoryItems: signal([{ name: 'House' }, { name: 'Sport' }]),
       activeFilterCount: signal(0),
       filterParams: signal({}),
       countMatches: vi.fn().mockResolvedValue(12),
@@ -63,10 +65,12 @@ describe('PatternFilterComponent', () => {
       imports: [PatternFilterComponent],
       providers: [
         { provide: PatternFilterService, useValue: filterService },
-        { provide: ModalController, useValue: modal },
         { provide: AnalyticsService, useValue: analytics },
       ],
-    }).compileComponents();
+    })
+      // the component provides its own ModalController
+      .overrideComponent(PatternFilterComponent, { set: { providers: [{ provide: ModalController, useValue: modal }] } })
+      .compileComponents();
 
     fixture = TestBed.createComponent(PatternFilterComponent);
     component = fixture.componentInstance;
@@ -76,7 +80,15 @@ describe('PatternFilterComponent', () => {
   it('loads the categories and shows how many patterns match', async () => {
     expect(filterService.loadCategories).toHaveBeenCalled();
     await vi.waitFor(() => expect(component.matchCount()).toBe(12));
+    expect(component.categoryTypeaheadConfig.valueKey).toBe('name');
+    expect(fixture.nativeElement.querySelector('#select-categories').textContent).toContain('All');
     expect(component.ranges.map((range) => range.min)).toEqual(['minDistance', 'minVolume', 'minForward', 'minReverse', 'minRatio', 'minPump']);
+  });
+
+  it('shows the chosen categories from the typeahead', () => {
+    component.updateFilter('categories', ['House', 'Sport']);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#select-categories').textContent).toContain('House, Sport');
   });
 
   it('takes decimal commas, ignores what is not a number and resets an emptied field', () => {

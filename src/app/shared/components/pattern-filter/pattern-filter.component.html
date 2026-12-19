@@ -12,18 +12,11 @@
 
 <ion-content>
   <ion-list class="filter-list" lines="full">
-    <ion-item>
-      <ion-select
-        label="Categories"
-        multiple="true"
-        name="categories"
-        placeholder="All"
-        [ngModel]="patternFilterService.filters().categories"
-        (ionChange)="updateFilter('categories', $event.detail.value)">
-        @for (category of patternFilterService.categories(); track category) {
-          <ion-select-option [value]="category">{{ category }}</ion-select-option>
-        }
-      </ion-select>
+    <ion-item class="category-selector" detail="true" detailIcon="chevron-expand-outline" button id="select-categories">
+      <ion-label>Categories</ion-label>
+      <p class="selection">
+        {{ patternFilterService.filters().categories.length ? patternFilterService.filters().categories.join(", ") : "All" }}
+      </p>
     </ion-item>
     @for (range of ranges; track range.field) {
       <ion-item>
@@ -60,3 +53,14 @@
     >
   </ion-toolbar>
 </ion-footer>
+
+<ion-modal [presentingElement]="presentingElement" trigger="select-categories">
+  <ng-template>
+    <app-generic-typeahead
+      [items]="patternFilterService.categoryItems()"
+      [config]="categoryTypeaheadConfig"
+      (selectedItemsChange)="updateFilter('categories', $event)"
+      [prevSelectedItems]="patternFilterService.filters().categories">
+    </app-generic-typeahead>
+  </ng-template>
+</ion-modal>

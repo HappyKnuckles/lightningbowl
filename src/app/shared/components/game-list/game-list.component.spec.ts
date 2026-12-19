@@ -8,7 +8,8 @@ import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
 import { GameListComponent } from './game-list.component';
-import { makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
+import { makeBall, makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
+import { BALL_PLACEHOLDER_IMAGE } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { vi } from 'vitest';
 
 const mockGamesStore = {
@@ -22,6 +23,7 @@ const mockGamesStore = {
 const mockBallsStore = {
   allBalls: vi.fn().mockReturnValue([]),
   arsenal: vi.fn().mockReturnValue([]),
+  knownBalls: vi.fn().mockReturnValue([]),
 };
 
 const mockSettingsStore = {
@@ -76,6 +78,37 @@ describe('GameListComponent', () => {
       [2, 191],
       [1, 150],
     ]);
+  });
+
+  describe('ball thumbnails', () => {
+    it('shows the first three balls on the closed row with a count of the rest, and every ball when open', () => {
+      mockBallsStore.knownBalls.mockReturnValue([makeBall({ ball_name: 'Phaze II', core_weight: '15', thumbnail_image: '/balls/phaze.png' })]);
+      fixture.componentRef.setInput('games', [
+        makeGame({ gameId: 'g1', balls: ['Phaze II', 'Frenzy', 'Zen', 'Ion'].map((name) => ({ name, weight: '15' })) }),
+      ]);
+
+      const vm = component.ballVms()['g1'];
+
+      expect(vm.thumbs.map((ball) => ball.label)).toEqual(['Phaze II 15lbs', 'Frenzy 15lbs', 'Zen 15lbs']);
+      expect(vm.moreThumbs).toBe(1);
+      expect(vm.balls).toHaveLength(4);
+      expect(vm.balls[0].src).toContain('/balls/phaze.png');
+      expect(vm.balls[1].src).toBe(BALL_PLACEHOLDER_IMAGE);
+      mockBallsStore.knownBalls.mockReturnValue([]);
+    });
+
+    it('puts the most thrown ball first when balls are tracked per throw', () => {
+      const throwWith = (frameIndex: number, name: string) => makeFrame(frameIndex, [makeThrow(0, [], { ball: { name, weight: '15' } })]);
+      fixture.componentRef.setInput('games', [
+        makeGame({
+          gameId: 'g1',
+          ballTracking: 'throw',
+          frames: [throwWith(0, 'Spare Ball'), throwWith(1, 'Phaze II'), throwWith(2, 'Phaze II'), ...makeFrames().slice(3)],
+        }),
+      ]);
+
+      expect(component.ballVms()['g1'].balls.map((ball) => ball.label)).toEqual(['Phaze II 15lbs', 'Spare Ball 15lbs']);
+    });
   });
 
   describe('game-level ball selection', () => {

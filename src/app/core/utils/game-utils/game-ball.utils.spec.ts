@@ -8,6 +8,7 @@ import {
   sameGameBall,
   clearThrowBalls,
   countThrowBalls,
+  countThrowsByBall,
   getBallTracking,
   resolveBallTracking,
   getCarryOverThrowBall,
@@ -20,6 +21,7 @@ import {
   keepArsenalThrowBalls,
   parseStoredBall,
   setThrowBall,
+  throwBallSummary,
 } from './game-ball.utils';
 
 function emptyFrames(): Frame[] {
@@ -425,6 +427,34 @@ describe('countThrowBalls / clearThrowBalls', () => {
     expect(cleared[1].pendingBall).toBeUndefined();
     expect(cleared[1].pendingBallThrowIndex).toBeUndefined();
     expect(cleared[0].throws.map((t) => t.value)).toEqual([9, 1]);
+  });
+});
+
+describe('countThrowsByBall / throwBallSummary', () => {
+  const iq = { name: 'IQ Tour', weight: '15' };
+  const phaze = { name: 'Phaze II', weight: '14' };
+  const frames = (): Frame[] => [
+    makeFrame(0, [makeThrow(0, [1], { ball: phaze }), makeThrow(1, [], { available: [2, 3, 4, 5, 6, 7, 8, 9, 10], ball: iq })]),
+    makeFrame(1, [makeThrow(0, [10], { ball: iq })]),
+    { ...makeFrame(2, [makeThrow(0, [])]), pendingBall: phaze, pendingBallThrowIndex: 1 },
+  ];
+
+  it('counts recorded throws per ball key, skipping throws without a ball and pending picks', () => {
+    expect(countThrowsByBall(frames())).toEqual(
+      new Map([
+        ['Phaze II14', 1],
+        ['IQ Tour15', 2],
+      ]),
+    );
+  });
+
+  it('lists each ball with its throw count, most used first', () => {
+    expect(throwBallSummary(frames())).toBe('IQ Tour 15lbs · 2 throws\nPhaze II 14lbs · 1 throws');
+  });
+
+  it('is empty without throw balls', () => {
+    expect(countThrowsByBall([makeFrame(0, [makeThrow(0, [])])]).size).toBe(0);
+    expect(throwBallSummary([])).toBe('');
   });
 });
 

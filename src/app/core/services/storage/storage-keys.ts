@@ -15,6 +15,8 @@ export const StorageKeys = {
   searchHistory: (context: string): string => `${STORAGE_PREFIX.searchHistory}_${context}`,
   ballCache: 'ball_cache',
   patternCache: 'pattern_cache',
+  /** The arsenals (named groups of arsenal balls) and which one is open: one record. */
+  arsenals: 'ball_arsenals',
 } as const;
 
 // Single-record keys.

@@ -48,71 +48,93 @@ describe('PatternService', () => {
 
   afterEach(() => http.verify());
 
-  it('loads a page of the list without the oil rows', async () => {
+  /** A v2 list page in the ball API's format. */
+  const v2Page = (content: object[], number: number, totalElements: number, size = PATTERN_PAGE_SIZE) => ({
+    content,
+    page: { number, size, totalElements, totalPages: Math.ceil(totalElements / size) },
+  });
+
+  it('loads a page of the list from /api/v2/patterns, without the oil rows', async () => {
     const result = service.searchPatterns({ page: 2, sortField: 'distance', sortDirection: 'desc' });
 
-    const req = await request('patterns');
+    const req = await request('v2/patterns');
     expect(req.request.params.get('page')).toBe('2');
-    expect(req.request.params.get('per_page')).toBe(String(PATTERN_PAGE_SIZE));
-    expect(req.request.params.get('sort_field')).toBe('distance');
-    expect(req.request.params.get('sort_direction')).toBe('desc');
+    expect(req.request.params.get('size')).toBe(String(PATTERN_PAGE_SIZE));
+    expect(req.request.params.getAll('sort')).toEqual(['distance,desc']);
     expect(req.request.params.get('include_oil')).toBe('false');
-    expect(req.request.params.has('q')).toBe(false);
+    expect(req.request.params.has('search')).toBe(false);
     expect(req.request.params.has('favorite')).toBe(false);
-    req.flush({ total: 120, page: 2, per_page: 50, patterns: [{ url: 'u1', title: 'Badger' }] });
+    for (const v1 of ['per_page', 'sort_field', 'sort_direction', 'q']) expect(req.request.params.has(v1)).toBe(false);
+    req.flush(v2Page([{ url: 'u1', title: 'Badger' }], 2, 120));
 
-    expect(await result).toMatchObject({ total: 120, patterns: [{ title: 'Badger' }] });
+    expect(await result).toMatchObject({ content: [{ title: 'Badger' }], page: { number: 2, totalElements: 120, totalPages: 3 } });
   });
 
   it('sends the trimmed search and the favorites to be listed first', async () => {
-    const result = service.searchPatterns({ page: 1, sortField: 'title', sortDirection: 'asc', search: ' Shark ', favorites: ['u2', 'u1'] });
+    const result = service.searchPatterns({ page: 0, sortField: 'title', sortDirection: 'asc', search: ' Shark ', favorites: ['u2', 'u1'] });
 
-    const req = await request('patterns');
-    expect(req.request.params.get('q')).toBe('Shark');
+    const req = await request('v2/patterns');
+    expect(req.request.params.get('search')).toBe('Shark');
     expect(req.request.params.getAll('favorite')).toEqual(['u2', 'u1']);
-    req.flush({ total: 1, patterns: [{ url: 'u2', title: 'Shark' }] });
+    req.flush(v2Page([{ url: 'u2', title: 'Shark' }], 0, 1));
+    await result;
+  });
+
+  it('leaves best match to the API by sending no sort', async () => {
+    const result = service.searchPatterns({ page: 0, sortField: 'relevance', sortDirection: 'desc', search: 'shark' });
+
+    const req = await request('v2/patterns');
+    expect(req.request.params.has('sort')).toBe(false);
+    req.flush(v2Page([], 0, 0));
     await result;
   });
 
   it('gives a picker nothing offline or when the API fails, instead of an error', async () => {
     const failing = service.findPatternsPage('shark', 0);
-    (await request('patterns')).flush('down', { status: 500, statusText: 'Server Error' });
+    (await request('v2/patterns')).flush('down', { status: 500, statusText: 'Server Error' });
     expect(await failing).toEqual({ items: [], hasMore: false });
 
     network.isOffline = true;
     expect(await service.findPatternsPage('shark', 0)).toEqual({ items: [], hasMore: false });
   });
 
-  it('pages a picker through the list by title, or through the best matches of a search', async () => {
+  it('pages a picker through the list by title, or through the best matches of a search, counting from 0', async () => {
     const browse = service.findPatternsPage('', 1);
-    const browseReq = await request('patterns');
-    expect(browseReq.request.params.get('page')).toBe('2');
-    expect(browseReq.request.params.get('sort_field')).toBe('title');
-    browseReq.flush({ total: 120, patterns: [{ url: 'u1', title: 'Badger' }] });
+    const browseReq = await request('v2/patterns');
+    expect(browseReq.request.params.get('page')).toBe('1');
+    expect(browseReq.request.params.getAll('sort')).toEqual(['title,asc']);
+    browseReq.flush(v2Page([{ url: 'u1', title: 'Badger' }], 1, 120));
     expect(await browse).toEqual({ items: [{ url: 'u1', title: 'Badger' }], hasMore: true });
 
+    const lastPage = service.findPatternsPage('', 2);
+    (await request('v2/patterns')).flush(v2Page([{ url: 'u3', title: 'Zebra' }], 2, 120));
+    expect((await lastPage).hasMore).toBe(false);
+
     const search = service.findPatternsPage('shark', 0);
-    const searchReq = await request('patterns');
-    expect(searchReq.request.params.get('q')).toBe('shark');
-    expect(searchReq.request.params.get('sort_field')).toBe('relevance');
-    expect(searchReq.request.params.get('sort_direction')).toBe('desc');
-    searchReq.flush({ total: 1, patterns: [{ url: 'u2', title: 'Shark' }] });
+    const searchReq = await request('v2/patterns');
+    expect(searchReq.request.params.get('page')).toBe('0');
+    expect(searchReq.request.params.get('search')).toBe('shark');
+    expect(searchReq.request.params.has('sort')).toBe(false);
+    searchReq.flush(v2Page([{ url: 'u2', title: 'Shark' }], 0, 1));
     expect((await search).hasMore).toBe(false);
   });
 
   it('finds a pattern by its exact title, ignoring case', async () => {
     const found = service.findPatternByTitle('shark');
-    (await request('patterns')).flush({
-      total: 2,
-      patterns: [
-        { url: 'u3', title: 'Shark 2' },
-        { url: 'u2', title: 'Shark' },
-      ],
-    });
+    (await request('v2/patterns')).flush(
+      v2Page(
+        [
+          { url: 'u3', title: 'Shark 2' },
+          { url: 'u2', title: 'Shark' },
+        ],
+        0,
+        2,
+      ),
+    );
     expect((await found)?.url).toBe('u2');
 
     const missing = service.findPatternByTitle('Cheetah');
-    (await request('patterns')).flush({ total: 1, patterns: [{ url: 'u4', title: 'Cheetah 35' }] });
+    (await request('v2/patterns')).flush(v2Page([{ url: 'u4', title: 'Cheetah 35' }], 0, 1));
     expect(await missing).toBeUndefined();
   });
 

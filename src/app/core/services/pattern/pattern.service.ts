@@ -8,14 +8,13 @@ import { environment } from 'src/environments/environment';
 import { CacheService } from '../cache/cache.service';
 import { NetworkService } from '../network/network.service';
 
-interface PatternPage {
-  total: number;
-  patterns: PatternSummary[];
-  page?: number;
-  per_page?: number;
+/** One page of `/api/v2/patterns`, in the ball API's list format. */
+export interface PatternPage {
+  content: PatternSummary[];
+  page: { number: number; size: number; totalElements: number; totalPages: number };
 }
 
-/** What the pattern list asks the API for; `page` counts from 1. */
+/** What the pattern list asks the API for; `page` counts from 0. */
 export interface PatternQuery {
   page: number;
   sortField: string;
@@ -37,19 +36,21 @@ export class PatternService {
     private networkService: NetworkService,
   ) {}
 
-  /** One page of the pattern list, without the oil rows. The API searches, sorts and pages. */
+  /**
+   * One page of the pattern list, without the oil rows. The API searches, sorts and pages.
+   * Best match sends no `sort`: the API then ranks by match while searching and by title otherwise.
+   */
   async searchPatterns(query: PatternQuery): Promise<PatternPage> {
     const params: Record<string, string | number | string[]> = {
       page: query.page,
-      per_page: PATTERN_PAGE_SIZE,
-      sort_field: query.sortField,
-      sort_direction: query.sortDirection,
+      size: PATTERN_PAGE_SIZE,
       include_oil: 'false',
     };
+    if (query.sortField !== PatternSortField.RELEVANCE) params['sort'] = `${query.sortField},${query.sortDirection}`;
     const term = query.search?.trim();
-    if (term) params['q'] = term;
+    if (term) params['search'] = term;
     if (query.favorites?.length) params['favorite'] = query.favorites;
-    return firstValueFrom(this.http.get<PatternPage>(`${environment.patternEndpoint}patterns`, { params }));
+    return firstValueFrom(this.http.get<PatternPage>(`${environment.patternEndpoint}v2/patterns`, { params }));
   }
 
   /** One page of patterns for a picker, counting from 0: the best matches of `term`, or all by title; empty offline or on errors. */
@@ -58,12 +59,12 @@ export class PatternService {
     if (this.networkService.isOffline) return { items: [], hasMore: false };
     try {
       const response = await this.searchPatterns({
-        page: page + 1,
+        page,
         sortField: searching ? PatternSortField.RELEVANCE : PatternSortField.TITLE,
         sortDirection: searching ? SortDirection.DESC : SortDirection.ASC,
         search: term,
       });
-      return { items: response.patterns, hasMore: (page + 1) * PATTERN_PAGE_SIZE < response.total };
+      return { items: response.content, hasMore: response.page.number + 1 < response.page.totalPages };
     } catch (error) {
       console.error('Error fetching patterns:', error);
       return { items: [], hasMore: false };

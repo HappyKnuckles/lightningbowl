@@ -30,6 +30,7 @@ import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { getThrowBallKey, toGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { sortGamesByLeagues } from 'src/app/core/utils/sort-utils/sort.utils';
+import { FILTER_ALL, FILTER_NONE } from 'src/app/core/utils/filter-utils/filter.utils';
 import { UtilsService } from 'src/app/core/utils/utils.service';
 import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
 import { BallSelectComponent } from '../ball-select/ball-select.component';
@@ -65,12 +66,14 @@ import { BallSelectComponent } from '../ball-select/ball-select.component';
 export class GameFilterComponent implements OnInit {
   @Input() filteredGames!: Game[];
   defaultFilters = this.gameFilterService.defaultFilters;
+  readonly filterAll = FILTER_ALL;
+  readonly filterNone = FILTER_NONE;
   highlightedDates: { date: string; textColor: string; backgroundColor: string }[] = [];
   leagues: string[] = [];
   /** The ball filter's "Name{weight}" keys as balls, for the ball picker. */
   selectedFilterBalls = computed<ThrowBall[]>(() =>
     (this.gameFilterService.filters().balls ?? [])
-      .filter((value) => value && value !== 'all')
+      .filter((value) => value && value !== FILTER_ALL)
       .map((value) => toGameBall(value, this.ballsStore.arsenal(), this.ballsStore.knownBalls())),
   );
 
@@ -109,7 +112,7 @@ export class GameFilterComponent implements OnInit {
 
   getSelectedBallsText(): string {
     const balls = this.gameFilterService.filters().balls || [];
-    if (balls.length === 1 && balls[0] === 'all') {
+    if (balls.length === 1 && balls[0] === FILTER_ALL) {
       return 'All';
     }
     return balls.length > 0 ? balls.join(', ') : 'All';
@@ -157,7 +160,7 @@ export class GameFilterComponent implements OnInit {
   }
 
   updateFilter<T extends keyof GameFilter>(key: T, value: GameFilter[T]): void {
-    const normalized = Array.isArray(value) && value.length === 0 ? (['all'] as GameFilter[T]) : value;
+    const normalized = Array.isArray(value) && value.length === 0 ? ([FILTER_ALL] as GameFilter[T]) : value;
     this.gameFilterService.filters.update((filters) => ({ ...filters, [key]: normalized }));
   }
 

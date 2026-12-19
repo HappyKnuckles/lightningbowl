@@ -2,11 +2,12 @@ import { computed, Injectable, Signal, signal } from '@angular/core';
 import { Ball } from 'src/app/core/models/ball.model';
 import { BallFilter, CoreType, CoverstockType, Market } from 'src/app/core/models/filter.model';
 import { BallSortField, SortDirection } from 'src/app/core/models/sort.model';
+import { BALL_FILTER_CONFIGS } from 'src/app/core/configs/filter/ball-filter.config';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { buildBallQueryParams } from 'src/app/core/utils/ball-utils/ball-query.utils';
+import { countActiveFilters } from 'src/app/core/utils/filter-utils/filter.utils';
 import { BallService } from '../ball/ball.service';
 import { NetworkService } from '../network/network.service';
-import { UtilsService } from '../../utils/utils.service';
 
 @Injectable({
   providedIn: 'root',
@@ -28,26 +29,11 @@ export class BallFilterService {
     maxDiff: 0.1,
     inArsenal: false,
   };
-  activeFilterCount: Signal<number> = computed(() => {
-    return Object.keys(this.filters()).reduce((count, key) => {
-      const filterValue = this.filters()[key as keyof BallFilter];
-      const defaultValue = this.defaultFilters[key as keyof BallFilter];
-      if (key === 'startDate' || key === 'endDate') {
-        if (!this.utilsService.areDatesEqual(filterValue as string, defaultValue as string)) {
-          return count + 1;
-        }
-      } else if (Array.isArray(filterValue) && Array.isArray(defaultValue)) {
-        if (!this.utilsService.areArraysEqual(filterValue, defaultValue)) {
-          return count + 1;
-        }
-      } else if (filterValue !== defaultValue) {
-        return count + 1;
-      }
-      return count;
-    }, 0);
-  });
 
   readonly filters = signal<BallFilter>(this.loadInitialFilters());
+
+  /** Active filters for the badge; a range counts once, as on the chips. */
+  activeFilterCount: Signal<number> = computed(() => countActiveFilters(BALL_FILTER_CONFIGS, this.filters(), this.defaultFilters));
 
   /** Offline only: filters the known balls (online, the ball API filters). */
   readonly filteredBalls = computed(() => {
@@ -57,7 +43,6 @@ export class BallFilterService {
   });
 
   constructor(
-    private utilsService: UtilsService,
     private ballsStore: BallsStore,
     private ballService: BallService,
     private networkService: NetworkService,

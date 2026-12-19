@@ -1,6 +1,6 @@
-import { CoreType, FilterConfig, Market } from '../../models/filter.model';
+import { BallFilter, FilterConfig } from '../../models/filter.model';
 
-export const BALL_FILTER_CONFIGS: FilterConfig[] = [
+export const BALL_FILTER_CONFIGS: FilterConfig<BallFilter>[] = [
   {
     key: 'weight',
     label: 'Weight',
@@ -10,28 +10,17 @@ export const BALL_FILTER_CONFIGS: FilterConfig[] = [
   {
     key: 'coreType',
     label: 'Core Type',
-    type: 'enum',
-    enumValues: {
-      [CoreType.ALL]: 'All',
-      [CoreType.ASYMMETRIC]: 'Asymmetric',
-      [CoreType.SYMMETRIC]: 'Symmetric',
-    },
+    type: 'string',
   },
   {
     key: 'availability',
-    label: 'Availability',
+    label: 'Only Available Balls',
     type: 'boolean',
-    displayValue: (value) => (value ? 'Available' : 'Discontinued'),
   },
   {
     key: 'market',
     label: 'Market',
-    type: 'enum',
-    enumValues: {
-      [Market.ALL]: 'All',
-      [Market.US]: 'US',
-      [Market.INT]: 'Overseas',
-    },
+    type: 'string',
   },
   {
     key: 'inArsenal',
@@ -52,10 +41,6 @@ export const BALL_FILTER_CONFIGS: FilterConfig[] = [
     key: 'coverstockTypes',
     label: 'Coverstock Types',
     type: 'array',
-    displayValue: (value) => {
-      const types = Array.isArray(value) ? value : [];
-      return types.join(', ');
-    },
   },
   {
     key: 'cores',
@@ -63,20 +48,16 @@ export const BALL_FILTER_CONFIGS: FilterConfig[] = [
     type: 'array',
   },
   {
-    key: 'rg',
     label: 'RG',
     type: 'range',
-    isRange: true,
     rangeKeys: {
       min: 'minRg',
       max: 'maxRg',
     },
   },
   {
-    key: 'diff',
     label: 'Diff',
     type: 'range',
-    isRange: true,
     rangeKeys: {
       min: 'minDiff',
       max: 'maxDiff',

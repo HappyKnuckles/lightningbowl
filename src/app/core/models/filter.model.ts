@@ -71,23 +71,34 @@ export enum CoreType {
 export type AppFilter = GameFilter | BallFilter;
 
 export type FilterValue = string | number | boolean | string[] | null | undefined;
-export type FilterRecord = Record<string, FilterValue>;
-export type IndexableFilter = AppFilter & FilterRecord;
 
-export interface FilterConfig {
-  key: string;
-  label?: string;
-  type: 'boolean' | 'string' | 'number' | 'array' | 'date' | 'range' | 'enum';
-  displayValue?: (value: FilterValue) => string;
-  isRange?: boolean;
-  rangeKeys?: {
-    min: string;
-    max: string;
-  };
-  suffix?: string;
+/** The keys of a filter type, as the configs name them. */
+export type FilterKey<F> = Extract<keyof F, string>;
+
+interface FilterConfigBase {
+  label: string;
   prefix?: string;
-  enumValues?: Record<string, string>;
+  suffix?: string;
 }
+
+/** One field of a filter, shown as a chip once it differs from its default. */
+export interface FilterFieldConfig<F> extends FilterConfigBase {
+  key: FilterKey<F>;
+  /** Strings, numbers and enums show their value; booleans show their label; lists join their items. */
+  type: 'boolean' | 'string' | 'number' | 'array' | 'date';
+  displayValue?: (value: FilterValue) => string;
+}
+
+/** A min/max pair of filter fields, shown as one chip once either end differs from its default. */
+export interface FilterRangeConfig<F> extends FilterConfigBase {
+  type: 'range';
+  rangeKeys: { min: FilterKey<F>; max: FilterKey<F> };
+  /** Dates are shown as local dates; numbers as they are. */
+  valueType?: 'number' | 'date';
+}
+
+/** Describes how a filter of type `F` shows up in the active-filter chips; keys are checked against `F`. */
+export type FilterConfig<F> = FilterFieldConfig<F> | FilterRangeConfig<F>;
 // export enum Availability{
 //   ALL = 'all',
 //   AVAILABLE = 'available',

@@ -1,11 +1,12 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
+import { GAME_FILTER_CONFIGS } from 'src/app/core/configs/filter/game-filter.config';
 import { GameFilter, TimeRange } from 'src/app/core/models/filter.model';
 import { Game } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 
 import { getGameBalls, getThrowBallKey, toGameBall } from '../../utils/game-utils/game-ball.utils';
-import { UtilsService } from '../../utils/utils.service';
+import { countActiveFilters, FILTER_ALL, FILTER_NONE } from '../../utils/filter-utils/filter.utils';
 const FIFTY_YEARS_MS = 50 * 365.25 * 24 * 60 * 60 * 1000;
 
 @Injectable({
@@ -18,32 +19,18 @@ export class GameFilterService {
     maxScore: 300,
     isClean: false,
     isPerfect: false,
-    leagues: ['all'],
-    balls: ['all'],
-    patterns: ['all'],
+    leagues: [FILTER_ALL],
+    balls: [FILTER_ALL],
+    patterns: [FILTER_ALL],
     timeRange: TimeRange.ALL,
     startDate: new Date(Date.now() - FIFTY_YEARS_MS).toISOString(),
     endDate: new Date(Date.now() + FIFTY_YEARS_MS).toISOString(),
   };
 
-  activeFilterCount: Signal<number> = computed(() => {
-    return Object.keys(this.filters()).reduce((count, key) => {
-      const filterValue = this.filters()[key as keyof GameFilter];
-      const defaultValue = this.defaultFilters[key as keyof GameFilter];
-      if (key === 'startDate' || key === 'endDate') {
-        if (!this.utilsService.areDatesEqual(filterValue as string, defaultValue as string)) {
-          return count + 1;
-        }
-      } else if (Array.isArray(filterValue) && Array.isArray(defaultValue)) {
-        if (!this.utilsService.areArraysEqual(filterValue, defaultValue)) {
-          return count + 1;
-        }
-      } else if (filterValue !== defaultValue) {
-        return count + 1;
-      }
-      return count;
-    }, 0);
-  });
+  readonly filters = signal<GameFilter>({ ...this.defaultFilters });
+
+  /** Active filters for the badge; a range counts once, as on the chips. */
+  activeFilterCount: Signal<number> = computed(() => countActiveFilters(GAME_FILTER_CONFIGS, this.filters(), this.defaultFilters));
 
   readonly filteredGames = computed(() => {
     const games = this.gamesStore.games();
@@ -51,10 +38,7 @@ export class GameFilterService {
     return this.filterGames(games, filters);
   });
 
-  readonly filters = signal<GameFilter>({ ...this.defaultFilters });
-
   constructor(
-    private utilsService: UtilsService,
     private gamesStore: GamesStore,
     private ballsStore: BallsStore,
   ) {
@@ -67,12 +51,12 @@ export class GameFilterService {
     const endDate = formatDate(filters.endDate ?? new Date(Date.now() + FIFTY_YEARS_MS).toISOString());
 
     const matchesMultiSelect = (selected: string[], gameValues: string[]): boolean => {
-      if (selected.includes('all') || selected.length === 0) {
+      if (selected.includes(FILTER_ALL) || selected.length === 0) {
         return true;
       }
 
-      const wantsNone = selected.includes('');
-      const specific = selected.filter((value) => value !== '' && value !== 'all');
+      const wantsNone = selected.includes(FILTER_NONE);
+      const specific = selected.filter((value) => value !== FILTER_NONE && value !== FILTER_ALL);
 
       const noneMatch = wantsNone && gameValues.length === 0;
       const specificMatch = specific.length > 0 && gameValues.some((value) => specific.includes(value));
@@ -84,7 +68,7 @@ export class GameFilterService {
     // values are brought to the same key the games use.
     const arsenal = this.ballsStore.arsenal();
     const known = this.ballsStore.knownBalls();
-    const toKey = (value: string) => (value === '' || value === 'all' ? value : getThrowBallKey(toGameBall(value, arsenal, known)));
+    const toKey = (value: string) => (value === FILTER_NONE || value === FILTER_ALL ? value : getThrowBallKey(toGameBall(value, arsenal, known)));
     const selectedBalls = filters.balls.map(toKey);
 
     return games.filter((game) => {
@@ -98,7 +82,7 @@ export class GameFilterService {
         (filters.excludePractice ? !game.isPractice : true) &&
         (!filters.isPerfect || game.isPerfect) &&
         (!filters.isClean || game.isClean) &&
-        (filters.leagues.includes('all') || filters.leagues.length === 0 || filters.leagues.includes(game.league || '')) &&
+        (filters.leagues.includes(FILTER_ALL) || filters.leagues.length === 0 || filters.leagues.includes(game.league || FILTER_NONE)) &&
         matchesMultiSelect(filters.patterns, game.patterns ?? []) &&
         matchesMultiSelect(selectedBalls, getGameBalls(game))
       );

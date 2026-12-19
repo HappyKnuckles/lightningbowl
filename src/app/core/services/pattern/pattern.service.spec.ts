@@ -127,4 +127,40 @@ describe('PatternService', () => {
     store.set('unrelated', true);
     expect(await service.getPatternData(pattern.id)).toEqual(pattern);
   });
+
+  it('calculates a pattern through the API', async () => {
+    const input = { forwards_data: [{ start: '2L', stop: '2R', load: 2, mics: 45, speed: 14 }] };
+    const result = service.calculatePattern(input);
+
+    const req = await request('patterns/calculate');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(input);
+    req.flush({ distance: "1.96'", volume: '3.33', forward: '3.33', reverse: '0.00', forwards_data: [], reverse_data: [] });
+
+    expect((await result).distance).toBe("1.96'");
+  });
+
+  it("passes on the API's message for input it can't calculate", async () => {
+    const result = service.calculatePattern({ forwards_data: [] });
+
+    (await request('patterns/calculate')).flush({ error: 'Add at least one forward row' }, { status: 400, statusText: 'Bad Request' });
+
+    await expect(result).rejects.toThrow('Add at least one forward row');
+  });
+
+  it('adds a pattern and returns its id', async () => {
+    const result = service.addPattern({ title: 'House', forwards_data: [{ start: '2L', stop: '2R', load: 2, mics: 45, speed: 14 }] });
+
+    (await request('add-pattern')).flush({ success: true, pattern_id: 'abc-123' }, { status: 201, statusText: 'Created' });
+
+    expect(await result).toBe('abc-123');
+  });
+
+  it('reports a generic error when saving fails for other reasons', async () => {
+    const result = service.addPattern({ title: 'House', forwards_data: [] });
+
+    (await request('add-pattern')).flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
+
+    await expect(result).rejects.toThrow('Error saving pattern.');
+  });
 });

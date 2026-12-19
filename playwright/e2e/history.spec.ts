@@ -45,10 +45,10 @@ test.describe('game history', () => {
     await expect(firstRow.locator('.ball-thumbs img')).toHaveCount(2);
     await expect(firstRow.locator('.ball-thumbs')).toHaveAttribute('aria-label', /lbs, .+lbs/);
 
+    // Opened, the balls stay one comma-separated line next to the ball icon.
     await history.expandFirstGame();
-    const rows = app.active().locator('ion-accordion div[slot="content"] .ball-row');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText(/lbs$/);
+    const balls = app.active().locator('ion-accordion div[slot="content"] ion-item.arsenal').first();
+    await expect(balls).toContainText(/lbs, .+lbs/);
   });
 
   test('shows the empty state when there are no games', async ({ app }) => {

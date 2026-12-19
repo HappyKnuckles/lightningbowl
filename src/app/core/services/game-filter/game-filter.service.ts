@@ -115,6 +115,25 @@ export class GameFilterService {
   private loadInitialFilters(): GameFilter {
     localStorage.removeItem('filter');
     const storedFilter = localStorage.getItem('game-filter');
-    return storedFilter ? JSON.parse(storedFilter) : { ...this.defaultFilters };
+    if (!storedFilter) return { ...this.defaultFilters };
+    return this.withCurrentAllTimeDates({ ...this.defaultFilters, ...JSON.parse(storedFilter) });
+  }
+
+  /**
+   * "All time" saved on an earlier day kept that day's bounds (the first game, a week ahead), so it
+   * no longer matched the defaults and showed as an active filter. Bounds that still cover
+   * everything move with the defaults; a start or end picked inside the history stays.
+   */
+  private withCurrentAllTimeDates(filters: GameFilter): GameFilter {
+    if (filters.timeRange !== TimeRange.ALL) return filters;
+    const day = (date?: string) => (date ?? '').split('T')[0];
+    const today = day(new Date().toISOString());
+    const coversStart = !filters.startDate || day(filters.startDate) <= day(this.defaultFilters.startDate);
+    const coversEnd = !filters.endDate || day(filters.endDate) >= today;
+    return {
+      ...filters,
+      startDate: coversStart ? this.defaultFilters.startDate : filters.startDate,
+      endDate: coversEnd ? this.defaultFilters.endDate : filters.endDate,
+    };
   }
 }

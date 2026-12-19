@@ -62,6 +62,7 @@ import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { NetworkService } from 'src/app/core/services/network/network.service';
 import { BallSortService } from 'src/app/core/services/sort/ball-sort.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
+import { ArsenalPickerService } from 'src/app/core/services/arsenal-picker/arsenal-picker.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { buildBallQueryParams } from 'src/app/core/utils/ball-utils/ball-query.utils';
 import { ballKey } from 'src/app/core/utils/ball-utils/stored-ball.utils';
@@ -247,6 +248,7 @@ export class BallsPage implements OnInit {
     public favoritesService: FavoritesService,
     private analyticsService: AnalyticsService,
     private alertController: AlertController,
+    private arsenalPicker: ArsenalPickerService,
   ) {
     addIcons({ filterOutline, closeCircle, globeOutline, openOutline, addOutline, camera, heart, heartOutline, chevronDownOutline, chevronForward });
     this.searchSubject.subscribe((query) => {
@@ -312,8 +314,11 @@ export class BallsPage implements OnInit {
   async saveBallToArsenal(ball: Ball): Promise<void> {
     const owned = this.ownedCounts()[ballKey(ball)] ?? 0;
     if (owned > 0 && !(await this.confirmAddAnother(ball))) return;
+    // with several arsenals the bowler says which ones it goes into
+    const arsenalIds = await this.arsenalPicker.chooseForNewBalls();
+    if (!arsenalIds) return;
     this.hapticService.vibrate(ImpactStyle.Light);
-    const { added, failed } = await this.ballsStore.addBallsToArsenal([ball], { allowTwin: owned > 0 });
+    const { added, failed } = await this.ballsStore.addBallsToArsenal([ball], { allowTwin: owned > 0, arsenalIds });
     if (added.length) {
       this.toastService.showToast(`${ball.ball_name} added to Arsenal.`, 'add');
     }

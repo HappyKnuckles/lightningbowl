@@ -64,9 +64,7 @@ describe('PatternPage', () => {
         {
           provide: FavoritesService,
           useValue: {
-            favoritePatterns: signal(new Map([['fav-1', summary(1, { id: 'fav-1' })]])),
-            isFavorite: (id: string) => favoriteIds.has(id),
-            toggleFavorite: vi.fn(),
+            patterns: { keys: () => [...favoriteIds], has: (pattern: PatternSummary) => favoriteIds.has(pattern.id), toggle: vi.fn() },
           },
         },
         { provide: AnalyticsService, useValue: createSpyObj(['trackEvent', 'trackPatternLookup']) },

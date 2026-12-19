@@ -22,7 +22,7 @@ import { createSpyObj, SpyObj } from '../../../testing/spy-obj';
 describe('BallsPage', () => {
   let component: BallsPage;
   let fixture: ComponentFixture<BallsPage>;
-  let favoritesService: SpyObj<FavoritesService>;
+  let favoritesService: { balls: { toggle: ReturnType<typeof vi.fn>; has: ReturnType<typeof vi.fn>; keys: () => string[] } };
   let knownBalls: ReturnType<typeof signal<Ball[]>>;
   let online: ReturnType<typeof signal<boolean>>;
   let ballService: SpyObj<BallService>;
@@ -56,7 +56,7 @@ describe('BallsPage', () => {
       filteredBalls: vi.fn().mockReturnValue([]),
       activeFilterCount: vi.fn().mockReturnValue(0),
     };
-    const favoritesServiceSpy = createSpyObj(['toggleBallFavorite', 'isBallFavorite']);
+    const favoritesServiceSpy = { balls: { toggle: vi.fn(), has: vi.fn(() => false), keys: () => [] as string[] } };
     const toastServiceSpy = createSpyObj(['showToast']);
     const ballServiceSpy = createSpyObj<BallService>(['searchBalls', 'getBallsByCore', 'getBallsByCoverstock', 'getBallsByMovementPattern']);
     ballServiceSpy.searchBalls.mockResolvedValue(page([]));
@@ -94,7 +94,7 @@ describe('BallsPage', () => {
 
     fixture = TestBed.createComponent(BallsPage);
     component = fixture.componentInstance;
-    favoritesService = TestBed.inject(FavoritesService) as SpyObj<FavoritesService>;
+    favoritesService = TestBed.inject(FavoritesService) as unknown as typeof favoritesService;
     ballService = TestBed.inject(BallService) as SpyObj<BallService>;
   });
 
@@ -105,12 +105,12 @@ describe('BallsPage', () => {
   it('should toggle favorite and show appropriate toast', () => {
     const mockBall = ball('Test Ball');
     const mockEvent = { stopPropagation: vi.fn() } as unknown as Event;
-    favoritesService.toggleBallFavorite.mockReturnValue(true);
+    favoritesService.balls.toggle.mockReturnValue(true);
 
     component.toggleFavorite(mockEvent, mockBall);
 
     expect(mockEvent.stopPropagation).toHaveBeenCalled();
-    expect(favoritesService.toggleBallFavorite).toHaveBeenCalledWith(mockBall);
+    expect(favoritesService.balls.toggle).toHaveBeenCalledWith(mockBall);
   });
 
   it('keeps the search enabled online, where the API searches', () => {

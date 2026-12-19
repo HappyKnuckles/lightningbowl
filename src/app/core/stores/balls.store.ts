@@ -45,10 +45,10 @@ export class BallsStore {
    * The bowler's own balls for pickers: arsenal first, then favorites. Unlike `knownBalls` this leaves out
    * the cache, so a ball removed from the arsenal (which stays cached for old games) disappears here.
    */
-  readonly myBalls = computed(() => uniqueBalls([...this.arsenal(), ...this.#favoritesService.favoriteBalls().values()]));
+  readonly myBalls = computed(() => uniqueBalls([...this.arsenal(), ...this.#favoritesService.balls.all()]));
 
   /** Arsenal, favorites and cached balls, one entry per ball and weight. */
-  readonly knownBalls = computed(() => uniqueBalls([...this.arsenal(), ...this.#favoritesService.favoriteBalls().values(), ...this.#cachedBalls()]));
+  readonly knownBalls = computed(() => uniqueBalls([...this.arsenal(), ...this.#favoritesService.balls.all(), ...this.#cachedBalls()]));
 
   readonly url = BOWWWL_URL;
 
@@ -149,7 +149,7 @@ export class BallsStore {
     );
     await Promise.all(refreshed.map((ball) => this.#storageRepository.set(StorageKeys.arsenal(ball.ball_id, ball.core_weight), ball)));
 
-    this.#favoritesService.updateFavoriteBalls(fresh);
+    this.#favoritesService.balls.update(fresh);
   }
 
   #named(balls: Ball[], name: string): Ball[] {

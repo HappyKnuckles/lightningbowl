@@ -202,4 +202,25 @@ describe('PatternPage', () => {
     expect(patternService.getPatternData).toHaveBeenCalledWith('u1');
     expect(component.selectedPatternDetail()).toBe(full);
   });
+
+  describe('opening a pattern in AR', () => {
+    const pattern = makePattern({ id: 'x', url: 'https://patternlibrary.kegel.net/pattern/x', title: 'Cheetah' });
+
+    it('opens the AR view on the loaded pattern, with its oil rows', () => {
+      component.selectedPatternDetail.set(pattern);
+
+      component.openInAr();
+
+      expect(component.arPattern()).toBe(pattern);
+    });
+
+    it('leaves the detail open underneath, so closing AR lands back on it', () => {
+      component.selectedPattern.set(summary(1));
+      component.selectedPatternDetail.set(pattern);
+
+      component.openInAr();
+
+      expect(component.selectedPatternDetail()).toBe(pattern);
+    });
+  });
 });

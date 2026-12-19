@@ -96,8 +96,8 @@ export async function installPatternMocks(page: Page, patterns: Pattern[]): Prom
     });
   });
   // A pattern's detail, with its oil rows.
-  await page.route(/\/api\/patterns\/[^?]+$/, (route) => {
-    const key = decodeURIComponent(route.request().url().split('/api/patterns/')[1] ?? '');
+  await page.route(/\/api\/v2\/patterns\/[^?]+$/, (route) => {
+    const key = decodeURIComponent(route.request().url().split('/api/v2/patterns/')[1] ?? '');
     const pattern = patterns.find((p) => p.id === key);
     return pattern ? json(route, pattern) : route.fallback();
   });

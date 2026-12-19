@@ -80,7 +80,7 @@ export class PatternService {
 
   async getPatternCategories(): Promise<string[]> {
     try {
-      const response = await firstValueFrom(this.http.get<string[]>(`${environment.patternEndpoint}categories`));
+      const response = await firstValueFrom(this.http.get<string[]>(`${environment.patternEndpoint}v2/categories`));
       return response;
     } catch (error) {
       console.error('Error fetching pattern categories:', error);
@@ -96,7 +96,7 @@ export class PatternService {
       if (cached && ((await this.cacheService.isValid(cacheKey)) || this.networkService.isOffline)) {
         return cached;
       }
-      const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}patterns/${encodeURIComponent(id)}`));
+      const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}v2/patterns/${encodeURIComponent(id)}`));
       if (response?.id) await this.cacheService.set(cacheKey, response);
       return response;
     } catch (error) {
@@ -107,7 +107,7 @@ export class PatternService {
 
   async getPatternStats() {
     try {
-      const response = await firstValueFrom(this.http.get(`${environment.patternEndpoint}stats`));
+      const response = await firstValueFrom(this.http.get(`${environment.patternEndpoint}v2/stats`));
       return response;
     } catch (error) {
       console.error('Error fetching pattern stats:', error);
@@ -117,7 +117,7 @@ export class PatternService {
 
   async addPattern(pattern: Partial<Pattern>): Promise<void> {
     try {
-      await firstValueFrom(this.http.post<Partial<Pattern>>(`${environment.patternEndpoint}add-pattern`, pattern));
+      await firstValueFrom(this.http.post<Partial<Pattern>>(`${environment.patternEndpoint}v2/patterns`, pattern));
     } catch (error) {
       console.error('Error adding pattern:', error);
     }

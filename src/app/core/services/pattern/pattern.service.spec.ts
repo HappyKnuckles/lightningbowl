@@ -141,12 +141,29 @@ describe('PatternService', () => {
   it('keeps an opened pattern for offline use', async () => {
     const pattern = { id: 'abc', url: 'https://patternlibrary.kegel.net/pattern/abc', title: 'Badger', forwards_data: [], reverse_data: [] };
     const first = service.getPatternData(pattern.id);
-    const req = await request(`patterns/${pattern.id}`);
+    const req = await request(`v2/patterns/${pattern.id}`);
     req.flush(pattern);
     expect(await first).toEqual(pattern);
 
     network.isOffline = true;
     store.set('unrelated', true);
     expect(await service.getPatternData(pattern.id)).toEqual(pattern);
+  });
+
+  it('reads categories and stats and adds patterns through the v2 routes', async () => {
+    const categories = service.getPatternCategories();
+    (await request('v2/categories')).flush(['House', 'Sport']);
+    expect(await categories).toEqual(['House', 'Sport']);
+
+    const stats = service.getPatternStats();
+    (await request('v2/stats')).flush({ total_patterns: 2 });
+    expect(await stats).toEqual({ total_patterns: 2 });
+
+    const added = service.addPattern({ title: 'Mine' });
+    const req = await request('v2/patterns');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ title: 'Mine' });
+    req.flush({ id: 'new-id', title: 'Mine' }, { status: 201, statusText: 'Created' });
+    await added;
   });
 });

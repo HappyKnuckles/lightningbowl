@@ -28,12 +28,12 @@ import { AnalyticsService } from 'src/app/core/services/analytics/analytics.serv
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
-import { getThrowBallKey, toGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { formatThrowBall, getThrowBallKey, toGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { sortGamesByLeagues } from 'src/app/core/utils/sort-utils/sort.utils';
-import { FILTER_ALL, FILTER_NONE } from 'src/app/core/utils/filter-utils/filter.utils';
 import { UtilsService } from 'src/app/core/utils/utils.service';
 import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
 import { BallSelectComponent } from '../ball-select/ball-select.component';
+import { FILTER_ALL, FILTER_NONE } from 'src/app/core/constants/app.constants';
 
 @Component({
   selector: 'app-game-filter',
@@ -77,6 +77,16 @@ export class GameFilterComponent implements OnInit {
       .map((value) => toGameBall(value, this.ballsStore.arsenal(), this.ballsStore.knownBalls())),
   );
 
+  /** The score inputs: empty while a field holds its default, which shows as the placeholder. */
+  readonly scoreInputs = computed(() => {
+    const filters = this.gameFilterService.filters();
+    const input = (key: 'minScore' | 'maxScore') => ({
+      value: filters[key] === this.defaultFilters[key] ? '' : filters[key],
+      placeholder: String(this.defaultFilters[key]),
+    });
+    return { minScore: input('minScore'), maxScore: input('maxScore') };
+  });
+
   patterns = computed<string[]>(() => {
     return this.gamesStore
       .games()
@@ -115,7 +125,7 @@ export class GameFilterComponent implements OnInit {
     if (balls.length === 1 && balls[0] === FILTER_ALL) {
       return 'All';
     }
-    return balls.length > 0 ? balls.join(', ') : 'All';
+    return balls.length > 0 ? this.selectedFilterBalls().map(formatThrowBall).join(', ') : 'All';
   }
 
   startDateChange(event: CustomEvent): void {

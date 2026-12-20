@@ -72,13 +72,14 @@ export type AppFilter = GameFilter | BallFilter;
 
 export type FilterValue = string | number | boolean | string[] | null | undefined;
 
-/** The keys of a filter type, as the configs name them. */
 export type FilterKey<F> = Extract<keyof F, string>;
 
 interface FilterConfigBase {
   label: string;
   prefix?: string;
   suffix?: string;
+  /** Numbers are shown with this many decimals, e.g. 3 for RG: "2.490". */
+  decimals?: number;
 }
 
 /** One field of a filter, shown as a chip once it differs from its default. */

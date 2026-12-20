@@ -1,4 +1,4 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit, signal } from '@angular/core';
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import {
@@ -71,6 +71,17 @@ export class BallFilterComponent implements OnInit {
   coverstockTypeaheadConfig: TypeaheadConfig<Coverstock> = this.typeaheadConfigService.coverstock;
   /** Balls matching the current filters, shown on the confirm button; null until the first count. */
   readonly matchCount = signal<number | null>(null);
+
+  /** The RG/Diff inputs: empty while a field holds its default, which shows as the placeholder with three decimals. */
+  readonly rangeInputs = computed(() => {
+    const filters = this.ballFilterService.filters();
+    const defaults = this.ballFilterService.defaultFilters;
+    const input = (key: 'minRg' | 'maxRg' | 'minDiff' | 'maxDiff') => ({
+      value: filters[key] === defaults[key] ? '' : filters[key],
+      placeholder: defaults[key].toFixed(3),
+    });
+    return { minRg: input('minRg'), maxRg: input('maxRg'), minDiff: input('minDiff'), maxDiff: input('maxDiff') };
+  });
 
   constructor(
     public ballFilterService: BallFilterService,

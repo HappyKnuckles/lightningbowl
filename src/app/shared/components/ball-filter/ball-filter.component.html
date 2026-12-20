@@ -84,20 +84,20 @@
       <div class="range-group" slot="end">
         <ion-input
           class="range-input"
-          [ngModel]="ballFilterService.filters().minRg"
+          [ngModel]="rangeInputs().minRg.value"
           name="minRg"
           inputmode="decimal"
-          placeholder="0"
+          [placeholder]="rangeInputs().minRg.placeholder"
           clearOnEdit="true"
           aria-label="Minimum RG"
           (ionChange)="updateNumericFilter('minRg', $event.detail.value)"></ion-input>
         <span class="range-separator">-</span>
         <ion-input
           class="range-input"
-          [ngModel]="ballFilterService.filters().maxRg"
+          [ngModel]="rangeInputs().maxRg.value"
           name="maxRg"
           inputmode="decimal"
-          placeholder="3"
+          [placeholder]="rangeInputs().maxRg.placeholder"
           clearOnEdit="true"
           aria-label="Maximum RG"
           (ionChange)="updateNumericFilter('maxRg', $event.detail.value)"></ion-input>
@@ -108,20 +108,20 @@
       <div class="range-group" slot="end">
         <ion-input
           class="range-input"
-          [ngModel]="ballFilterService.filters().minDiff"
+          [ngModel]="rangeInputs().minDiff.value"
           name="minDiff"
           inputmode="decimal"
-          placeholder="0"
+          [placeholder]="rangeInputs().minDiff.placeholder"
           clearOnEdit="true"
           aria-label="Minimum diff"
           (ionChange)="updateNumericFilter('minDiff', $event.detail.value)"></ion-input>
         <span class="range-separator">-</span>
         <ion-input
           class="range-input"
-          [ngModel]="ballFilterService.filters().maxDiff"
+          [ngModel]="rangeInputs().maxDiff.value"
           name="maxDiff"
           inputmode="decimal"
-          placeholder="0.1"
+          [placeholder]="rangeInputs().maxDiff.placeholder"
           clearOnEdit="true"
           aria-label="Maximum diff"
           (ionChange)="updateNumericFilter('maxDiff', $event.detail.value)"></ion-input>

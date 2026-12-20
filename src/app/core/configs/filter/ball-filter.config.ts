@@ -54,6 +54,7 @@ export const BALL_FILTER_CONFIGS: FilterConfig<BallFilter>[] = [
       min: 'minRg',
       max: 'maxRg',
     },
+    decimals: 3,
   },
   {
     label: 'Diff',
@@ -62,5 +63,6 @@ export const BALL_FILTER_CONFIGS: FilterConfig<BallFilter>[] = [
       min: 'minDiff',
       max: 'maxDiff',
     },
+    decimals: 3,
   },
 ];

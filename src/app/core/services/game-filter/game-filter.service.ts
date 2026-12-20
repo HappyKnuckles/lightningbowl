@@ -6,7 +6,8 @@ import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 
 import { getGameBalls, getThrowBallKey, toGameBall } from '../../utils/game-utils/game-ball.utils';
-import { countActiveFilters, FILTER_ALL, FILTER_NONE } from '../../utils/filter-utils/filter.utils';
+import { countActiveFilters } from '../../utils/filter-utils/filter.utils';
+import { FILTER_ALL, FILTER_NONE } from '../../constants/app.constants';
 const FIFTY_YEARS_MS = 50 * 365.25 * 24 * 60 * 60 * 1000;
 
 @Injectable({

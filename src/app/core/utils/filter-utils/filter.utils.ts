@@ -1,16 +1,5 @@
+import { FILTER_NONE } from 'src/app/core/constants/app.constants';
 import { FilterConfig, FilterKey, FilterRangeConfig, FilterValue } from 'src/app/core/models/filter.model';
-
-/** Multi-select value meaning "no restriction" (games filter: leagues, balls, patterns). */
-export const FILTER_ALL = 'all';
-/** Multi-select value meaning "games without one" (no league, no ball, no pattern). */
-export const FILTER_NONE = '';
-
-/** One active filter, ready to show as a chip. `label` is left out where the value says it all. */
-export interface FilterChip {
-  id: string;
-  label?: string;
-  value?: string;
-}
 
 const sameDay = (a: FilterValue, b: FilterValue): boolean => String(a ?? '').split('T')[0] === String(b ?? '').split('T')[0];
 
@@ -21,38 +10,45 @@ const sameItems = (a: FilterValue, b: FilterValue): boolean => {
 };
 
 /** Whether a value differs from its default: dates by day, lists by their items in any order. */
-export function isFilterValueChanged(value: FilterValue, defaultValue: FilterValue, isDate = false): boolean {
+function isFilterValueChanged(value: FilterValue, defaultValue: FilterValue, isDate = false): boolean {
   if (isDate) return !sameDay(value, defaultValue);
   if (Array.isArray(value) || Array.isArray(defaultValue)) return !sameItems(value, defaultValue);
   return value !== defaultValue;
 }
 
-function read<F extends object>(filters: F, key: FilterKey<F>): FilterValue {
+/** A filter's value by config key. */
+export function readFilterValue<F extends object>(filters: F, key: FilterKey<F>): FilterValue {
   return filters[key] as FilterValue;
 }
 
 /** Whether a config's field (or either end of its range) differs from the default. */
-export function isFilterConfigActive<F extends object>(config: FilterConfig<F>, filters: F, defaults: F): boolean {
+function isFilterActive<F extends object>(config: FilterConfig<F>, filters: F, defaults: F): boolean {
   if (config.type === 'range') {
     const isDate = config.valueType === 'date';
     const { min, max } = config.rangeKeys;
     return (
-      isFilterValueChanged(read(filters, min), read(defaults, min), isDate) || isFilterValueChanged(read(filters, max), read(defaults, max), isDate)
+      isFilterValueChanged(readFilterValue(filters, min), readFilterValue(defaults, min), isDate) ||
+      isFilterValueChanged(readFilterValue(filters, max), readFilterValue(defaults, max), isDate)
     );
   }
-  const value = read(filters, config.key);
+  const value = readFilterValue(filters, config.key);
   // A cleared list is no restriction, whatever the default.
   if (config.type === 'array' && Array.isArray(value) && value.length === 0) return false;
-  return isFilterValueChanged(value, read(defaults, config.key), config.type === 'date');
+  return isFilterValueChanged(value, readFilterValue(defaults, config.key), config.type === 'date');
+}
+
+/** The configs whose field (or range) differs from the default, in config order: the filters shown as chips. */
+export function activeFilters<F extends object>(configs: readonly FilterConfig<F>[], filters: F, defaults: F): FilterConfig<F>[] {
+  return configs.filter((config) => isFilterActive(config, filters, defaults));
 }
 
 /** How many configs are active; a range counts once. This is the number on a filter button's badge. */
 export function countActiveFilters<F extends object>(configs: readonly FilterConfig<F>[], filters: F, defaults: F): number {
-  return configs.filter((config) => isFilterConfigActive(config, filters, defaults)).length;
+  return activeFilters(configs, filters, defaults).length;
 }
 
-/** The range configs' min/max keys, for code that sends or applies the ranges. */
-export function rangeKeysOf<F extends object>(configs: readonly FilterConfig<F>[]): FilterRangeConfig<F>['rangeKeys'][] {
+/** The range configs' min/max keys. */
+function rangeKeysOf<F extends object>(configs: readonly FilterConfig<F>[]): FilterRangeConfig<F>['rangeKeys'][] {
   return configs.filter((config): config is FilterRangeConfig<F> => config.type === 'range').map((config) => config.rangeKeys);
 }
 
@@ -65,25 +61,30 @@ export function changedRangeValues<F extends object>(
   const changed: Partial<Record<FilterKey<F>, number>> = {};
   for (const { min, max } of rangeKeysOf(configs)) {
     for (const key of [min, max]) {
-      const value = read(filters, key);
-      if (typeof value === 'number' && value !== read(defaults, key)) changed[key] = value;
+      const value = readFilterValue(filters, key);
+      if (typeof value === 'number' && value !== readFilterValue(defaults, key)) changed[key] = value;
     }
   }
   return changed;
 }
 
-const localDate = (value: FilterValue, locale: string): string => (value ? new Date(String(value)).toLocaleDateString(locale) : '');
+/** A stored date as a local date string; empty when there is none. */
+function formatFilterDate(value: FilterValue, locale: string): string {
+  return value ? new Date(String(value)).toLocaleDateString(locale) : '';
+}
 
-function displayValue<F extends object>(config: FilterConfig<F>, filters: F, locale: string): string {
+/** A config's current value as text: its own `displayValue`, else prefix + value + suffix, ranges as "min - max", dates in local format. */
+export function formatFilterValue<F extends object>(config: FilterConfig<F>, filters: F, locale: string): string {
   const prefix = config.prefix ?? '';
   const suffix = config.suffix ?? '';
+  const number = (value: FilterValue) => (typeof value === 'number' && config.decimals !== undefined ? value.toFixed(config.decimals) : value);
   if (config.type === 'range') {
-    const min = read(filters, config.rangeKeys.min);
-    const max = read(filters, config.rangeKeys.max);
-    if (config.valueType === 'date') return `${localDate(min, locale)} - ${localDate(max, locale)}`;
+    const min = number(readFilterValue(filters, config.rangeKeys.min));
+    const max = number(readFilterValue(filters, config.rangeKeys.max));
+    if (config.valueType === 'date') return `${formatFilterDate(min, locale)} - ${formatFilterDate(max, locale)}`;
     return `${prefix}${min} - ${max}${suffix}`;
   }
-  const value = read(filters, config.key);
+  const value = readFilterValue(filters, config.key);
   if (config.displayValue) return config.displayValue(value);
   switch (config.type) {
     case 'array': {
@@ -91,24 +92,8 @@ function displayValue<F extends object>(config: FilterConfig<F>, filters: F, loc
       return `${prefix}${items.join(', ')}${suffix}`;
     }
     case 'date':
-      return localDate(value, locale);
+      return formatFilterDate(value, locale);
     default:
-      return `${prefix}${value}${suffix}`;
+      return `${prefix}${number(value)}${suffix}`;
   }
-}
-
-/** The chips for every active config, in config order. */
-export function buildFilterChips<F extends object>(configs: readonly FilterConfig<F>[], filters: F, defaults: F, locale: string): FilterChip[] {
-  return configs
-    .filter((config) => isFilterConfigActive(config, filters, defaults))
-    .map((config) => {
-      const id = config.type === 'range' ? `${config.rangeKeys.min}-${config.rangeKeys.max}` : config.key;
-      if (config.type === 'boolean') return { id, label: config.label };
-      if (config.type === 'array') {
-        const value = read(filters, config.key);
-        // Only "none" picked: "No Leagues" reads better than "Leagues: None".
-        if (Array.isArray(value) && value.length === 1 && value[0] === FILTER_NONE) return { id, value: `No ${config.label}` };
-      }
-      return { id, label: config.label, value: displayValue(config, filters, locale) };
-    });
 }

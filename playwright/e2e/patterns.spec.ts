@@ -39,7 +39,7 @@ test.describe('pattern library (mocked API)', () => {
     await patterns.waitForPatterns();
 
     await app.page.locator('ion-button:has(ion-icon[name="filter-outline"])').click();
-    const modal = app.page.locator('ion-modal app-pattern-filter');
+    const modal = app.page.locator('ion-modal app-generic-filter');
     await expect(modal).toBeVisible();
     const minDistance = modal.getByRole('textbox', { name: 'Minimum Distance' }).first(); // on phones Ionic adds a cloned input while focused;
     await minDistance.fill('40');
@@ -58,7 +58,7 @@ test.describe('pattern library (mocked API)', () => {
     await patterns.waitForPatterns();
 
     await app.page.locator('ion-button:has(ion-icon[name="filter-outline"])').click();
-    const filter = app.page.locator('ion-modal app-pattern-filter');
+    const filter = app.page.locator('ion-modal app-generic-filter');
     await filter.locator('#select-categories').click();
     const typeahead = app.page.locator('ion-modal app-generic-typeahead');
     await typeahead.locator('ion-checkbox', { hasText: 'Sport' }).click();

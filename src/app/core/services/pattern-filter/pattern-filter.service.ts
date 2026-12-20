@@ -1,10 +1,11 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
 
-import { PatternFilter } from 'src/app/core/models/filter.model';
+import { FilterSource, PatternFilter } from 'src/app/core/models/filter.model';
 import { PatternSortField, SortDirection } from 'src/app/core/models/sort.model';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { buildPatternFilterParams, matchesPatternFilter, PatternFilterParams } from 'src/app/core/utils/pattern-utils/pattern-filter.utils';
 
+import { AnalyticsService } from '../analytics/analytics.service';
 import { NetworkService } from '../network/network.service';
 import { PatternService } from '../pattern/pattern.service';
 
@@ -30,7 +31,7 @@ export const DEFAULT_PATTERN_FILTER: Readonly<PatternFilter> = {
 @Injectable({
   providedIn: 'root',
 })
-export class PatternFilterService {
+export class PatternFilterService implements FilterSource<PatternFilter> {
   readonly filters = signal<PatternFilter>(this.loadInitialFilters());
 
   readonly defaultFilters: PatternFilter = DEFAULT_PATTERN_FILTER;
@@ -41,6 +42,8 @@ export class PatternFilterService {
     const ranges = new Set(Object.keys(params).map((key) => key.replace(/^(min|max)/, '')));
     return ranges.size;
   });
+
+  readonly itemLabel = 'Patterns';
 
   /** The filters as query parameters of `GET /api/v2/patterns`. */
   readonly filterParams: Signal<PatternFilterParams> = computed(() => buildPatternFilterParams(this.filters(), this.defaultFilters));
@@ -62,6 +65,7 @@ export class PatternFilterService {
     private patternService: PatternService,
     private patternsStore: PatternsStore,
     private networkService: NetworkService,
+    private analyticsService: AnalyticsService,
   ) {}
 
   /** Loads the categories from the API, once it has answered with some. */
@@ -103,13 +107,15 @@ export class PatternFilterService {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(this.filters()));
   }
 
-  /** The filters as last confirmed, dropping unconfirmed changes. */
-  restoreSavedFilters(): void {
-    this.filters.set(this.loadInitialFilters());
-  }
-
-  resetFilters(): void {
-    this.filters.set({ ...this.defaultFilters });
+  trackApplied(filters: PatternFilter, activeFilterCount: number): void {
+    const params = buildPatternFilterParams(filters, this.defaultFilters);
+    void this.analyticsService.trackEvent('pattern_filter_applied', {
+      active_filter_count: activeFilterCount,
+      has_categories: 'category' in params,
+      has_distance_range: 'minDistance' in params || 'maxDistance' in params,
+      has_volume_range: 'minVolume' in params || 'maxVolume' in params,
+      has_ratio_range: 'minRatio' in params || 'maxRatio' in params,
+    });
   }
 
   loadInitialFilters(): PatternFilter {

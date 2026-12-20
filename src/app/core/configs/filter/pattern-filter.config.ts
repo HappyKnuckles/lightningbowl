@@ -1,24 +1,39 @@
-import { FilterConfig } from '../../models/filter.model';
+import { inject } from '@angular/core';
+import { PatternFilterService } from 'src/app/core/services/pattern-filter/pattern-filter.service';
+import { PatternRangeField } from 'src/app/core/utils/pattern-utils/pattern-filter.utils';
+import { FilterConfig, PatternFilter } from '../../models/filter.model';
+import { createPatternCategoryTypeaheadConfig } from '../typeahead/pattern.config';
 
-const range = (key: string, label: string, suffix = ''): FilterConfig => ({
-  key: key.toLowerCase(),
+/** A range filter of `GET /api/v2/patterns`: `min<Field>` and `max<Field>`, edited as two numbers. */
+const range = (field: PatternRangeField, label: string, unit: string, suffix: string): FilterConfig<PatternFilter> => ({
   label,
+  inputLabel: `${label} (${unit})`,
   type: 'range',
-  isRange: true,
-  rangeKeys: { min: `min${key}`, max: `max${key}` },
+  rangeKeys: { min: `min${field}`, max: `max${field}` },
   suffix,
+  input: { kind: 'range' },
 });
 
-export const PATTERN_FILTER_CONFIGS: FilterConfig[] = [
+/** The pattern filter: modal rows and active-filter chips, in this order. */
+export const PATTERN_FILTER_CONFIGS: FilterConfig<PatternFilter>[] = [
   {
     key: 'categories',
     label: 'Categories',
     type: 'array',
+    input: {
+      kind: 'typeahead',
+      items: () => {
+        const patternFilterService = inject(PatternFilterService);
+        void patternFilterService.loadCategories();
+        return patternFilterService.categoryItems;
+      },
+      config: createPatternCategoryTypeaheadConfig,
+    },
   },
-  range('Distance', 'Distance', ' ft'),
-  range('Volume', 'Volume', ' mL'),
-  range('Forward', 'Forward', ' mL'),
-  range('Reverse', 'Reverse', ' mL'),
-  range('Ratio', 'Ratio', ':1'),
-  range('Pump', 'Pump', ' µL'),
+  range('Distance', 'Distance', 'ft', ' ft'),
+  range('Volume', 'Volume', 'mL', ' mL'),
+  range('Forward', 'Forward oil', 'mL', ' mL'),
+  range('Reverse', 'Reverse oil', 'mL', ' mL'),
+  range('Ratio', 'Ratio', ':1', ':1'),
+  range('Pump', 'Pump', 'µL', ' µL'),
 ];

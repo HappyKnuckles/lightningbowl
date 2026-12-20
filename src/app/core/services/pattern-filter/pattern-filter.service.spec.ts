@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { PatternSummary } from 'src/app/core/models/pattern.model';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 
+import { AnalyticsService } from '../analytics/analytics.service';
 import { NetworkService } from '../network/network.service';
 import { PatternService } from '../pattern/pattern.service';
 import { PatternFilterService } from './pattern-filter.service';
@@ -40,6 +41,7 @@ describe('PatternFilterService', () => {
           },
         },
         { provide: PatternsStore, useValue: { knownPatterns } },
+        { provide: AnalyticsService, useValue: { trackEvent: vi.fn() } },
       ],
     });
     service = TestBed.inject(PatternFilterService);
@@ -78,17 +80,12 @@ describe('PatternFilterService', () => {
     expect(service.categories()).toEqual(['Challenge', 'House', 'Sport']);
   });
 
-  it('keeps confirmed filters, drops unconfirmed ones and starts new filters at their defaults', () => {
+  it('keeps confirmed filters and starts new filters at their defaults', () => {
     service.filters.update((f) => ({ ...f, minVolume: 20 }));
     service.saveFilters();
-    service.filters.update((f) => ({ ...f, maxVolume: 30 }));
-    service.restoreSavedFilters();
-    expect(service.filters()).toEqual({ ...service.defaultFilters, minVolume: 20 });
+    expect(service.loadInitialFilters()).toEqual({ ...service.defaultFilters, minVolume: 20 });
 
     localStorage.setItem('pattern-filter', JSON.stringify({ categories: ['House'] }));
     expect(service.loadInitialFilters()).toEqual({ ...service.defaultFilters, categories: ['House'] });
-
-    service.resetFilters();
-    expect(service.activeFilterCount()).toBe(0);
   });
 });

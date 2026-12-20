@@ -16,7 +16,7 @@
         (sortChanged)="onSortChanged($event)"
         (favoritesFirstChanged)="onFavoritesFirstChange($event)">
       </app-sort-header>
-      <ion-button fill="clear" (click)="openFilterModal()">
+      <ion-button fill="clear" (click)="filterModal.present()">
         <ion-icon slot="icon-only" name="filter-outline"></ion-icon>
         @if (isFilterActive()) {
           <ion-text class="filter-indicator">{{ patternFilterService.activeFilterCount() }}</ion-text>
@@ -254,3 +254,9 @@
     </ng-template>
   </ion-modal>
 }
+
+<ion-modal #filterModal (didDismiss)="scrollToTop()">
+  <ng-template>
+    <app-generic-filter class="ion-page" [configs]="patternFilterConfigs" [source]="patternFilterService" />
+  </ng-template>
+</ion-modal>

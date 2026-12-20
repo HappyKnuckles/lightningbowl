@@ -8,13 +8,11 @@ import { environment } from 'src/environments/environment';
 import { CacheService } from '../cache/cache.service';
 import { NetworkService } from '../network/network.service';
 
-/** One page of `/api/v2/patterns`, in the ball API's list format. */
 export interface PatternPage {
   content: PatternSummary[];
   page: { number: number; size: number; totalElements: number; totalPages: number };
 }
 
-/** What the pattern list asks the API for; `page` counts from 0. */
 export interface PatternQuery {
   page: number;
   sortField: string;

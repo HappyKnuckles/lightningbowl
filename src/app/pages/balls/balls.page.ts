@@ -4,7 +4,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ImpactStyle } from '@capacitor/haptics';
-import { InfiniteScrollCustomEvent, ModalController, RefresherCustomEvent, SearchbarCustomEvent } from '@ionic/angular/lazy';
+import { InfiniteScrollCustomEvent, RefresherCustomEvent, SearchbarCustomEvent } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -65,7 +65,7 @@ import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { buildBallQueryParams } from 'src/app/core/utils/ball-utils/ball-query.utils';
 import { buildSearchSuggestions } from 'src/app/core/utils/search-utils/suggestion.utils';
-import { BallFilterComponent } from 'src/app/shared/components/ball-filter/ball-filter.component';
+import { GenericFilterComponent } from 'src/app/shared/components/generic-filter/generic-filter.component';
 import { BallListComponent } from 'src/app/shared/components/ball-list/ball-list.component';
 import { GenericFilterActiveComponent } from 'src/app/shared/components/generic-filter-active/generic-filter-active.component';
 import { SearchSuggestionsComponent } from 'src/app/shared/components/search-suggestions/search-suggestions.component';
@@ -76,7 +76,6 @@ import { BowlingRefresherComponent } from 'src/app/shared/components/bowling-ref
   selector: 'app-balls',
   templateUrl: './balls.page.html',
   styleUrls: ['./balls.page.scss'],
-  providers: [ModalController],
   imports: [
     BallImagePipe,
     IonRefresher,
@@ -106,6 +105,7 @@ import { BowlingRefresherComponent } from 'src/app/shared/components/bowling-ref
     FormsModule,
     BallListComponent,
     GenericFilterActiveComponent,
+    GenericFilterComponent,
     SearchBlurDirective,
     SearchHistoryDirective,
     SearchSuggestionsComponent,
@@ -160,9 +160,6 @@ export class BallsPage implements OnInit {
   private listParams: ReturnType<BallsPage['queryParams']> | null = null;
   /** While the first page of a new query loads, infinite scroll waits for it. */
   private firstPageLoading = false;
-  /** The filter modal edits the filters step by step; the list follows once it closes. */
-  private filterModalOpen = false;
-  private reloadAfterFilterModal = false;
   /** The sort that was active when the search started, restored when it's cleared. */
   private sortBeforeSearch: BallSortOption | null = null;
 
@@ -226,7 +223,6 @@ export class BallsPage implements OnInit {
   });
 
   constructor(
-    private modalCtrl: ModalController,
     public loadingService: LoadingService,
     public ballsStore: BallsStore,
     private toastService: ToastService,
@@ -318,38 +314,11 @@ export class BallsPage implements OnInit {
     }
   }
 
-  async openFilterModal(): Promise<void> {
-    const modal = await this.modalCtrl.create({
-      component: BallFilterComponent,
-    });
-    this.filterModalOpen = true;
-    this.reloadAfterFilterModal = false;
-    void modal.onWillDismiss().then(() => {
-      this.filterModalOpen = false;
-      if (this.reloadAfterFilterModal && this.isOnline()) {
-        this.reloadAfterFilterModal = false;
-        this.isPageLoading.set(true);
-        void this.loadFirstPage();
-      }
-    });
-    modal.onDidDismiss().then(() => {
-      if (this.content) {
-        setTimeout(() => {
-          this.content.scrollToTop(300);
-        }, 300);
-      }
-    });
-    return await modal.present();
-  }
-
-  /** A new search, filter or sort (debounced): reload the list, unless the filter modal is still open. */
+  /** A new search, filter or sort (debounced): reload the list. Filters change only once the filter modal confirms. */
   onQueryChange(online: boolean): void {
     this.offlineDisplayCount.set(100);
     if (!online) {
       this.isPageLoading.set(false);
-    } else if (this.filterModalOpen) {
-      // the modal counts its own matches; only the final filters matter for this list
-      this.reloadAfterFilterModal = true;
     } else {
       void this.loadFirstPage();
     }

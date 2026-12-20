@@ -1,6 +1,7 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
 import { Ball } from 'src/app/core/models/ball.model';
-import { BallFilter, CoreType, CoverstockType, Market } from 'src/app/core/models/filter.model';
+import { BallFilter, CoreType, CoverstockType, FilterSource, Market } from 'src/app/core/models/filter.model';
+import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { BallSortField, SortDirection } from 'src/app/core/models/sort.model';
 import { BALL_FILTER_CONFIGS } from 'src/app/core/configs/filter/ball-filter.config';
 import { BallsStore } from 'src/app/core/stores/balls.store';
@@ -8,29 +9,14 @@ import { buildBallQueryParams } from 'src/app/core/utils/ball-utils/ball-query.u
 import { countActiveFilters } from 'src/app/core/utils/filter-utils/filter.utils';
 import { BallService } from '../ball/ball.service';
 import { NetworkService } from '../network/network.service';
+import { DEFAULT_BALL_FILTERS } from '../../constants/app.constants';
 
 @Injectable({
   providedIn: 'root',
 })
-export class BallFilterService {
-  defaultFilters: BallFilter = {
-    brands: [],
-    coverstocks: [],
-    coverstockTypes: [],
-    cores: [],
-    market: Market.ALL,
-    coreType: CoreType.ALL,
-    availability: false,
-    releaseDate: 'all',
-    weight: '15',
-    minRg: 0,
-    maxRg: 3,
-    minDiff: 0,
-    maxDiff: 0.1,
-    inArsenal: false,
-  };
-
+export class BallFilterService implements FilterSource<BallFilter> {
   readonly filters = signal<BallFilter>(this.loadInitialFilters());
+  readonly defaultFilters = DEFAULT_BALL_FILTERS;
 
   /** Active filters for the badge; a range counts once, as on the chips. */
   activeFilterCount: Signal<number> = computed(() => countActiveFilters(BALL_FILTER_CONFIGS, this.filters(), this.defaultFilters));
@@ -42,10 +28,13 @@ export class BallFilterService {
     return this.filterBalls(balls, filters);
   });
 
+  readonly itemLabel = 'Balls';
+
   constructor(
     private ballsStore: BallsStore,
     private ballService: BallService,
     private networkService: NetworkService,
+    private analyticsService: AnalyticsService,
   ) {}
 
   /**
@@ -79,8 +68,19 @@ export class BallFilterService {
     localStorage.setItem('ball-filter', JSON.stringify(this.filters()));
   }
 
-  resetFilters(): void {
-    this.filters.update(() => ({ ...this.defaultFilters }));
+  trackApplied(filters: BallFilter, activeFilterCount: number): void {
+    void this.analyticsService.trackBallFilterApplied({
+      active_filter_count: activeFilterCount,
+      has_brands: filters.brands.length > 0,
+      has_cores: filters.cores.length > 0,
+      has_coverstocks: filters.coverstocks.length > 0,
+      has_core_type: filters.coreType !== CoreType.ALL,
+      has_coverstock_types: filters.coverstockTypes.length > 0,
+      has_market: filters.market !== Market.ALL,
+      has_rg_range: filters.minRg > 0 || filters.maxRg < 999,
+      has_diff_range: filters.minDiff > 0 || filters.maxDiff < 999,
+      in_arsenal_only: filters.inArsenal,
+    });
   }
 
   filterBalls(balls: Ball[], filters: BallFilter): Ball[] {
@@ -107,6 +107,6 @@ export class BallFilterService {
 
   loadInitialFilters(): BallFilter {
     const storedFilter = localStorage.getItem('ball-filter');
-    return storedFilter ? JSON.parse(storedFilter) : { ...this.defaultFilters };
+    return storedFilter ? JSON.parse(storedFilter) : { ...DEFAULT_BALL_FILTERS };
   }
 }

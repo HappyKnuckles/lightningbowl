@@ -1,0 +1,89 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button color="medium" (click)="cancel()">Cancel</ion-button>
+    </ion-buttons>
+    <ion-title>Filter</ion-title>
+    <ion-buttons slot="end">
+      <ion-button [strong]="true" (click)="reset()">Reset</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-list class="filter-list" lines="full">
+    @for (field of fields(); track field.id) {
+      @switch (field.kind) {
+        @case ("toggle") {
+          <ion-item>
+            <ion-toggle [name]="field.key" [ngModel]="field.value" (ionChange)="updateFilter(field.key, $event.detail.checked)">{{
+              field.label
+            }}</ion-toggle>
+          </ion-item>
+        }
+        @case ("select") {
+          <ion-item>
+            <ion-select
+              [label]="field.label"
+              [name]="field.key"
+              [multiple]="field.multiple"
+              [placeholder]="field.placeholder"
+              [ngModel]="field.value"
+              (ionChange)="updateFilter(field.key, $event.detail.value)">
+              @for (option of field.options; track option.value) {
+                <ion-select-option [value]="option.value">{{ option.label }}</ion-select-option>
+              }
+            </ion-select>
+          </ion-item>
+        }
+        @case ("typeahead") {
+          <ion-item class="typeahead-selector" detail="true" detailIcon="chevron-expand-outline" button [id]="'select-' + field.key">
+            <ion-label>{{ field.label }}</ion-label>
+            <p class="selection">{{ field.summary }}</p>
+          </ion-item>
+          <ion-modal [presentingElement]="presentingElement" [trigger]="'select-' + field.key">
+            <ng-template>
+              <app-generic-typeahead
+                [items]="field.items"
+                [config]="field.config"
+                [prevSelectedItems]="field.selected"
+                (selectedItemsChange)="updateFilter(field.key, $event)">
+              </app-generic-typeahead>
+            </ng-template>
+          </ion-modal>
+        }
+        @case ("range") {
+          <ion-item>
+            <ion-label>{{ field.label }}</ion-label>
+            <div class="range-group" slot="end">
+              @for (end of field.ends; track end.key; let first = $first) {
+                @if (!first) {
+                  <span class="range-separator">-</span>
+                }
+                <ion-input
+                  class="range-input"
+                  clearOnEdit="true"
+                  [inputmode]="field.inputmode"
+                  [maxlength]="field.maxlength"
+                  [attr.aria-label]="end.ariaLabel"
+                  [name]="end.key"
+                  [ngModel]="end.value"
+                  [placeholder]="end.placeholder"
+                  (ionChange)="updateNumericFilter(end.key, $event.detail.value)"></ion-input>
+              }
+            </div>
+          </ion-item>
+        }
+        @case ("component") {
+          <ng-container *ngComponentOutlet="field.component" />
+        }
+      }
+    }
+  </ion-list>
+</ion-content>
+
+<ion-footer>
+  <ion-toolbar>
+    <ion-button class="confirm-btn" expand="block" (click)="confirm()">{{ confirmLabel() }}</ion-button>
+  </ion-toolbar>
+</ion-footer>

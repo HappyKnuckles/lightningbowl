@@ -21,8 +21,9 @@ export function readFilterValue<F extends object>(filters: F, key: FilterKey<F>)
   return filters[key] as FilterValue;
 }
 
-/** Whether a config's field (or either end of its range) differs from the default. */
+/** Whether a config's field (or either end of its range) differs from the default; modal-only fields never are. */
 function isFilterActive<F extends object>(config: FilterConfig<F>, filters: F, defaults: F): boolean {
+  if (config.chip === false) return false;
   if (config.type === 'range') {
     const isDate = config.valueType === 'date';
     const { min, max } = config.rangeKeys;

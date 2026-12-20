@@ -1,0 +1,15 @@
+<ion-item
+  id="ball-filter"
+  class="ball-selector"
+  button
+  detail="true"
+  detailIcon="chevron-expand-outline"
+  [disabled]="ballsStore.arsenal().length === 0">
+  <ion-label>Balls</ion-label>
+  <span class="ion-text-right">{{ summary() }}</span>
+</ion-item>
+<ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal trigger="ball-filter" class="ball-modal">
+  <ng-template>
+    <app-ball-select [selectedBalls]="selectedBalls()" (ballSelect)="select($event); modal.dismiss()"></app-ball-select>
+  </ng-template>
+</ion-modal>

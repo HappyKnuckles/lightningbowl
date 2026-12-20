@@ -1,36 +1,18 @@
 <div class="filter-info">
-  @if (title) {
-    <h6 class="filter-title">{{ title }}</h6>
+  @if (title()) {
+    <h6 class="filter-title">{{ title() }}</h6>
   }
 
-  @for (config of filterConfigs; track config) {
-    <!-- Simple filters (boolean, string, number, enum, array) -->
-    @if (shouldShowFilter(config) && !config.isRange && config.type !== "date") {
-      <ion-chip>
-        <!-- None-state array: show just the display value, no label -->
-        @if (isEmptyArrayFilter(config)) {
-          {{ getDisplayValue(config) }}
+  @for (chip of chips(); track chip.id) {
+    <ion-chip>
+      @if (chip.label) {
+        {{ chip.label }}
+        @if (chip.value) {
+          <span>: {{ chip.value }}</span>
         }
-        <!-- Everything else: label, plus value for non-boolean -->
-        @if (!isEmptyArrayFilter(config)) {
-          {{ getFilterLabel(config) }}
-          @if (config.type !== "boolean") {
-            <span>: {{ getDisplayValue(config) }}</span>
-          }
-        }
-      </ion-chip>
-    }
-    <!-- Date filters (single date) -->
-    @if (shouldShowFilter(config) && config.type === "date" && !config.isRange) {
-      <ion-chip> {{ getFilterLabel(config) }}: {{ getDisplayValue(config) | date }} </ion-chip>
-    }
-    <!-- Date range filters -->
-    @if (shouldShowFilter(config) && config.type === "date" && config.isRange) {
-      <ion-chip> {{ getFilterLabel(config) }}: {{ getDateRangeDisplay(config) }} </ion-chip>
-    }
-    <!-- Other range filters (non-date) -->
-    @if (shouldShowFilter(config) && config.isRange && config.type !== "date") {
-      <ion-chip> {{ getFilterLabel(config) }}: {{ getDisplayValue(config) }} </ion-chip>
-    }
+      } @else {
+        {{ chip.value }}
+      }
+    </ion-chip>
   }
 </div>

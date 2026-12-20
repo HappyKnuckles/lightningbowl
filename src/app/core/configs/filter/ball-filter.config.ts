@@ -1,85 +1,85 @@
-import { CoreType, FilterConfig, Market } from '../../models/filter.model';
+import { inject } from '@angular/core';
+import { BallService } from 'src/app/core/services/ball/ball.service';
+import { BallFilter, CoreType, CoverstockType, FilterConfig, FilterOption, Market } from '../../models/filter.model';
+import { createBrandTypeaheadConfig, createCoreTypeaheadConfig, createCoverstockTypeaheadConfig } from '../typeahead/ball.config';
 
-export const BALL_FILTER_CONFIGS: FilterConfig[] = [
-  {
-    key: 'weight',
-    label: 'Weight',
-    type: 'string',
-    suffix: 'lbs',
-  },
-  {
-    key: 'coreType',
-    label: 'Core Type',
-    type: 'enum',
-    enumValues: {
-      [CoreType.ALL]: 'All',
-      [CoreType.ASYMMETRIC]: 'Asymmetric',
-      [CoreType.SYMMETRIC]: 'Symmetric',
-    },
-  },
-  {
-    key: 'availability',
-    label: 'Availability',
-    type: 'boolean',
-    displayValue: (value) => (value ? 'Available' : 'Discontinued'),
-  },
-  {
-    key: 'market',
-    label: 'Market',
-    type: 'enum',
-    enumValues: {
-      [Market.ALL]: 'All',
-      [Market.US]: 'US',
-      [Market.INT]: 'Overseas',
-    },
-  },
-  {
-    key: 'inArsenal',
-    label: 'Only Arsenal Balls',
-    type: 'boolean',
-  },
+const options = (values: readonly string[]): FilterOption[] => values.map((value) => ({ label: value, value }));
+
+/** The ball filter: modal rows and active-filter chips, in this order. */
+export const BALL_FILTER_CONFIGS: FilterConfig<BallFilter>[] = [
   {
     key: 'brands',
     label: 'Brands',
     type: 'array',
+    input: { kind: 'typeahead', items: () => inject(BallService).brands, config: createBrandTypeaheadConfig },
   },
   {
     key: 'coverstocks',
     label: 'Coverstocks',
     type: 'array',
+    input: { kind: 'typeahead', items: () => inject(BallService).coverstocks, config: createCoverstockTypeaheadConfig },
   },
   {
     key: 'coverstockTypes',
     label: 'Coverstock Types',
+    inputLabel: 'Coverstock types',
     type: 'array',
-    displayValue: (value) => {
-      const types = Array.isArray(value) ? value : [];
-      return types.join(', ');
-    },
+    input: { kind: 'select', multiple: true, options: options(Object.values(CoverstockType)) },
   },
   {
     key: 'cores',
     label: 'Cores',
     type: 'array',
+    input: { kind: 'typeahead', items: () => inject(BallService).cores, config: createCoreTypeaheadConfig },
   },
   {
-    key: 'rg',
+    key: 'coreType',
+    label: 'Core Type',
+    inputLabel: 'Core type',
+    type: 'string',
+    input: { kind: 'select', options: options(Object.values(CoreType)) },
+  },
+  {
+    key: 'market',
+    label: 'Market',
+    type: 'string',
+    input: { kind: 'select', options: options(Object.values(Market)) },
+  },
+  {
+    key: 'weight',
+    label: 'Weight',
+    type: 'string',
+    suffix: 'lbs',
+    input: { kind: 'select', placeholder: '15', options: options(['12', '13', '14', '15', '16']) },
+  },
+  {
     label: 'RG',
+    inputLabel: 'RG range',
     type: 'range',
-    isRange: true,
-    rangeKeys: {
-      min: 'minRg',
-      max: 'maxRg',
-    },
+    rangeKeys: { min: 'minRg', max: 'maxRg' },
+    decimals: 3,
+    input: { kind: 'range' },
   },
   {
-    key: 'diff',
     label: 'Diff',
+    inputLabel: 'Diff range',
     type: 'range',
-    isRange: true,
-    rangeKeys: {
-      min: 'minDiff',
-      max: 'maxDiff',
-    },
+    rangeKeys: { min: 'minDiff', max: 'maxDiff' },
+    decimals: 3,
+    input: { kind: 'range' },
+  },
+  {
+    key: 'inArsenal',
+    label: 'Only Arsenal Balls',
+    inputLabel: 'Only arsenal',
+    type: 'boolean',
+    input: { kind: 'toggle' },
+  },
+  {
+    key: 'availability',
+    label: 'Only Available Balls',
+    inputLabel: 'Exclude discontinued',
+    type: 'boolean',
+    input: { kind: 'toggle' },
   },
 ];

@@ -15,7 +15,7 @@
       storageKey="games-sort-option"
       (sortChanged)="onSortChanged($event)">
     </app-sort-header> -->
-      <ion-button fill="clear" (click)="openFilterModal()" [disabled]="gamesStore.games().length <= 0 && !loadingService.isLoading()">
+      <ion-button fill="clear" (click)="filterModal.present()" [disabled]="gamesStore.games().length <= 0 && !loadingService.isLoading()">
         <ion-icon slot="icon-only" name="filter-outline"></ion-icon>
         @if (gameFilterService.activeFilterCount() !== 0) {
           <ion-text class="filter-indicator">{{ gameFilterService.activeFilterCount() }}</ion-text>
@@ -49,3 +49,9 @@
   }
   <!-- Main content to display when there is game history or when loading is done -->
 </ion-content>
+
+<ion-modal #filterModal>
+  <ng-template>
+    <app-generic-filter class="ion-page" [configs]="gameFilterConfigs" [source]="gameFilterService" />
+  </ng-template>
+</ion-modal>

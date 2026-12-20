@@ -1,6 +1,8 @@
+import { BALL_FILTER_CONFIGS } from 'src/app/core/configs/filter/ball-filter.config';
 import { BallQueryParams } from 'src/app/core/models/ball.model';
 import { BallFilter, CoreType, Market } from 'src/app/core/models/filter.model';
 import { BallSortField, BallSortOption } from 'src/app/core/models/sort.model';
+import { changedRangeValues } from 'src/app/core/utils/filter-utils/filter.utils';
 
 export interface BallQueryInput {
   arsenalIds: string[];
@@ -44,10 +46,8 @@ export function buildBallQueryParams(input: BallQueryInput): BallQueryParams {
   set('available', filters.availability ? 'true' : undefined);
   set('releaseDate', filters.releaseDate && filters.releaseDate !== 'all' ? filters.releaseDate : undefined);
 
-  if (filters.minRg !== defaultFilters.minRg) set('minRg', filters.minRg);
-  if (filters.maxRg !== defaultFilters.maxRg) set('maxRg', filters.maxRg);
-  if (filters.minDiff !== defaultFilters.minDiff) set('minDiff', filters.minDiff);
-  if (filters.maxDiff !== defaultFilters.maxDiff) set('maxDiff', filters.maxDiff);
+  // The ball filter's ranges (minRg/maxRg, minDiff/maxDiff) are the API's parameter names.
+  Object.assign(params, changedRangeValues(BALL_FILTER_CONFIGS, filters, defaultFilters));
 
   if (filters.inArsenal) {
     // An empty arsenal must match nothing, not everything.

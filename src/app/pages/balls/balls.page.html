@@ -23,7 +23,7 @@
         (sortChanged)="onSortChanged($event)"
         (favoritesFirstChanged)="onFavoritesFirstChange($event)">
       </app-sort-header>
-      <ion-button fill="clear" (click)="openFilterModal()">
+      <ion-button fill="clear" (click)="filterModal.present()">
         <ion-icon slot="icon-only" name="filter-outline"></ion-icon>
         @if (isFilterActive()) {
           <ion-text class="filter-indicator">{{ ballFilterService.activeFilterCount() }}</ion-text>
@@ -304,5 +304,11 @@
       [title]="'Similar reaction to ' + movementBalls()[0]!.ball_name"
       (ballSelected)="onBallSelected($event)">
     </app-ball-list>
+  </ng-template>
+</ion-modal>
+
+<ion-modal #filterModal (didDismiss)="content.scrollToTop(300)">
+  <ng-template>
+    <app-generic-filter class="ion-page" [configs]="ballFilterConfigs" [source]="ballFilterService" />
   </ng-template>
 </ion-modal>

@@ -3,8 +3,8 @@ import { IonItem, IonLabel, IonModal } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronExpandOutline } from 'ionicons/icons';
 
+import { FilterDraft, GameFilter } from 'src/app/core/models/filter.model';
 import { ThrowBall } from 'src/app/core/models/game.model';
-import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { FILTER_ALL } from 'src/app/core/constants/app.constants';
 import { formatThrowBall, getThrowBallKey, toGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
@@ -21,10 +21,10 @@ import { BallSelectComponent } from '../ball-select/ball-select.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GameFilterBallsComponent {
-  readonly #gameFilterService = inject(GameFilterService);
+  readonly #draft = inject<FilterDraft<GameFilter>>(FilterDraft).draft;
   readonly ballsStore = inject(BallsStore);
 
-  readonly #values = computed(() => (this.#gameFilterService.filters().balls ?? []).filter((value) => value && value !== FILTER_ALL));
+  readonly #values = computed(() => (this.#draft().balls ?? []).filter((value) => value && value !== FILTER_ALL));
   /** The filter's "Name{weight}" keys as balls, for the ball picker. */
   readonly selectedBalls = computed<ThrowBall[]>(() =>
     this.#values().map((value) => toGameBall(value, this.ballsStore.arsenal(), this.ballsStore.knownBalls())),
@@ -43,6 +43,6 @@ export class GameFilterBallsComponent {
 
   select(balls: ThrowBall[]): void {
     const keys = balls.map(getThrowBallKey);
-    this.#gameFilterService.filters.update((filters) => ({ ...filters, balls: keys.length > 0 ? keys : [FILTER_ALL] }));
+    this.#draft.update((filters) => ({ ...filters, balls: keys.length > 0 ? keys : [FILTER_ALL] }));
   }
 }

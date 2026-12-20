@@ -1,9 +1,5 @@
 <ion-item>
-  <ion-select
-    name="timeRange"
-    label="Time Range"
-    [ngModel]="gameFilterService.filters().timeRange"
-    (ionChange)="updateTimeRange($event.detail.value)">
+  <ion-select name="timeRange" label="Time Range" [ngModel]="draft().timeRange" (ionChange)="updateTimeRange($event.detail.value)">
     @for (range of timeRanges; track range.value) {
       <ion-select-option [value]="range.value">{{ range.label }}</ion-select-option>
     }
@@ -28,10 +24,10 @@
       name="startDate"
       presentation="date"
       [formatOptions]="dateFormat"
-      [ngModel]="gameFilterService.filters().startDate"
+      [ngModel]="draft().startDate"
       [highlightedDates]="highlightedDates()"
       [min]="minStartDate()"
-      [max]="gameFilterService.filters().endDate"
+      [max]="draft().endDate"
       (ionChange)="updateDate('startDate', $event.detail.value)"></ion-datetime>
   </ng-template>
 </ion-modal>
@@ -43,9 +39,9 @@
       name="endDate"
       presentation="date"
       [formatOptions]="dateFormat"
-      [ngModel]="gameFilterService.filters().endDate"
+      [ngModel]="draft().endDate"
       [highlightedDates]="highlightedDates()"
-      [min]="gameFilterService.filters().startDate"
+      [min]="draft().startDate"
       (ionChange)="updateDate('endDate', $event.detail.value)"></ion-datetime>
   </ng-template>
 </ion-modal>

@@ -148,17 +148,21 @@ export type FilterConfig<F> = FilterFieldConfig<F> | FilterRangeConfig<F>;
 export interface FilterSource<F> {
   readonly activeFilterCount: Signal<number>;
   readonly defaultFilters: F;
+  /** The applied filters. The modal edits a draft and sets them only on Confirm. */
   readonly filters: WritableSignal<F>;
   /** The plural shown in the confirm button: "Confirm (12 Balls)". */
   readonly itemLabel: string;
-  /** Matches for the current filters, when they are known right away (the confirm button follows it live). */
-  readonly liveMatchCount?: Signal<number>;
-  /** Matches for some filters, when that takes a request; called debounced while editing. */
-  countMatches?(filters: F): Promise<number>;
-  resetFilters(): void;
-  /** Goes back to the last saved filters (on Cancel). */
-  restoreSavedFilters(): void;
+  /** Matches for some filters, right away or by request; the confirm button counts the draft, debounced while editing. */
+  countMatches(filters: F): number | Promise<number>;
   saveFilters(): void;
   /** Analytics once the filters are applied. */
   trackApplied?(filters: F, activeFilterCount: number): void;
+}
+
+/**
+ * The filters the open filter modal edits, applied only on Confirm. The modal provides it, so a custom
+ * row (`kind: 'component'`) injects it and edits the draft instead of the filter service.
+ */
+export abstract class FilterDraft<F = unknown> {
+  abstract readonly draft: WritableSignal<F>;
 }

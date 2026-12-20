@@ -52,8 +52,6 @@ describe('GenericFilterComponent', () => {
       itemLabel: 'Games',
       countMatches: vi.fn(() => Promise.resolve(7)),
       saveFilters: vi.fn(),
-      resetFilters: vi.fn(),
-      restoreSavedFilters: vi.fn(),
       trackApplied: vi.fn(),
     };
     TestBed.overrideComponent(GenericFilterComponent, { set: { providers: [{ provide: ModalController, useValue: modalCtrl }] } });
@@ -74,19 +72,26 @@ describe('GenericFilterComponent', () => {
     expect(element.querySelector('.custom-field')).not.toBeNull();
   });
 
-  it('writes edits to the source, replacing an empty selection', () => {
+  it('writes edits to the draft, replacing an empty selection, and leaves the source alone', () => {
     component.updateFilter('onlyClean', true);
     component.updateFilter('leagues', []);
-    expect(source.filters()).toEqual({ ...defaults, onlyClean: true });
+    expect(component.draft()).toEqual({ ...defaults, onlyClean: true });
+    expect(source.filters()).toEqual(defaults);
   });
 
   it('reads numbers with a comma, and a cleared one as its default', () => {
     component.updateNumericFilter('minScore', '150,5');
-    expect(source.filters().minScore).toBe(150.5);
+    expect(component.draft().minScore).toBe(150.5);
     component.updateNumericFilter('minScore', '');
-    expect(source.filters().minScore).toBe(0);
+    expect(component.draft().minScore).toBe(0);
     component.updateNumericFilter('minScore', 'abc');
-    expect(source.filters().minScore).toBe(0);
+    expect(component.draft().minScore).toBe(0);
+  });
+
+  it('resets the draft to the defaults', () => {
+    component.updateFilter('onlyClean', true);
+    component.reset();
+    expect(component.draft()).toEqual(defaults);
   });
 
   it('shows the match count on the confirm button', async () => {
@@ -96,17 +101,34 @@ describe('GenericFilterComponent', () => {
     expect(component.confirmLabel()).toBe('Confirm (7 Games)');
   });
 
-  it('follows a live count right away', () => {
-    fixture.componentRef.setInput('source', { ...source, liveMatchCount: signal(3) });
-    expect(component.confirmLabel()).toBe('Confirm (3 Games)');
+  it('counts the draft, also with a count that is known right away', async () => {
+    vi.mocked(source.countMatches).mockImplementation((filters) => (filters.onlyClean ? 1 : 3));
+    component.updateFilter('onlyClean', true);
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(component.confirmLabel()).toBe('Confirm (1 Games)');
   });
 
-  it('restores on cancel, saves and tracks on confirm', async () => {
+  it('drops the draft on cancel', async () => {
+    component.updateFilter('onlyClean', true);
     await component.cancel();
-    expect(source.restoreSavedFilters).toHaveBeenCalled();
+    expect(source.filters()).toEqual(defaults);
+    expect(source.saveFilters).not.toHaveBeenCalled();
+    expect(modalCtrl.dismiss).toHaveBeenCalledWith(null, 'cancel');
+  });
+
+  it('applies, saves and tracks the draft on confirm', async () => {
+    component.updateFilter('onlyClean', true);
     await component.confirm();
+    expect(source.filters()).toEqual({ ...defaults, onlyClean: true });
     expect(source.saveFilters).toHaveBeenCalled();
     expect(source.trackApplied).toHaveBeenCalledWith(source.filters(), 1);
     expect(modalCtrl.dismiss).toHaveBeenCalledWith('confirm');
+  });
+
+  it('keeps unchanged filters as they are on confirm, so pages do not reload', async () => {
+    const applied = source.filters();
+    await component.confirm();
+    expect(source.filters()).toBe(applied);
   });
 });

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@a
 import { FormsModule } from '@angular/forms';
 import { IonDatetime, IonDatetimeButton, IonItem, IonLabel, IonModal, IonSelect, IonSelectOption } from '@ionic/angular';
 
-import { TimeRange } from 'src/app/core/models/filter.model';
+import { FilterDraft, GameFilter, TimeRange } from 'src/app/core/models/filter.model';
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { UtilsService } from 'src/app/core/utils/utils.service';
@@ -17,6 +17,7 @@ import { UtilsService } from 'src/app/core/utils/utils.service';
 })
 export class GameFilterTimeRangeComponent implements OnInit {
   readonly gameFilterService = inject(GameFilterService);
+  readonly draft = inject<FilterDraft<GameFilter>>(FilterDraft).draft;
   readonly #gamesStore = inject(GamesStore);
   readonly #utilsService = inject(UtilsService);
 
@@ -44,9 +45,9 @@ export class GameFilterTimeRangeComponent implements OnInit {
 
   ngOnInit(): void {
     const games = this.#gamesStore.games();
-    const filters = this.gameFilterService.filters();
+    const filters = this.draft();
     if (!filters.startDate && !filters.endDate && games.length > 0) {
-      this.gameFilterService.filters.update((current) => ({
+      this.draft.update((current) => ({
         ...current,
         startDate: new Date(games[games.length - 1].date).toISOString(),
         endDate: new Date(games[0].date).toISOString(),
@@ -82,11 +83,11 @@ export class GameFilterTimeRangeComponent implements OnInit {
         startDate = this.gameFilterService.defaultFilters.startDate!;
         break;
     }
-    this.gameFilterService.filters.update((filters) => ({ ...filters, startDate, timeRange }));
+    this.draft.update((filters) => ({ ...filters, startDate, timeRange }));
   }
 
   updateDate(key: 'startDate' | 'endDate', value: string | string[] | null | undefined): void {
     const date = Array.isArray(value) ? value[0] : value;
-    this.gameFilterService.filters.update((filters) => ({ ...filters, [key]: date ?? undefined }));
+    this.draft.update((filters) => ({ ...filters, [key]: date ?? undefined }));
   }
 }

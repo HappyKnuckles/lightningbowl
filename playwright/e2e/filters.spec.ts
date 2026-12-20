@@ -29,7 +29,7 @@ async function expectRenderedPrefix(app: { active: () => Locator }, total: numbe
   expect(rendered).toBeLessThanOrEqual(total);
 }
 
-/** Read the live "Confirm (N Games)" count from the filter modal footer. */
+/** Read the "Confirm (N Games)" count from the filter modal footer. It follows edits after a short debounce, so poll it. */
 async function footerCount(app: { page: import('@playwright/test').Page }): Promise<number> {
   const confirm = app.page.locator('ion-modal.show-modal ion-footer ion-button');
   await expect(confirm).toContainText(/\(\d+ Games\)/);
@@ -49,10 +49,10 @@ test.describe('history filters', () => {
     await history.openFilter();
     await app.page.locator('ion-modal.show-modal ion-toggle', { hasText: 'Exclude practice games' }).click();
 
-    // The footer reflects the narrowed result count live, before applying.
+    // The footer reflects the narrowed result count (debounced), before applying.
+    await expect.poll(() => footerCount(app)).toBeLessThan(initial);
     const narrowed = await footerCount(app);
     expect(narrowed).toBeGreaterThan(0);
-    expect(narrowed).toBeLessThan(initial);
 
     await app.page.locator('ion-modal.show-modal ion-footer ion-button').click();
 
@@ -70,9 +70,9 @@ test.describe('history filters', () => {
 
     await history.openFilter();
     await app.page.locator('ion-modal.show-modal ion-toggle', { hasText: 'Only clean games' }).click();
+    await expect.poll(() => footerCount(app)).toBeLessThan(initial);
     const narrowed = await footerCount(app);
     expect(narrowed).toBeGreaterThan(0);
-    expect(narrowed).toBeLessThan(initial);
 
     await app.page.locator('ion-modal.show-modal ion-footer ion-button').click();
     await expect(app.active().locator('ion-header ion-badge').first()).toHaveText(String(narrowed));
@@ -122,7 +122,7 @@ test.describe('history filters', () => {
     // Reopen, Reset, and confirm: chips disappear and the full list is back.
     await history.openFilter();
     await app.page.locator('ion-modal.show-modal ion-button', { hasText: 'Reset' }).click();
-    expect(await footerCount(app)).toBe(initial);
+    await expect.poll(() => footerCount(app)).toBe(initial);
     await app.page.locator('ion-modal.show-modal ion-footer ion-button').click();
 
     await expect(app.active().locator('app-generic-filter-active')).toHaveCount(0);

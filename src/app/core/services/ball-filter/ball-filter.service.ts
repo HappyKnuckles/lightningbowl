@@ -9,30 +9,14 @@ import { buildBallQueryParams } from 'src/app/core/utils/ball-utils/ball-query.u
 import { countActiveFilters } from 'src/app/core/utils/filter-utils/filter.utils';
 import { BallService } from '../ball/ball.service';
 import { NetworkService } from '../network/network.service';
+import { DEFAULT_BALL_FILTERS } from '../../constants/app.constants';
 
 @Injectable({
   providedIn: 'root',
 })
 export class BallFilterService implements FilterSource<BallFilter> {
-  defaultFilters: BallFilter = {
-    brands: [],
-    coverstocks: [],
-    coverstockTypes: [],
-    cores: [],
-    market: Market.ALL,
-    coreType: CoreType.ALL,
-    availability: false,
-    releaseDate: 'all',
-    weight: '15',
-    minRg: 0,
-    maxRg: 3,
-    minDiff: 0,
-    maxDiff: 0.1,
-    inArsenal: false,
-  };
-
-  // eslint-disable-next-line perfectionist/sort-classes -- loadInitialFilters() reads defaultFilters, so it must be set first
   readonly filters = signal<BallFilter>(this.loadInitialFilters());
+  readonly defaultFilters = DEFAULT_BALL_FILTERS;
 
   /** Active filters for the badge; a range counts once, as on the chips. */
   activeFilterCount: Signal<number> = computed(() => countActiveFilters(BALL_FILTER_CONFIGS, this.filters(), this.defaultFilters));
@@ -84,14 +68,6 @@ export class BallFilterService implements FilterSource<BallFilter> {
     localStorage.setItem('ball-filter', JSON.stringify(this.filters()));
   }
 
-  resetFilters(): void {
-    this.filters.update(() => ({ ...this.defaultFilters }));
-  }
-
-  restoreSavedFilters(): void {
-    this.filters.set(this.loadInitialFilters());
-  }
-
   trackApplied(filters: BallFilter, activeFilterCount: number): void {
     void this.analyticsService.trackBallFilterApplied({
       active_filter_count: activeFilterCount,
@@ -131,6 +107,6 @@ export class BallFilterService implements FilterSource<BallFilter> {
 
   loadInitialFilters(): BallFilter {
     const storedFilter = localStorage.getItem('ball-filter');
-    return storedFilter ? JSON.parse(storedFilter) : { ...this.defaultFilters };
+    return storedFilter ? JSON.parse(storedFilter) : { ...DEFAULT_BALL_FILTERS };
   }
 }

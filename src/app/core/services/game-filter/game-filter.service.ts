@@ -8,28 +8,14 @@ import { GamesStore } from 'src/app/core/stores/games.store';
 
 import { getGameBalls, getThrowBallKey, toGameBall } from '../../utils/game-utils/game-ball.utils';
 import { countActiveFilters } from '../../utils/filter-utils/filter.utils';
-import { FILTER_ALL, FILTER_NONE } from '../../constants/app.constants';
-const FIFTY_YEARS_MS = 50 * 365.25 * 24 * 60 * 60 * 1000;
+import { DEFAULT_GAME_FILTERS, FIFTY_YEARS_MS, FILTER_ALL, FILTER_NONE } from '../../constants/app.constants';
 
 @Injectable({
   providedIn: 'root',
 })
 export class GameFilterService implements FilterSource<GameFilter> {
-  defaultFilters: GameFilter = {
-    excludePractice: false,
-    minScore: 0,
-    maxScore: 300,
-    isClean: false,
-    isPerfect: false,
-    leagues: [FILTER_ALL],
-    balls: [FILTER_ALL],
-    patterns: [FILTER_ALL],
-    timeRange: TimeRange.ALL,
-    startDate: new Date(Date.now() - FIFTY_YEARS_MS).toISOString(),
-    endDate: new Date(Date.now() + FIFTY_YEARS_MS).toISOString(),
-  };
-
-  readonly filters = signal<GameFilter>({ ...this.defaultFilters });
+  readonly filters = signal<GameFilter>({ ...DEFAULT_GAME_FILTERS });
+  defaultFilters: GameFilter = DEFAULT_GAME_FILTERS;
 
   /** Active filters for the badge; a range counts once, as on the chips. */
   activeFilterCount: Signal<number> = computed(() => countActiveFilters(GAME_FILTER_CONFIGS, this.filters(), this.defaultFilters));
@@ -39,8 +25,6 @@ export class GameFilterService implements FilterSource<GameFilter> {
     const filters = this.filters();
     return this.filterGames(games, filters);
   });
-
-  readonly liveMatchCount = computed(() => this.filteredGames().length);
 
   readonly itemLabel = 'Games';
 
@@ -100,12 +84,9 @@ export class GameFilterService implements FilterSource<GameFilter> {
     localStorage.setItem('game-filter', JSON.stringify(this.filters()));
   }
 
-  resetFilters(): void {
-    this.filters.update(() => ({ ...this.defaultFilters }));
-  }
-
-  restoreSavedFilters(): void {
-    this.filters.set(this.loadInitialFilters());
+  /** How many games match some filters; the filter modal's count for its draft. */
+  countMatches(filters: GameFilter): number {
+    return this.filterGames(this.gamesStore.games(), filters).length;
   }
 
   trackApplied(filters: GameFilter, activeFilterCount: number): void {

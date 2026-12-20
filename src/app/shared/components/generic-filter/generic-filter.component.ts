@@ -6,13 +6,14 @@ import {
   EnvironmentInjector,
   inject,
   input,
+  linkedSignal,
   OnInit,
   runInInjectionContext,
   signal,
   Signal,
   Type,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
   IonButton,
@@ -34,8 +35,8 @@ import {
 import { ModalController } from '@ionic/angular/lazy';
 import { addIcons } from 'ionicons';
 import { chevronExpandOutline } from 'ionicons/icons';
-import { debounceTime, from, Observable, of, switchMap } from 'rxjs';
-import { FilterConfig, FilterKey, FilterOption, FilterSource, FilterValue } from 'src/app/core/models/filter.model';
+import { debounceTime, from, switchMap } from 'rxjs';
+import { FilterConfig, FilterDraft, FilterKey, FilterOption, FilterSource, FilterValue } from 'src/app/core/models/filter.model';
 import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
@@ -47,7 +48,6 @@ interface RangeEnd {
   value: FilterValue;
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- typeahead items are of any type */
 /** One row of the modal, with everything the template shows already worked out. */
 type FilterField =
   | { id: string; kind: 'toggle'; key: string; label: string; value: boolean }
@@ -67,14 +67,15 @@ type FilterField =
 
 /**
  * The filter modal, built from the filter's configs: each config with an `input` becomes a row, in
- * config order. Edits go straight to the source's `filters`; Cancel restores the saved ones, Confirm
- * saves them. Wrap it per filter (see BallFilterComponent) so pages open one component.
+ * config order. Edits go to a draft (also provided as `FilterDraft`, for custom rows): Confirm applies it
+ * to the source's `filters` and saves them, Cancel drops it, so pages only ever see applied filters.
+ * Pages show it in an inline `ion-modal` with their configs and filter service (see BallsPage).
  */
 @Component({
   selector: 'app-generic-filter',
   templateUrl: './generic-filter.component.html',
   styleUrl: './generic-filter.component.scss',
-  providers: [ModalController],
+  providers: [ModalController, { provide: FilterDraft, useExisting: GenericFilterComponent }],
   imports: [
     FormsModule,
     NgComponentOutlet,
@@ -97,17 +98,27 @@ type FilterField =
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class GenericFilterComponent<F extends object> implements OnInit {
+export class GenericFilterComponent<F extends object> implements FilterDraft<F>, OnInit {
   readonly #injector = inject(EnvironmentInjector);
   readonly #modalCtrl = inject(ModalController);
 
   readonly configs = input.required<readonly FilterConfig<F>[]>();
   readonly source = input.required<FilterSource<F>>();
 
-  /** Items matching the current filters, counted by request; null until the first count. */
-  readonly #countedMatches = signal<number | null>(null);
+  /** The filters being edited: a copy of the applied ones, applied on Confirm. */
+  readonly draft = linkedSignal(() => ({ ...this.source().filters() }));
+
+  /** Items matching the draft, counted once edits settle; null until the first count. */
+  readonly #countedMatches = toSignal(
+    toObservable(this.draft).pipe(
+      debounceTime(250),
+      // A newer draft cancels a count still on its way, so a slow request can't show an old number.
+      switchMap((filters) => from(Promise.resolve(this.source().countMatches(filters)))),
+    ),
+    { initialValue: null },
+  );
   readonly confirmLabel = computed(() => {
-    const count = this.source().liveMatchCount?.() ?? this.#countedMatches();
+    const count = this.#countedMatches();
     return count === null ? 'Confirm' : `Confirm (${count} ${this.source().itemLabel})`;
   });
 
@@ -125,7 +136,7 @@ export class GenericFilterComponent<F extends object> implements OnInit {
 
   readonly fields: Signal<FilterField[]> = computed(() => {
     const source = this.source();
-    const filters = source.filters() as Record<string, FilterValue>;
+    const filters = this.draft() as Record<string, FilterValue>;
     const defaults = source.defaultFilters as Record<string, FilterValue>;
     const resolved = this.#resolved();
     return this.configs().flatMap((config, index): FilterField[] => {
@@ -199,29 +210,21 @@ export class GenericFilterComponent<F extends object> implements OnInit {
 
   constructor() {
     addIcons({ chevronExpandOutline });
-    toObservable(computed(() => this.source().filters()))
-      .pipe(
-        debounceTime(250),
-        switchMap((filters): Observable<number | null> => {
-          const source = this.source();
-          return source.countMatches && !source.liveMatchCount ? from(source.countMatches(filters)) : of(null);
-        }),
-        takeUntilDestroyed(),
-      )
-      .subscribe((count) => this.#countedMatches.set(count));
   }
 
   ngOnInit(): void {
     this.presentingElement = getPresentingElement();
   }
 
+  /** Drops the draft: the applied filters never changed. */
   cancel(): Promise<boolean> {
-    this.source().restoreSavedFilters();
     return this.#modalCtrl.dismiss(null, 'cancel');
   }
 
   confirm(): Promise<boolean> {
     const source = this.source();
+    // Unchanged filters stay the same object, so pages don't reload for nothing.
+    if (JSON.stringify(this.draft()) !== JSON.stringify(source.filters())) source.filters.set(this.draft());
     source.saveFilters();
     const active = source.activeFilterCount();
     if (active > 0) source.trackApplied?.(source.filters(), active);
@@ -229,14 +232,14 @@ export class GenericFilterComponent<F extends object> implements OnInit {
   }
 
   reset(): void {
-    this.source().resetFilters();
+    this.draft.set({ ...this.source().defaultFilters });
   }
 
   updateFilter(key: string, value: FilterValue): void {
     const config = this.configs().find((entry) => entry.type !== 'range' && entry.key === key);
     const emptyValue = config?.input?.kind === 'select' ? config.input.emptyValue : undefined;
     const normalized = emptyValue !== undefined && Array.isArray(value) && value.length === 0 ? emptyValue : value;
-    this.source().filters.update((filters) => ({ ...filters, [key as FilterKey<F>]: normalized }));
+    this.draft.update((filters) => ({ ...filters, [key as FilterKey<F>]: normalized }));
   }
 
   /** A cleared or unreadable number goes back to its default; a comma counts as the decimal point. */

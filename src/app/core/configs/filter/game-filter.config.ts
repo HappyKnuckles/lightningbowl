@@ -1,6 +1,7 @@
 import { computed, inject } from '@angular/core';
 import { GamesStore } from 'src/app/core/stores/games.store';
-import { FILTER_ALL, FILTER_NONE } from 'src/app/core/utils/filter-utils/filter.utils';
+import { FILTER_ALL, FILTER_NONE } from 'src/app/core/constants/app.constants';
+import { formatThrowBall, parseStoredBall } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { sortGamesByLeagues } from 'src/app/core/utils/sort-utils/sort.utils';
 import { GameFilterBallsComponent } from 'src/app/shared/components/game-filter/game-filter-balls.component';
 import { GameFilterTimeRangeComponent } from 'src/app/shared/components/game-filter/game-filter-time-range.component';
@@ -71,6 +72,8 @@ export const GAME_FILTER_CONFIGS: FilterConfig<GameFilter>[] = [
     key: 'balls',
     label: 'Balls',
     type: 'array',
+    // The filter holds "Name{weight}" keys; show them as "Name 15lbs".
+    displayValue: (value) => (Array.isArray(value) ? value.map((key) => formatThrowBall(parseStoredBall(key))).join(', ') : ''),
     input: { kind: 'component', component: GameFilterBallsComponent },
   },
   {

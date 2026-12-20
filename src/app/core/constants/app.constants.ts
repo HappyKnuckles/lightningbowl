@@ -24,3 +24,8 @@ export const UNMAKEABLE_SPLITS: number[][] = [
   [4, 6, 7, 9],
   [4, 6, 7, 9, 10],
 ];
+
+/** Multi-select value meaning "no restriction" (games filter: leagues, balls, patterns). */
+export const FILTER_ALL = 'all';
+/** Multi-select value meaning "games without one" (no league, no ball, no pattern). */
+export const FILTER_NONE = '';

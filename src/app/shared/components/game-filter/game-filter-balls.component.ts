@@ -6,8 +6,8 @@ import { chevronExpandOutline } from 'ionicons/icons';
 import { ThrowBall } from 'src/app/core/models/game.model';
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
-import { FILTER_ALL } from 'src/app/core/utils/filter-utils/filter.utils';
-import { getThrowBallKey, toGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { FILTER_ALL } from 'src/app/core/constants/app.constants';
+import { formatThrowBall, getThrowBallKey, toGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
 
 import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
 import { BallSelectComponent } from '../ball-select/ball-select.component';
@@ -31,8 +31,8 @@ export class GameFilterBallsComponent {
   );
 
   readonly summary = computed(() => {
-    const values = this.#values();
-    return values.length > 0 ? values.join(', ') : 'All';
+    const balls = this.selectedBalls();
+    return balls.length > 0 ? balls.map(formatThrowBall).join(', ') : 'All';
   });
   readonly enterAnimation = alertEnterAnimation;
   readonly leaveAnimation = alertLeaveAnimation;

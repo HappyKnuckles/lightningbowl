@@ -57,6 +57,7 @@ export const BALL_FILTER_CONFIGS: FilterConfig<BallFilter>[] = [
     inputLabel: 'RG range',
     type: 'range',
     rangeKeys: { min: 'minRg', max: 'maxRg' },
+    decimals: 3,
     input: { kind: 'range' },
   },
   {
@@ -64,6 +65,7 @@ export const BALL_FILTER_CONFIGS: FilterConfig<BallFilter>[] = [
     inputLabel: 'Diff range',
     type: 'range',
     rangeKeys: { min: 'minDiff', max: 'maxDiff' },
+    decimals: 3,
     input: { kind: 'range' },
   },
   {

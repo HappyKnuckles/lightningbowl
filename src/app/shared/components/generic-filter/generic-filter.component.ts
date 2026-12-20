@@ -135,12 +135,16 @@ export class GenericFilterComponent<F extends object> implements OnInit {
       if (input.kind === 'component') return [{ id: `component-${index}`, kind: 'component', component: input.component }];
       if (config.type === 'range') {
         if (input.kind !== 'range') return [];
-        const end = (key: string, side: string): RangeEnd => ({
-          key,
-          value: filters[key],
-          placeholder: String(defaults[key] ?? ''),
-          ariaLabel: `${side} ${config.label}`,
-        });
+        // An end at its default stays empty, so the default shows as the placeholder (with the config's decimals).
+        const end = (key: string, side: string): RangeEnd => {
+          const fallback = defaults[key];
+          return {
+            key,
+            value: filters[key] === fallback ? '' : filters[key],
+            placeholder: typeof fallback === 'number' && config.decimals !== undefined ? fallback.toFixed(config.decimals) : String(fallback ?? ''),
+            ariaLabel: `${side} ${config.label}`,
+          };
+        };
         return [
           {
             id: `${config.rangeKeys.min}-${config.rangeKeys.max}`,

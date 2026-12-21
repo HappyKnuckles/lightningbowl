@@ -44,6 +44,7 @@ import {
   chevronBack,
   documentOutline,
   ellipsisVerticalOutline,
+  filterOutline,
   heart,
   heartOutline,
   linkOutline,
@@ -53,6 +54,10 @@ import { SearchBlurDirective } from 'src/app/core/directives/search-blur/search-
 import { SearchHistoryDirective } from 'src/app/core/directives/search-history/search-history.directive';
 import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
 import { PatternSortField, PatternSortOption, SortDirection } from 'src/app/core/models/sort.model';
+import { PATTERN_FILTER_CONFIGS } from 'src/app/core/configs/filter/pattern-filter.config';
+import { PatternFilterService } from 'src/app/core/services/pattern-filter/pattern-filter.service';
+import { GenericFilterActiveComponent } from 'src/app/shared/components/generic-filter-active/generic-filter-active.component';
+import { GenericFilterComponent } from 'src/app/shared/components/generic-filter/generic-filter.component';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { FavoritesService } from 'src/app/core/services/favorites/favorites.service';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
@@ -107,6 +112,8 @@ import { BowlingRefresherComponent } from '../../shared/components/bowling-refre
     SearchSuggestionsComponent,
     SortHeaderComponent,
     BowlingRefresherComponent,
+    GenericFilterActiveComponent,
+    GenericFilterComponent,
   ],
 })
 export class PatternPage implements OnInit {
@@ -134,6 +141,8 @@ export class PatternPage implements OnInit {
     label: 'Title (A-Z)',
   });
   imagesUrl = environment.imagesUrl;
+  readonly patternFilterConfigs = PATTERN_FILTER_CONFIGS;
+  readonly isFilterActive = computed(() => this.patternFilterService.activeFilterCount() > 0);
   /** "Best Match" is offered only while searching. */
   readonly sortOptions = computed(() =>
     this.isSearching() ? [this.sortService.BEST_MATCH_OPTION, ...this.sortService.PATTERN_SORT_OPTIONS] : this.sortService.PATTERN_SORT_OPTIONS,
@@ -150,19 +159,22 @@ export class PatternPage implements OnInit {
   private firstPageLoading = false;
   /** The sort that was active when the search started, restored when it's cleared. */
   private sortBeforeSearch: PatternSortOption | null = null;
+  /** The filters of the last query; new ones (from the filter modal) show the skeleton while the list reloads. */
+  private lastFilters: object | null = null;
 
   /** Everything that changes which patterns the API should return. */
   private readonly query = computed(() => ({
+    filters: this.patternFilterService.filterParams(),
     search: this.searchTerm(),
     sort: this.currentSortOption(),
     favoritesFirst: this.favoritesFirst(),
     online: this.isOnline(),
   }));
 
-  /** Offline: the known patterns matching the search. */
+  /** Offline: the known patterns matching the filters and the search. */
   private readonly offlineResult = computed(() => {
     const search = this.searchTerm().trim();
-    const known = this.patternsStore.knownPatterns();
+    const known = this.patternFilterService.filterPatterns(this.patternsStore.knownPatterns(), this.patternFilterService.filters());
     if (search === '') return known;
     const fuse = new Fuse(known, {
       keys: [
@@ -195,6 +207,7 @@ export class PatternPage implements OnInit {
     private networkService: NetworkService,
     public favoritesService: FavoritesService,
     private analyticsService: AnalyticsService,
+    public patternFilterService: PatternFilterService,
   ) {
     addIcons({
       addOutline,
@@ -207,10 +220,11 @@ export class PatternPage implements OnInit {
       heart,
       heartOutline,
       ellipsisVerticalOutline,
+      filterOutline,
     });
     toObservable(this.query)
       .pipe(debounceTime(150), takeUntilDestroyed())
-      .subscribe(({ online }) => this.onQueryChange(online));
+      .subscribe(({ online, filters }) => this.onQueryChange(online, filters));
   }
 
   ngOnInit(): void {
@@ -245,13 +259,17 @@ export class PatternPage implements OnInit {
     this.scrollToTop();
   }
 
-  /** A new search, sort or favorites setting (debounced): reload the list online; offline it's computed. */
-  onQueryChange(online: boolean): void {
-    if (online) {
-      void this.loadFirstPage();
-    } else {
+  /** A new search, sort, favorites setting or filter (debounced): reload the list online; offline it's computed. */
+  onQueryChange(online: boolean, filters: object): void {
+    const filtersChanged = filters !== this.lastFilters;
+    this.lastFilters = filters;
+    if (!online) {
       this.isPageLoading.set(false);
+      return;
     }
+    // New filters replace the whole list, so it shows the skeleton; a search or sort keeps the list until the new one arrives.
+    if (filtersChanged) this.isPageLoading.set(true);
+    void this.loadFirstPage();
   }
 
   /** Loads the first page for the current query, replacing the list. */
@@ -340,10 +358,11 @@ export class PatternPage implements OnInit {
     this.searchTerm.set(term);
   }
 
-  /** The API query for the current search and sort; favorites among the matches go first when asked. */
+  /** The API query for the current filters, search and sort; favorites among the matches go first when asked. */
   private listQueryNow(): Omit<PatternQuery, 'page'> {
     const { field, direction } = this.currentSortOption();
     return {
+      filters: this.patternFilterService.filterParams(),
       search: this.searchTerm(),
       sortField: field,
       sortDirection: direction,
@@ -351,7 +370,7 @@ export class PatternPage implements OnInit {
     };
   }
 
-  private scrollToTop(): void {
+  protected scrollToTop(): void {
     if (this.content) {
       setTimeout(() => {
         this.content.scrollToTop(300);

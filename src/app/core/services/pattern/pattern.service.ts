@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Pattern, PatternSummary } from '../../models/pattern.model';
 import { PatternSortField, SortDirection } from '../../models/sort.model';
 import { patternTitleKey } from '../../utils/pattern-utils/known-pattern.utils';
+import { PatternFilterParams } from '../../utils/pattern-utils/pattern-filter.utils';
 import { firstValueFrom } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { CacheService } from '../cache/cache.service';
@@ -20,6 +21,10 @@ export interface PatternQuery {
   search?: string;
   /** Ids of patterns to put first. */
   favorites?: string[];
+  /** The filters as query parameters (see buildPatternFilterParams). */
+  filters?: PatternFilterParams;
+  /** Patterns per page; PATTERN_PAGE_SIZE unless set. */
+  size?: number;
 }
 
 export const PATTERN_PAGE_SIZE = 50;
@@ -41,7 +46,8 @@ export class PatternService {
   async searchPatterns(query: PatternQuery): Promise<PatternPage> {
     const params: Record<string, string | number | string[]> = {
       page: query.page,
-      size: PATTERN_PAGE_SIZE,
+      size: query.size ?? PATTERN_PAGE_SIZE,
+      ...query.filters,
     };
     if (query.sortField !== PatternSortField.RELEVANCE) params['sort'] = `${query.sortField},${query.sortDirection}`;
     const term = query.search?.trim();

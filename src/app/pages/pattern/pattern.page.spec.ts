@@ -9,6 +9,7 @@ import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { NetworkService } from 'src/app/core/services/network/network.service';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
+import { PatternFilterService } from 'src/app/core/services/pattern-filter/pattern-filter.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { makePattern } from 'src/testing/fixtures';
@@ -35,7 +36,10 @@ describe('PatternPage', () => {
   let online: ReturnType<typeof signal<boolean>>;
   let patternService: ReturnType<typeof createSpyObj<PatternService>>;
 
+  afterEach(() => localStorage.removeItem('pattern-filter'));
+
   beforeEach(async () => {
+    localStorage.removeItem('pattern-filter');
     myPatterns = signal<Partial<Pattern>[]>([]);
     knownPatterns = signal<PatternSummary[]>([]);
     online = signal(true);
@@ -99,6 +103,7 @@ describe('PatternPage', () => {
           sortField: 'relevance',
           sortDirection: 'desc',
           favorites: [],
+          filters: {},
         }),
       );
     });
@@ -142,6 +147,19 @@ describe('PatternPage', () => {
       expect(component.sortOptions().some((o) => o.label === 'Best Match')).toBe(false);
     });
 
+    it('sends the filters to the API and reloads when they change', async () => {
+      const filterService = TestBed.inject(PatternFilterService);
+      filterService.filters.update((f) => ({ ...f, categories: ['House'], minDistance: 38 }));
+      fixture.detectChanges();
+
+      await vi.waitFor(() =>
+        expect(patternService.searchPatterns).toHaveBeenLastCalledWith(
+          expect.objectContaining({ page: 0, filters: { category: ['House'], minDistance: 38 } }),
+        ),
+      );
+      expect(component.isFilterActive()).toBe(true);
+    });
+
     it('asks the API to put the favorites first, also while searching', async () => {
       await component.loadFirstPage();
       expect(patternService.searchPatterns).toHaveBeenLastCalledWith(expect.objectContaining({ favorites: [] }));
@@ -170,6 +188,13 @@ describe('PatternPage', () => {
       component.currentSortOption.set({ field: 'distance', direction: 'desc', label: 'Distance (High to Low)' } as never);
       expect(component.displayedPatterns().map((p) => p.title)).toEqual(['Cheetah', 'Shark', 'Scorpion']);
       expect(component.hasMoreData()).toBe(false);
+    });
+
+    it('filters them without the API', () => {
+      TestBed.inject(PatternFilterService).filters.update((f) => ({ ...f, minDistance: 40 }));
+
+      expect(component.displayedPatterns().map((p) => p.title)).toEqual(['Scorpion', 'Shark']);
+      expect(patternService.searchPatterns).not.toHaveBeenCalled();
     });
 
     it('searches them without the API, matching favorites first when asked', () => {

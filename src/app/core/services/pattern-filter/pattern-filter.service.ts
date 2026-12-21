@@ -1,5 +1,6 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
 
+import { DEFAULT_PATTERN_FILTERS } from 'src/app/core/constants/app.constants';
 import { FilterSource, PatternFilter } from 'src/app/core/models/filter.model';
 import { PatternSortField, SortDirection } from 'src/app/core/models/sort.model';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
@@ -11,30 +12,13 @@ import { PatternService } from '../pattern/pattern.service';
 
 const STORAGE_KEY = 'pattern-filter';
 
-/** Ranges start wide open; only ends changed from these are sent or applied. */
-export const DEFAULT_PATTERN_FILTER: Readonly<PatternFilter> = {
-  categories: [],
-  minDistance: 0,
-  maxDistance: 60,
-  minVolume: 0,
-  maxVolume: 50,
-  minForward: 0,
-  maxForward: 50,
-  minReverse: 0,
-  maxReverse: 50,
-  minRatio: 0,
-  maxRatio: 30,
-  minPump: 0,
-  maxPump: 100,
-};
-
 @Injectable({
   providedIn: 'root',
 })
 export class PatternFilterService implements FilterSource<PatternFilter> {
   readonly filters = signal<PatternFilter>(this.loadInitialFilters());
 
-  readonly defaultFilters: PatternFilter = DEFAULT_PATTERN_FILTER;
+  readonly defaultFilters: PatternFilter = DEFAULT_PATTERN_FILTERS;
   /** How many filters differ from the defaults; a range counts once. */
   readonly activeFilterCount: Signal<number> = computed(() => {
     const filters = this.filters();
@@ -122,9 +106,9 @@ export class PatternFilterService implements FilterSource<PatternFilter> {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       // merged over the defaults, so a filter added later starts at its default
-      return stored ? { ...DEFAULT_PATTERN_FILTER, ...JSON.parse(stored) } : { ...DEFAULT_PATTERN_FILTER };
+      return stored ? { ...DEFAULT_PATTERN_FILTERS, ...JSON.parse(stored) } : { ...DEFAULT_PATTERN_FILTERS };
     } catch {
-      return { ...DEFAULT_PATTERN_FILTER };
+      return { ...DEFAULT_PATTERN_FILTERS };
     }
   }
 }

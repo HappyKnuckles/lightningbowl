@@ -23,7 +23,7 @@
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>NSCameraUsageDescription</key>
-    <string>Lightning Bowl uses the camera to scan paper scoresheets and import games.</string>
+    <string>Lightning Bowl uses the camera to scan paper scoresheets and to film and analyze your shots.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Lightning Bowl needs access to your photos to import scoresheet images.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>

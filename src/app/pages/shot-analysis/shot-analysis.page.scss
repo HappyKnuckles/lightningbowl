@@ -160,6 +160,25 @@
   }
 }
 
+.aim-hint p {
+  margin: 8px 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.live-status {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  --background: rgba(0, 0, 0, 0.6);
+  --color: #fff;
+
+  &.rolling {
+    --background: var(--ion-color-success);
+    --color: var(--ion-color-success-contrast);
+  }
+}
+
 .pattern-pick {
   max-width: 640px;
   margin: 8px 16px;

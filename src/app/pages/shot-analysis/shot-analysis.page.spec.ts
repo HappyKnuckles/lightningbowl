@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
-import { NormalizedPoint, ShotAnalysisResult } from 'src/app/core/models/shot-analysis.model';
+import { LiveShot, NormalizedPoint, ShotAnalysisResult } from 'src/app/core/models/shot-analysis.model';
+import { LiveShotService } from 'src/app/core/services/live-shot/live-shot.service';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { ShotAnalysisService } from 'src/app/core/services/shot-analysis/shot-analysis.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
@@ -35,6 +37,17 @@ describe('ShotAnalysisPage', () => {
   /** Settles the running on-device analysis. */
   let finish: { resolve: (result: ShotAnalysisResult) => void; reject: (error: unknown) => void };
   const analysisService = { analyzeOnDevice: vi.fn() };
+  const liveShots = {
+    ballRolling: signal(false),
+    clear: vi.fn(() => liveShots.shots.set([])),
+    close: vi.fn(() => liveShots.stream.set(null)),
+    frameRate: signal(60),
+    isSupported: () => true,
+    openCamera: vi.fn(),
+    shots: signal<LiveShot[]>([]),
+    start: vi.fn(),
+    stream: signal<MediaStream | null>(null),
+  };
   const toastService = { showToast: vi.fn() };
   const patternService = { findPatternByTitle: vi.fn(), getPatternData: vi.fn() };
 
@@ -56,6 +69,10 @@ describe('ShotAnalysisPage', () => {
         }),
     );
     toastService.showToast.mockReset();
+    liveShots.stream.set(null);
+    liveShots.shots.set([]);
+    liveShots.openCamera.mockReset().mockImplementation(async () => liveShots.stream.set(new MediaStream()));
+    liveShots.start.mockReset().mockResolvedValue(undefined);
     patternService.findPatternByTitle.mockReset().mockResolvedValue(undefined);
     patternService.getPatternData.mockReset();
     localStorage.removeItem('shot-analysis-pattern');
@@ -64,6 +81,7 @@ describe('ShotAnalysisPage', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ShotAnalysisService, useValue: analysisService },
+        { provide: LiveShotService, useValue: liveShots },
         { provide: ToastService, useValue: toastService },
         { provide: PatternService, useValue: patternService },
       ],
@@ -244,6 +262,96 @@ describe('ShotAnalysisPage', () => {
 
     expect(page.step()).toBe('pick');
     expect(page.points()).toEqual([]);
+  });
+
+  describe('live session', () => {
+    const shot = (overrides: Partial<LiveShot>): LiveShot => ({ at: new Date(), id: 1, replay: null, result: RESULT, status: 'done', ...overrides });
+
+    /** Opens the camera and marks the lane, as far as starting the session. */
+    const start = async () => {
+      await page.openCamera();
+      page.markedFrame.set(await createImageBitmap(new ImageData(4, 4)));
+      page.points.set(CORNERS);
+      page.startLive();
+      fixture.detectChanges();
+    };
+
+    it('aims the camera first, then marks the lane on a still picture', async () => {
+      await page.openCamera();
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('calibrate');
+      expect(page.aiming()).toBe(true);
+      expect(el().textContent).toContain('Camera at 60 fps.');
+    });
+
+    it('says so when the camera cannot be opened', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      liveShots.openCamera.mockRejectedValue(new Error('not allowed'));
+
+      await page.openCamera();
+
+      expect(toastService.showToast).toHaveBeenCalledWith(TOAST_MESSAGES.shotAnalysisCameraError, 'bug', true);
+      expect(page.step()).toBe('pick');
+    });
+
+    it('watches the lane with the marked corners', async () => {
+      await start();
+      await page.onLiveVideoReady();
+
+      expect(page.step()).toBe('live');
+      const [, options] = liveShots.start.mock.calls[0];
+      expect(options.calibration).toMatchObject({ foulLeft: CORNERS[0], farRight: CORNERS[3] });
+      expect(options.markedFrame).toBe(page.markedFrame());
+    });
+
+    it('lists the shots, latest first, with the latest numbers', async () => {
+      await start();
+      liveShots.shots.set([shot({ id: 3, result: null, status: 'analyzing' }), shot({ id: 2, result: null, status: 'failed' }), shot({ id: 1 })]);
+      fixture.detectChanges();
+
+      expect(page.liveShotRows().map((row) => row.title)).toEqual(['Shot 3', 'Shot 2', 'Shot 1']);
+      expect(page.liveShotRows().map((row) => row.summary)).toEqual([
+        'Analyzing…',
+        'No ball path found',
+        '16.7 mph · 333 rpm · Board 17.5 at the pins',
+      ]);
+      expect(el().querySelector('.info-tile-value')?.textContent).toBe('16.7 mph');
+    });
+
+    it('opens a shot with its replay', async () => {
+      await start();
+      vi.mocked(URL.createObjectURL).mockReturnValue('blob:clip');
+      liveShots.shots.set([shot({ replay: { clip: new Blob(['x']), endS: 8, startS: 4 } })]);
+
+      page.openLiveShot(1);
+      expect(page.result()).toBe(RESULT);
+      expect(page.replaySrc()).toBe('blob:clip#t=4.00,8.00');
+
+      page.closeLiveShot();
+      expect(page.result()).toBeNull();
+      expect(page.replayUrl()).toBeNull();
+    });
+
+    it('turns the camera off when the page is left and keeps the shots', async () => {
+      await start();
+      liveShots.shots.set([shot({})]);
+
+      page.ionViewWillLeave();
+      fixture.detectChanges();
+
+      expect(liveShots.close).toHaveBeenCalled();
+      expect(page.step()).toBe('live');
+      expect(el().textContent).toContain('Continue Session');
+    });
+
+    it('goes back to the start when a session ends without shots', async () => {
+      await start();
+      page.endLive();
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('pick');
+    });
   });
 
   describe('pattern', () => {

@@ -70,3 +70,13 @@ export interface ShotAnalysisResult {
   trackedFromFt: number;
   trackedToFt: number;
 }
+
+/** A shot thrown during a live session. */
+export interface LiveShot {
+  at: Date;
+  id: number;
+  /** The recorded clip and where the shot is in it; only the latest shots keep theirs. */
+  replay: { clip: Blob; endS: number; startS: number } | null;
+  result: ShotAnalysisResult | null;
+  status: 'analyzing' | 'done' | 'failed';
+}

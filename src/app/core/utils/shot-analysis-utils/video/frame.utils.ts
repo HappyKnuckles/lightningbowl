@@ -108,25 +108,7 @@ export async function shownGrays(
     // seeking to where the video already is fires no `seeked`
     video.currentTime = Math.max(timeS, 0.001);
     await seeked;
-    const area = crop ?? { left: 0, top: 0, width: video.videoWidth, height: video.videoHeight };
-    const grays: Float32Array[] = [];
-    for (const { width, height } of sizes) {
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) {
-        return null;
-      }
-      ctx.drawImage(video, area.left, area.top, area.width, area.height, 0, 0, width, height);
-      const { data } = ctx.getImageData(0, 0, width, height);
-      const grey = new Float32Array(width * height);
-      for (let i = 0; i < grey.length; i++) {
-        grey[i] = 0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2];
-      }
-      grays.push(grey);
-    }
-    return grays;
+    return graysOf(video, crop ?? { left: 0, top: 0, width: video.videoWidth, height: video.videoHeight }, sizes);
   } catch {
     return null;
   } finally {
@@ -134,6 +116,28 @@ export async function shownGrays(
     video.load();
     URL.revokeObjectURL(url);
   }
+}
+
+/** `area` of a picture as grey values at each of `sizes` (row by row); null without a canvas. */
+export function graysOf(source: CanvasImageSource, area: CropRect, sizes: readonly { height: number; width: number }[]): Float32Array[] | null {
+  const grays: Float32Array[] = [];
+  for (const { width, height } of sizes) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) {
+      return null;
+    }
+    ctx.drawImage(source, area.left, area.top, area.width, area.height, 0, 0, width, height);
+    const { data } = ctx.getImageData(0, 0, width, height);
+    const grey = new Float32Array(width * height);
+    for (let i = 0; i < grey.length; i++) {
+      grey[i] = 0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2];
+    }
+    grays.push(grey);
+  }
+  return grays;
 }
 
 /** Correlation of two thumbnails, -1 to 1; 0 when either is flat (nothing to compare). */

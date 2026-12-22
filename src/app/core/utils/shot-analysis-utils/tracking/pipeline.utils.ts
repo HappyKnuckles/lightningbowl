@@ -4,13 +4,14 @@
  * decoder's YUV when it allows, else from a canvas the frame is drawn on. The work per frame is in
  * `ShotFrameTracker`.
  */
-import type { VideoSample } from 'mediabunny';
+import type { InputVideoTrack, VideoSample } from 'mediabunny';
 
 import { Handedness, ShotAnalysisResult, ShotCalibration } from 'src/app/core/models/shot-analysis.model';
 
 import {
   CropRect,
   frameSimilarity,
+  graysOf,
   matThumbnail,
   planesPixels,
   readStoredPlanes,
@@ -26,6 +27,12 @@ export { TrackingError };
 export interface OnDeviceOptions {
   endFt?: number;
   handedness: Handedness;
+  /**
+   * The picture the corners were marked on, when it isn't a frame of the video: a clip of a live session.
+   * The clip is aligned to it at `calibration.frameTimeS`. Cameras skip frames, so a clip's frames are
+   * numbered by their timestamps.
+   */
+  markedFrame?: ImageBitmap;
   maxSeconds?: number;
   maxWidth?: number;
   measureRevs?: boolean;
@@ -52,6 +59,7 @@ export interface OnDeviceTimings {
 }
 
 const DEFAULT_FPS = 30;
+const CAMERA_FPS = [24, 25, 30, 50, 60, 120, 240];
 /** How close the decoded reference frame must be to what the browser shows for the orientation to count. */
 const MIN_ORIENTATION_MATCH = 0.7;
 /** The frames are processed on the main thread: it is handed back this often so the page stays responsive. */
@@ -70,6 +78,31 @@ type Painter = (sample: VideoSample, ctx: OffscreenCanvasRenderingContext2D, wid
 
 const turnedByMediabunny: Painter = (sample, ctx, w, h) => sample.draw(ctx, 0, 0, w, h);
 const asDecoded: Painter = (sample, ctx, w, h) => ctx.drawImage(sample.toCanvasImageSource(), 0, 0, w, h);
+
+/**
+ * The rate a camera filmed at, from the usual time between frames: skipped frames bring the average down.
+ * Snapped to a common rate, since recorders round timestamps to milliseconds.
+ */
+export function cameraFps(timestamps: readonly number[]): number {
+  const sorted = [...timestamps].sort((a, b) => a - b);
+  const gaps = sorted
+    .slice(1)
+    .map((t, i) => t - sorted[i])
+    .sort((a, b) => a - b);
+  const gap = gaps[Math.floor(gaps.length / 2)];
+  if (!(gap > 0)) return DEFAULT_FPS;
+  return CAMERA_FPS.find((fps) => Math.abs(fps * gap - 1) < 0.1) ?? 1 / gap;
+}
+
+async function packetTimes(track: InputVideoTrack, count: number): Promise<number[]> {
+  const { EncodedPacketSink } = await import('mediabunny');
+  const times: number[] = [];
+  for await (const packet of new EncodedPacketSink(track).packets(undefined, undefined, { metadataOnly: true })) {
+    times.push(packet.timestamp);
+    if (times.length >= count) break;
+  }
+  return times;
+}
 
 /** A 32 x 32 grey thumbnail as a PNG data URL (4x), for the console. */
 async function thumbnailUrl(grey: Float32Array): Promise<string> {
@@ -112,7 +145,8 @@ export async function trackOnDevice(
     if (!track) throw new Error('no video track');
     const frameW = track.displayWidth;
     const frameH = track.displayHeight;
-    const rate = (await track.computePacketStats(120)).averagePacketRate;
+    const marked = options.markedFrame;
+    const rate = marked ? cameraFps(await packetTimes(track, 120)) : (await track.computePacketStats(120)).averagePacketRate;
     const fps = rate > 1 && rate < 1000 ? rate : DEFAULT_FPS;
     const firstTs = (await track.getFirstTimestamp()) ?? 0;
     const sink = new VideoSampleSink(track);
@@ -135,7 +169,8 @@ export async function trackOnDevice(
     // the frame as the browser showed it for marking: a thumbnail for its orientation, and at the size the
     // alignment works at, to place the decoded reference frame on it
     const alignSize = { width: Math.max(1, Math.round(region.width / 2 ** levels)), height: Math.max(1, Math.round(region.height / 2 ** levels)) };
-    const shownViews = await shownGrays(video, calibration.frameTimeS, region, [{ width: 32, height: 32 }, alignSize]);
+    const views = [{ width: 32, height: 32 }, alignSize];
+    const shownViews = marked ? graysOf(marked, region, views) : await shownGrays(video, calibration.frameTimeS, region, views);
     const shown = shownViews?.[0] ?? null;
     if (shown) {
       const thumbOf = (painter: Painter) => thumbnail(drawFull(painter, reference), region);
@@ -193,7 +228,7 @@ export async function trackOnDevice(
     };
     const referencePixels = await pixelsOf(reference);
     reference.close();
-    const toMarked = shownViews ? referenceToMarked(cv, referencePixels, region, shownViews[1], alignSize.width, alignSize.height) : null;
+    const toMarked = shownViews ? referenceToMarked(cv, referencePixels, region, shownViews[1], alignSize.width, alignSize.height, !!marked) : null;
     tracker.setReference(referencePixels, toMarked ?? undefined);
     referencePixels.dispose();
 
@@ -201,6 +236,7 @@ export async function trackOnDevice(
     const fromS = options.window?.startS ?? 0;
     const toS = options.window?.endS ?? (await track.computeDuration()) - firstTs;
     const expectedFrames = Math.min(maxFrames, Math.max(1, Math.round((toS - fromS) * fps)));
+    let lastFrame = -1;
     let yielded = performance.now();
     let t0 = performance.now();
     // times in the result count from the window's start, like those of a cut video sent to the server
@@ -209,6 +245,7 @@ export async function trackOnDevice(
         sample.close();
         break;
       }
+      lastFrame = marked ? Math.max(lastFrame + 1, Math.round((sample.timestamp - firstTs - fromS) * fps)) : lastFrame + 1;
       let pixels: FramePixels;
       try {
         pixels = await pixelsOf(sample);
@@ -218,7 +255,7 @@ export async function trackOnDevice(
       decodeMs += performance.now() - t0;
       let more: boolean;
       try {
-        more = tracker.process(pixels);
+        more = tracker.process(pixels, lastFrame);
       } finally {
         pixels.dispose();
       }

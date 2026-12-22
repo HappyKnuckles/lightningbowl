@@ -1,11 +1,10 @@
 import { inject } from '@angular/core';
-import { PatternFilterService } from 'src/app/core/services/pattern-filter/pattern-filter.service';
-import { PatternRangeField } from 'src/app/core/utils/pattern-utils/pattern-filter.utils';
-import { FilterConfig, PatternFilter } from '../../models/filter.model';
+import { PatternsStore } from 'src/app/core/stores/patterns.store';
+import { FilterConfig, PatternFilter, PatternRangeName } from '../../models/filter.model';
 import { createPatternCategoryTypeaheadConfig } from '../typeahead/pattern.config';
 
 /** A range filter of `GET /api/v2/patterns`: `min<Field>` and `max<Field>`, edited as two numbers. */
-const range = (field: PatternRangeField, label: string, unit: string, suffix: string): FilterConfig<PatternFilter> => ({
+const range = (field: PatternRangeName, label: string, unit: string, suffix: string): FilterConfig<PatternFilter> => ({
   label,
   inputLabel: `${label} (${unit})`,
   type: 'range',
@@ -23,9 +22,9 @@ export const PATTERN_FILTER_CONFIGS: FilterConfig<PatternFilter>[] = [
     input: {
       kind: 'typeahead',
       items: () => {
-        const patternFilterService = inject(PatternFilterService);
-        void patternFilterService.loadCategories();
-        return patternFilterService.categoryItems;
+        const patternsStore = inject(PatternsStore);
+        void patternsStore.loadCategories();
+        return patternsStore.categoryItems;
       },
       config: createPatternCategoryTypeaheadConfig,
     },

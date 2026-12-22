@@ -9,6 +9,7 @@ import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { NetworkService } from 'src/app/core/services/network/network.service';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
+import { PatternFilterService } from 'src/app/core/services/pattern-filter/pattern-filter.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { makePattern } from 'src/testing/fixtures';
@@ -20,9 +21,10 @@ const summary = (n: number, overrides: Partial<Pattern> = {}): PatternSummary =>
   const { forwards_data, reverse_data, ...rest } = makePattern({ id: `u${n}`, url: `u${n}`, title: `Pattern ${n}`, ...overrides });
   return rest;
 };
-const page = (total: number, from: number, count: number) => ({
-  total,
-  patterns: Array.from({ length: count }, (_, i) => summary(from + i)),
+/** A v2 list page: `count` patterns from `from` on, page `number` (from 0) of `total` patterns in pages of `size`. */
+const page = (total: number, from: number, count: number, number = 0, size = 50) => ({
+  content: Array.from({ length: count }, (_, i) => summary(from + i)),
+  page: { number, size, totalElements: total, totalPages: Math.ceil(total / size) },
 });
 const search = (value: string) => new CustomEvent('ionInput', { detail: { value } });
 
@@ -34,7 +36,10 @@ describe('PatternPage', () => {
   let online: ReturnType<typeof signal<boolean>>;
   let patternService: ReturnType<typeof createSpyObj<PatternService>>;
 
+  afterEach(() => localStorage.removeItem('pattern-filter'));
+
   beforeEach(async () => {
+    localStorage.removeItem('pattern-filter');
     myPatterns = signal<Partial<Pattern>[]>([]);
     knownPatterns = signal<PatternSummary[]>([]);
     online = signal(true);
@@ -93,17 +98,18 @@ describe('PatternPage', () => {
 
       await vi.waitFor(() =>
         expect(patternService.searchPatterns).toHaveBeenLastCalledWith({
-          page: 1,
+          page: 0,
           search: 'shark',
           sortField: 'relevance',
           sortDirection: 'desc',
           favorites: [],
+          filters: {},
         }),
       );
     });
 
     it('loads more pages for the same query, and knows when all matches are there', async () => {
-      patternService.searchPatterns.mockResolvedValueOnce(page(3, 1, 2)).mockResolvedValueOnce(page(3, 3, 1));
+      patternService.searchPatterns.mockResolvedValueOnce(page(3, 1, 2, 0, 2)).mockResolvedValueOnce(page(3, 3, 1, 1, 2));
       component.searchTerm.set('shark');
 
       await component.loadFirstPage();
@@ -111,7 +117,7 @@ describe('PatternPage', () => {
 
       const complete = vi.fn();
       await component.loadMore({ target: { complete } } as never);
-      expect(patternService.searchPatterns).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, search: 'shark' }));
+      expect(patternService.searchPatterns).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, search: 'shark' }));
       expect(component.displayedPatterns().map((p) => p.id)).toEqual(['u1', 'u2', 'u3']);
       expect(component.hasMoreData()).toBe(false);
       expect(complete).toHaveBeenCalled();
@@ -139,6 +145,19 @@ describe('PatternPage', () => {
       component.searchPatterns(search(''));
       expect(component.currentSortOption().label).toBe('Distance (High to Low)');
       expect(component.sortOptions().some((o) => o.label === 'Best Match')).toBe(false);
+    });
+
+    it('sends the filters to the API and reloads when they change', async () => {
+      const filterService = TestBed.inject(PatternFilterService);
+      filterService.filters.update((f) => ({ ...f, categories: ['House'], minDistance: 38 }));
+      fixture.detectChanges();
+
+      await vi.waitFor(() =>
+        expect(patternService.searchPatterns).toHaveBeenLastCalledWith(
+          expect.objectContaining({ page: 0, filters: { category: ['House'], minDistance: 38 } }),
+        ),
+      );
+      expect(component.isFilterActive()).toBe(true);
     });
 
     it('asks the API to put the favorites first, also while searching', async () => {
@@ -169,6 +188,13 @@ describe('PatternPage', () => {
       component.currentSortOption.set({ field: 'distance', direction: 'desc', label: 'Distance (High to Low)' } as never);
       expect(component.displayedPatterns().map((p) => p.title)).toEqual(['Cheetah', 'Shark', 'Scorpion']);
       expect(component.hasMoreData()).toBe(false);
+    });
+
+    it('filters them without the API', () => {
+      TestBed.inject(PatternFilterService).filters.update((f) => ({ ...f, minDistance: 40 }));
+
+      expect(component.displayedPatterns().map((p) => p.title)).toEqual(['Scorpion', 'Shark']);
+      expect(patternService.searchPatterns).not.toHaveBeenCalled();
     });
 
     it('searches them without the API, matching favorites first when asked', () => {

@@ -1,21 +1,14 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Pattern, PatternCalculation, PatternInput, PatternSummary } from '../../models/pattern.model';
+import { Pattern, PatternCalculation, PatternInput, PatternPage, PatternQueryParams, PatternSummary } from '../../models/pattern.model';
 import { PatternSortField, SortDirection } from '../../models/sort.model';
 import { patternTitleKey } from '../../utils/pattern-utils/known-pattern.utils';
+import type { PatternFilterParams } from '../../utils/pattern-utils/pattern-filter.utils';
 import { firstValueFrom } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { CacheService } from '../cache/cache.service';
 import { NetworkService } from '../network/network.service';
 
-interface PatternPage {
-  total: number;
-  patterns: PatternSummary[];
-  page?: number;
-  per_page?: number;
-}
-
-/** What the pattern list asks the API for; `page` counts from 1. */
 export interface PatternQuery {
   page: number;
   sortField: string;
@@ -23,6 +16,10 @@ export interface PatternQuery {
   search?: string;
   /** Ids of patterns to put first. */
   favorites?: string[];
+  /** The filters as query parameters (see buildPatternFilterParams). */
+  filters?: PatternFilterParams;
+  /** Patterns per page; PATTERN_PAGE_SIZE unless set. */
+  size?: number;
 }
 
 export const PATTERN_PAGE_SIZE = 50;
@@ -37,19 +34,21 @@ export class PatternService {
     private networkService: NetworkService,
   ) {}
 
-  /** One page of the pattern list, without the oil rows. The API searches, sorts and pages. */
+  /**
+   * One page of the pattern list, without the oil rows. The API searches, sorts and pages.
+   * Best match sends no `sort`: the API then ranks by match while searching and by title otherwise.
+   */
   async searchPatterns(query: PatternQuery): Promise<PatternPage> {
-    const params: Record<string, string | number | string[]> = {
+    const params: PatternQueryParams = {
       page: query.page,
-      per_page: PATTERN_PAGE_SIZE,
-      sort_field: query.sortField,
-      sort_direction: query.sortDirection,
-      include_oil: 'false',
+      size: query.size ?? PATTERN_PAGE_SIZE,
+      ...query.filters,
     };
+    if (query.sortField !== PatternSortField.RELEVANCE) params.sort = [`${query.sortField},${query.sortDirection}`];
     const term = query.search?.trim();
-    if (term) params['q'] = term;
-    if (query.favorites?.length) params['favorite'] = query.favorites;
-    return firstValueFrom(this.http.get<PatternPage>(`${environment.patternEndpoint}patterns`, { params }));
+    if (term) params.q = term;
+    if (query.favorites?.length) params.favorite = query.favorites;
+    return firstValueFrom(this.http.get<PatternPage>(`${environment.patternEndpoint}v2/patterns`, { params }));
   }
 
   /** One page of patterns for a picker, counting from 0: the best matches of `term`, or all by title; empty offline or on errors. */
@@ -58,12 +57,12 @@ export class PatternService {
     if (this.networkService.isOffline) return { items: [], hasMore: false };
     try {
       const response = await this.searchPatterns({
-        page: page + 1,
+        page,
         sortField: searching ? PatternSortField.RELEVANCE : PatternSortField.TITLE,
         sortDirection: searching ? SortDirection.DESC : SortDirection.ASC,
         search: term,
       });
-      return { items: response.patterns, hasMore: (page + 1) * PATTERN_PAGE_SIZE < response.total };
+      return { items: response.content, hasMore: response.page.number + 1 < response.page.totalPages };
     } catch (error) {
       console.error('Error fetching patterns:', error);
       return { items: [], hasMore: false };
@@ -79,7 +78,7 @@ export class PatternService {
 
   async getPatternCategories(): Promise<string[]> {
     try {
-      const response = await firstValueFrom(this.http.get<string[]>(`${environment.patternEndpoint}categories`));
+      const response = await firstValueFrom(this.http.get<string[]>(`${environment.patternEndpoint}v2/categories`));
       return response;
     } catch (error) {
       console.error('Error fetching pattern categories:', error);
@@ -95,7 +94,7 @@ export class PatternService {
       if (cached && ((await this.cacheService.isValid(cacheKey)) || this.networkService.isOffline)) {
         return cached;
       }
-      const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}patterns/${encodeURIComponent(id)}`));
+      const response = await firstValueFrom(this.http.get<Pattern>(`${environment.patternEndpoint}v2/patterns/${encodeURIComponent(id)}`));
       if (response?.id) await this.cacheService.set(cacheKey, response);
       return response;
     } catch (error) {
@@ -106,7 +105,7 @@ export class PatternService {
 
   async getPatternStats() {
     try {
-      const response = await firstValueFrom(this.http.get(`${environment.patternEndpoint}stats`));
+      const response = await firstValueFrom(this.http.get(`${environment.patternEndpoint}v2/stats`));
       return response;
     } catch (error) {
       console.error('Error fetching pattern stats:', error);
@@ -120,7 +119,7 @@ export class PatternService {
    */
   async calculatePattern(input: PatternInput): Promise<PatternCalculation> {
     try {
-      return await firstValueFrom(this.http.post<PatternCalculation>(`${environment.patternEndpoint}patterns/calculate`, input));
+      return await firstValueFrom(this.http.post<PatternCalculation>(`${environment.patternEndpoint}v2/pattern-calculations`, input));
     } catch (error) {
       throw new Error(apiErrorMessage(error, 'Could not calculate the pattern.'));
     }
@@ -129,13 +128,11 @@ export class PatternService {
   /** Saves a custom pattern and returns its id. Rejects with the API's message, e.g. on bad input. */
   async addPattern(input: PatternInput): Promise<string> {
     try {
-      const response = await firstValueFrom(
-        this.http.post<{ success: boolean; pattern_id: string }>(`${environment.patternEndpoint}add-pattern`, input),
-      );
-      if (!response?.success || !response.pattern_id) {
+      const pattern = await firstValueFrom(this.http.post<Pattern>(`${environment.patternEndpoint}v2/patterns`, input));
+      if (!pattern?.id) {
         throw new Error('The pattern was not saved.');
       }
-      return response.pattern_id;
+      return pattern.id;
     } catch (error) {
       throw new Error(apiErrorMessage(error, 'Error saving pattern.'));
     }

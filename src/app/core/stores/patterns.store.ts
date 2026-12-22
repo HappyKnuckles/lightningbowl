@@ -44,6 +44,20 @@ export class PatternsStore {
   });
   readonly #knownByTitle = computed(() => new Map(this.knownPatterns().map((pattern) => [patternTitleKey(pattern.title), pattern])));
 
+  /** Categories from the API, once loaded. */
+  readonly #apiCategories = signal<string[]>([]);
+
+  /** Categories to choose from: the API's once loaded, else those of the known patterns. */
+  readonly categories = computed(() => {
+    const loaded = this.#apiCategories();
+    if (loaded.length > 0) return loaded;
+    const known = this.knownPatterns().map((pattern) => pattern.category ?? '');
+    return [...new Set(known.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  });
+
+  /** The categories as items of the generic typeahead. */
+  readonly categoryItems = computed(() => this.categories().map((name) => ({ name })));
+
   /** Titles of the patterns played in games, most played first (ties: most recently played). */
   readonly #playedTitles = computed(() => {
     const usage = countPatternUsage(this.#gamesStore.games());
@@ -87,6 +101,14 @@ export class PatternsStore {
       }
       untracked(() => void this.resolvePatternTitles(titles));
     });
+  }
+
+  /** Loads the categories from the API, once it has answered with some. */
+  async loadCategories(): Promise<void> {
+    if (this.#apiCategories().length > 0 || this.#networkService.isOffline) return;
+    const categories = await this.#patternService.getPatternCategories();
+    if (!Array.isArray(categories)) return;
+    this.#apiCategories.set(categories.filter((category) => typeof category === 'string' && category).sort((a, b) => a.localeCompare(b)));
   }
 
   async loadPatternCache(): Promise<void> {

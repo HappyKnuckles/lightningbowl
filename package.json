@@ -25,7 +25,8 @@
     "e2e:ui": "playwright test --config=playwright.e2e.config.ts --ui",
     "e2e:headed": "playwright test --config=playwright.e2e.config.ts --headed",
     "e2e:report": "playwright show-report playwright/.e2e-report",
-    "generate:ball-api": "openapi-typescript https://raw.githubusercontent.com/HappyKnuckles/lightningbowl-ball-api/main/openapi.json -o src/app/core/models/generated/ball-api.d.ts"
+    "generate:ball-api": "openapi-typescript https://raw.githubusercontent.com/HappyKnuckles/lightningbowl-ball-api/main/openapi.json -o src/app/core/models/generated/ball-api.d.ts",
+    "generate:pattern-api": "node scripts/generate-pattern-api.mjs"
   },
   "private": true,
   "dependencies": {
@@ -106,6 +107,7 @@
     "stylelint": "^16.14.1",
     "stylelint-config-standard": "^37.0.0",
     "stylelint-config-standard-scss": "^14.0.0",
+    "swagger2openapi": "^7.0.8",
     "typescript": "^5.9.3",
     "typescript-eslint": "8.74.0",
     "vitest": "^4.1.12"

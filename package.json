@@ -26,7 +26,7 @@
     "e2e:headed": "playwright test --config=playwright.e2e.config.ts --headed",
     "e2e:report": "playwright show-report playwright/.e2e-report",
     "generate:ball-api": "openapi-typescript https://raw.githubusercontent.com/HappyKnuckles/lightningbowl-ball-api/main/openapi.json -o src/app/core/models/generated/ball-api.d.ts",
-    "generate:pattern-api": "node scripts/generate-pattern-api.mjs"
+    "generate:pattern-api": "swagger2openapi -p https://pattern.lightningbowl.de/apispec.json | openapi-typescript -o src/app/core/models/generated/pattern-api.d.ts"
   },
   "private": true,
   "dependencies": {

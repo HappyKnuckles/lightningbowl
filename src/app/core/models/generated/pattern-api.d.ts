@@ -24,6 +24,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/regenerate-all-charts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerates ALL SVG charts from raw DB data and uploads to R2, reusing existing paths.
+         * @description <br/>This endpoint:<br/>1. Fetches all patterns with their forward/reverse oil data<br/>2. Generates fresh SVG charts (with updated arrows pointing UP)<br/>3. Uploads to R2 using the SAME path as currently stored in the DB<br/>4. Updates the pattern records with the same path (triggering cache refresh)<br/>
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Admin authentication secret */
+                    "X-Admin-Secret": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: components["requestBodies"]["Body"];
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            stats?: Record<string, never>;
+                            success?: boolean;
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/regenerate-and-migrate-charts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerates SVG charts from raw DB data (child tables) and uploads to R2.
+         * @description <br/>This fetches the forward/reverse oil data from their respective tables, <br/>generates fresh SVGs, uploads them, and updates the pattern record.<br/>
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Admin authentication secret */
+                    "X-Admin-Secret": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: components["requestBodies"]["Body"];
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            stats?: Record<string, never>;
+                            success?: boolean;
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -155,6 +273,57 @@ export interface paths {
         };
         /** Get a single pattern with its oil rows. */
         get: operations["getPattern"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scraper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Triggers the scraper to fetch patterns. */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Authorization secret for triggering the scraper. */
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Scraper execution completed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized - invalid or missing authorization. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Server error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         put?: never;
         post?: never;
         delete?: never;
@@ -582,6 +751,19 @@ export interface components {
         PatternInput: {
             content: {
                 "application/json": components["schemas"]["PatternInput"];
+            };
+        };
+        Body: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description If true, generates and uploads but DOES NOT update the DB.
+                     * @default false
+                     */
+                    dry_run?: boolean;
+                    /** @description Limit patterns processed (for testing). */
+                    limit?: number;
+                };
             };
         };
     };

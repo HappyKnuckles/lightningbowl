@@ -1,9 +1,12 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
 
 import { DEFAULT_PATTERN_FILTERS } from 'src/app/core/constants/app.constants';
+import { PATTERN_FILTER_CONFIGS } from 'src/app/core/configs/filter/pattern-filter.config';
 import { FilterSource, PatternFilter } from 'src/app/core/models/filter.model';
+import { PatternSummary } from 'src/app/core/models/pattern.model';
 import { PatternSortField, SortDirection } from 'src/app/core/models/sort.model';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
+import { countActiveFilters } from 'src/app/core/utils/filter-utils/filter.utils';
 import { buildPatternFilterParams, matchesPatternFilter, PatternFilterParams } from 'src/app/core/utils/pattern-utils/pattern-filter.utils';
 
 import { AnalyticsService } from '../analytics/analytics.service';
@@ -20,30 +23,12 @@ export class PatternFilterService implements FilterSource<PatternFilter> {
 
   readonly defaultFilters: PatternFilter = DEFAULT_PATTERN_FILTERS;
   /** How many filters differ from the defaults; a range counts once. */
-  readonly activeFilterCount: Signal<number> = computed(() => {
-    const filters = this.filters();
-    const params = buildPatternFilterParams(filters, this.defaultFilters);
-    const ranges = new Set(Object.keys(params).map((key) => key.replace(/^(min|max)/, '')));
-    return ranges.size;
-  });
-
-  readonly itemLabel = 'Patterns';
+  readonly activeFilterCount: Signal<number> = computed(() => countActiveFilters(PATTERN_FILTER_CONFIGS, this.filters(), this.defaultFilters));
 
   /** The filters as query parameters of `GET /api/v2/patterns`. */
   readonly filterParams: Signal<PatternFilterParams> = computed(() => buildPatternFilterParams(this.filters(), this.defaultFilters));
 
-  readonly #categories = signal<string[]>([]);
-
-  /** Categories to choose from: the API's once loaded, else those of the known patterns. */
-  readonly categories = computed(() => {
-    const loaded = this.#categories();
-    if (loaded.length > 0) return loaded;
-    const known = this.patternsStore.knownPatterns().map((pattern) => pattern.category ?? '');
-    return [...new Set(known.filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  });
-
-  /** The categories as items of the generic typeahead. */
-  readonly categoryItems = computed(() => this.categories().map((name) => ({ name })));
+  readonly itemLabel = 'Patterns';
 
   constructor(
     private patternService: PatternService,
@@ -51,14 +36,6 @@ export class PatternFilterService implements FilterSource<PatternFilter> {
     private networkService: NetworkService,
     private analyticsService: AnalyticsService,
   ) {}
-
-  /** Loads the categories from the API, once it has answered with some. */
-  async loadCategories(): Promise<void> {
-    if (this.#categories().length > 0 || this.networkService.isOffline) return;
-    const categories = await this.patternService.getPatternCategories();
-    if (!Array.isArray(categories)) return;
-    this.#categories.set(categories.filter((category) => typeof category === 'string' && category).sort((a, b) => a.localeCompare(b)));
-  }
 
   /**
    * How many patterns match the filters: the whole library via the API when online (a one-pattern page,
@@ -83,7 +60,7 @@ export class PatternFilterService implements FilterSource<PatternFilter> {
   }
 
   /** Offline: the known patterns matching the filters (online, the API filters). */
-  filterPatterns<T extends Parameters<typeof matchesPatternFilter>[0]>(patterns: T[], filters: PatternFilter = this.filters()): T[] {
+  filterPatterns(patterns: PatternSummary[], filters: PatternFilter = this.filters()): PatternSummary[] {
     return patterns.filter((pattern) => matchesPatternFilter(pattern, filters, this.defaultFilters));
   }
 

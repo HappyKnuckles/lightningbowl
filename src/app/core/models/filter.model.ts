@@ -50,6 +50,9 @@ export type PatternFilter = {
   maxPump: number;
 };
 
+/** The ranges of PatternFilter ('Distance', 'Volume', …), each kept as `min<Name>` and `max<Name>`, as the API names them. */
+export type PatternRangeName = keyof PatternFilter extends infer K ? (K extends `min${infer Name}` ? Name : never) : never;
+
 export enum TimeRange {
   TODAY = 0,
   WEEK = 1,

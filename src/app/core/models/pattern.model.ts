@@ -1,53 +1,20 @@
-export interface ForwardsData {
-  number: string;
-  // start is the starting board 1L first left board, 1R first right board, 39 total boards; x axis
-  start: string;
-  stop: string;
-  load: string;
-  mics: string;
-  speed: string;
-  buf: string;
-  tank: string;
-  total_oil: string;
+import type { components, operations } from './generated/pattern-api';
 
-  // this is the y-axis, start from foul line and end 60ft total
-  distance_start: string;
-  distance_end: string;
-}
+type Schemas = components['schemas'];
 
-export interface ReverseData {
-  number: string;
-  start: string;
-  stop: string;
-  load: string;
-  mics: string;
-  speed: string;
-  buf: string;
-  tank: string;
-  total_oil: string;
-  distance_start: string;
-  distance_end: string;
-}
+/** One row of a pass with its oil and distances. */
+export type PatternRow = Schemas['PatternRow'];
+export type ForwardsData = PatternRow;
+export type ReverseData = PatternRow;
 
-export interface Pattern {
-  id: string;
-  url: string | null;
-  title: string;
-  category: string;
-  distance: string;
-  ratio?: string;
-  volume: string;
-  forward: string;
-  reverse: string;
-  pump: string;
-  tanks?: string;
-  pdf_url: string;
-  kosi_url: string;
-  forwards_data: ForwardsData[];
-  reverse_data: ReverseData[];
-  chart_standard: string;
-  chart_horizontal: string;
-}
+/** A pattern with its oil rows, as `GET /api/v2/patterns/{id}` returns it. */
+export type Pattern = Schemas['Pattern'];
 
 /** A pattern as lists get it: everything but the oil rows, which only a pattern's detail has. */
-export type PatternSummary = Omit<Pattern, 'forwards_data' | 'reverse_data'>;
+export type PatternSummary = Schemas['PatternListItem'];
+
+/** One page of `GET /api/v2/patterns`. */
+export type PatternPage = Schemas['PatternPageV2'];
+
+/** The query parameters of `GET /api/v2/patterns`. */
+export type PatternQueryParams = NonNullable<operations['getPatternsV2']['parameters']['query']>;

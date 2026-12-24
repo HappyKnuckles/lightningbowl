@@ -382,7 +382,12 @@ export class PatternPage implements OnInit {
     const modal = await this.modalCtrl.create({
       component: PatternFormComponent,
     });
-    return await modal.present();
+    await modal.present();
+    const { role } = await modal.onWillDismiss();
+    if (role === 'confirm') {
+      // show the new pattern: reload the list from the server
+      await this.loadFirstPage();
+    }
   }
 
   getRatioValue(ratio: string): number {

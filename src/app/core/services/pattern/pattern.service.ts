@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Pattern, PatternPage, PatternQueryParams, PatternSummary } from '../../models/pattern.model';
+import { Pattern, PatternCalculation, PatternInput, PatternPage, PatternQueryParams, PatternSummary } from '../../models/pattern.model';
 import { PatternSortField, SortDirection } from '../../models/sort.model';
 import { patternTitleKey } from '../../utils/pattern-utils/known-pattern.utils';
 import type { PatternFilterParams } from '../../utils/pattern-utils/pattern-filter.utils';
@@ -113,11 +113,36 @@ export class PatternService {
     }
   }
 
-  async addPattern(pattern: Partial<Pattern>): Promise<void> {
+  /**
+   * The pattern that follows from the machine settings entered so far: rows with their oil and
+   * distances, totals, ratio and a chart preview. Rejects with the API's message on bad input.
+   */
+  async calculatePattern(input: PatternInput): Promise<PatternCalculation> {
     try {
-      await firstValueFrom(this.http.post<Partial<Pattern>>(`${environment.patternEndpoint}v2/patterns`, pattern));
+      return await firstValueFrom(this.http.post<PatternCalculation>(`${environment.patternEndpoint}v2/pattern-calculations`, input));
     } catch (error) {
-      console.error('Error adding pattern:', error);
+      throw new Error(apiErrorMessage(error, 'Could not calculate the pattern.'));
     }
   }
+
+  /** Saves a custom pattern and returns its id. Rejects with the API's message, e.g. on bad input. */
+  async addPattern(input: PatternInput): Promise<string> {
+    try {
+      const pattern = await firstValueFrom(this.http.post<Pattern>(`${environment.patternEndpoint}v2/patterns`, input));
+      if (!pattern?.id) {
+        throw new Error('The pattern was not saved.');
+      }
+      return pattern.id;
+    } catch (error) {
+      throw new Error(apiErrorMessage(error, 'Error saving pattern.'));
+    }
+  }
+}
+
+/** The `error` the pattern API sends for bad input, or `fallback` for anything else (offline, server errors). */
+function apiErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof HttpErrorResponse && error.status === 400 && typeof error.error?.error === 'string') {
+    return error.error.error;
+  }
+  return error instanceof Error && !(error instanceof HttpErrorResponse) ? error.message : fallback;
 }

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { environment } from 'src/environments/environment';
+import { makePattern } from 'src/testing/fixtures';
 
 import { CacheService } from '../cache/cache.service';
 import { NetworkService } from '../network/network.service';
@@ -168,7 +169,45 @@ describe('PatternService', () => {
     expect(await service.getPatternData(pattern.id)).toEqual(pattern);
   });
 
-  it('reads categories and stats and adds patterns through the v2 routes', async () => {
+  it('calculates a pattern through the API', async () => {
+    const input = { forwards_data: [{ start: '2L', stop: '2R', load: 2, mics: 45, speed: 14 }] };
+    const result = service.calculatePattern(input);
+
+    const req = await request('v2/pattern-calculations');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(input);
+    req.flush({ distance: "1.96'", volume: '3.33', forward: '3.33', reverse: '0.00', forwards_data: [], reverse_data: [] });
+
+    expect((await result).distance).toBe("1.96'");
+  });
+
+  it("passes on the API's message for input it can't calculate", async () => {
+    const result = service.calculatePattern({ forwards_data: [] });
+
+    (await request('v2/pattern-calculations')).flush({ error: 'Add at least one forward row' }, { status: 400, statusText: 'Bad Request' });
+
+    await expect(result).rejects.toThrow('Add at least one forward row');
+  });
+
+  it('adds a pattern and returns its id', async () => {
+    const result = service.addPattern({ title: 'House', forwards_data: [{ start: '2L', stop: '2R', load: 2, mics: 45, speed: 14 }] });
+
+    const req = await request('v2/patterns');
+    expect(req.request.method).toBe('POST');
+    req.flush(makePattern({ id: 'abc-123', title: 'House' }), { status: 201, statusText: 'Created' });
+
+    expect(await result).toBe('abc-123');
+  });
+
+  it('reports a generic error when saving fails for other reasons', async () => {
+    const result = service.addPattern({ title: 'House', forwards_data: [] });
+
+    (await request('v2/patterns')).flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
+
+    await expect(result).rejects.toThrow('Error saving pattern.');
+  });
+
+  it('reads categories and stats through the v2 routes', async () => {
     const categories = service.getPatternCategories();
     (await request('v2/categories')).flush(['House', 'Sport']);
     expect(await categories).toEqual(['House', 'Sport']);
@@ -176,12 +215,5 @@ describe('PatternService', () => {
     const stats = service.getPatternStats();
     (await request('v2/stats')).flush({ total_patterns: 2 });
     expect(await stats).toEqual({ total_patterns: 2 });
-
-    const added = service.addPattern({ title: 'Mine' });
-    const req = await request('v2/patterns');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ title: 'Mine' });
-    req.flush({ id: 'new-id', title: 'Mine' }, { status: 201, statusText: 'Created' });
-    await added;
   });
 });

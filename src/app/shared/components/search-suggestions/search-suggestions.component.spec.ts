@@ -91,17 +91,27 @@ describe('SearchSuggestionsComponent', () => {
     expect(labels).toEqual(['Recent', 'Suggestions']);
   });
 
-  it('emits the picked term on pointerdown and prevents the searchbar blur', () => {
+  it('emits the picked term on click', () => {
     historySignal.set(['zen']);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
 
     const selected: string[] = [];
     component.suggestionSelected.subscribe((term) => selected.push(term));
-    const event = new Event('pointerdown', { cancelable: true });
-    fixture.debugElement.query(By.css('ion-item')).triggerEventHandler('pointerdown', event);
+    const event = new Event('click', { cancelable: true });
+    fixture.debugElement.query(By.css('ion-item')).triggerEventHandler('click', event);
 
     expect(selected).toEqual(['zen']);
+  });
+
+  it('cancels mousedown on the panel so the searchbar keeps focus', () => {
+    historySignal.set(['zen']);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    fixture.nativeElement.querySelector('ion-item').dispatchEvent(event);
+
     expect(event.defaultPrevented).toBe(true);
   });
 
@@ -112,8 +122,8 @@ describe('SearchSuggestionsComponent', () => {
 
     const selected: string[] = [];
     component.suggestionSelected.subscribe((term) => selected.push(term));
-    const event = new Event('pointerdown', { cancelable: true });
-    fixture.debugElement.query(By.css('.remove-button')).triggerEventHandler('pointerdown', event);
+    const event = new Event('click', { cancelable: true });
+    fixture.debugElement.query(By.css('.remove-button')).triggerEventHandler('click', event);
 
     expect(searchHistoryService.removeSearch).toHaveBeenCalledWith('balls', 'zen');
     expect(selected).toEqual([]);

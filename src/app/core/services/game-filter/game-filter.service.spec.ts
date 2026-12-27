@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { GameFilter } from 'src/app/core/models/filter.model';
+import { GameFilter, TimeRange } from 'src/app/core/models/filter.model';
 import { Game } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { createEmptyGame } from 'src/app/core/utils/game-utils/frame.utils';
@@ -181,5 +181,53 @@ describe('GameFilterService.filterGames', () => {
     });
 
     expect(ids(result)).toEqual([match.gameId]);
+  });
+});
+
+describe('GameFilterService saved filters', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  afterEach(() => {
+    localStorage.removeItem('game-filter');
+    localStorage.removeItem('first-game');
+  });
+
+  function load(saved: Partial<GameFilter>, firstGame = Date.UTC(2025, 2, 20)): GameFilterService {
+    localStorage.setItem('first-game', String(firstGame));
+    localStorage.setItem('game-filter', JSON.stringify(saved));
+    TestBed.configureTestingModule({});
+    return TestBed.inject(GameFilterService);
+  }
+
+  it('moves "all time" bounds saved on an earlier day to the current defaults, so no filter shows as active', () => {
+    const service = load({
+      timeRange: TimeRange.ALL,
+      startDate: new Date(Date.UTC(2025, 2, 15)).toISOString(),
+      endDate: new Date(Date.now() + 2 * DAY).toISOString(),
+    });
+    expect(service.filters().startDate).toBe(service.defaultFilters.startDate);
+    expect(service.filters().endDate).toBe(service.defaultFilters.endDate);
+    expect(service.activeFilterCount()).toBe(0);
+  });
+
+  it('keeps a start or end picked inside the history', () => {
+    const start = new Date(Date.UTC(2025, 5, 1)).toISOString();
+    const end = new Date(Date.UTC(2025, 8, 1)).toISOString();
+    const service = load({ timeRange: TimeRange.ALL, startDate: start, endDate: end });
+    expect(service.filters().startDate).toBe(start);
+    expect(service.filters().endDate).toBe(end);
+    expect(service.activeFilterCount()).toBe(1);
+  });
+
+  it('keeps the start of a preset time range', () => {
+    const start = new Date(Date.now() - 7 * DAY).toISOString();
+    const service = load({ timeRange: TimeRange.WEEK, startDate: start, endDate: new Date(Date.now() + DAY).toISOString() });
+    expect(service.filters().startDate).toBe(start);
+  });
+
+  it('fills fields missing from an older saved filter with the defaults', () => {
+    const service = load({ timeRange: TimeRange.ALL, isClean: true });
+    expect(service.filters().patterns).toEqual(['all']);
+    expect(service.filters().isClean).toBe(true);
   });
 });

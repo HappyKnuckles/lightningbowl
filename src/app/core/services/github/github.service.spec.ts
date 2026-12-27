@@ -1,9 +1,11 @@
+import { vi } from 'vitest';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { GitHubIssue } from 'src/app/core/models/github-issue.model';
 import { GitHubService } from './github.service';
 
 const ISSUES_URL = 'https://api.github.com/repos/HappyKnuckles/Lightning-Bowl/issues';
+const RELEASES_URL = 'https://api.github.com/repos/HappyKnuckles/Lightning-Bowl/releases';
 
 function issue(overrides: Partial<GitHubIssue> = {}): GitHubIssue {
   return {
@@ -112,6 +114,29 @@ describe('GitHubService', () => {
       req.flush([]);
 
       await pending;
+    });
+  });
+
+  describe('getReleases', () => {
+    it('asks for the latest releases with their notes rendered to HTML', async () => {
+      const pending = service.getReleases();
+
+      const req = httpMock.expectOne((r) => r.url === RELEASES_URL);
+      expect(req.request.params.get('per_page')).toBe('10');
+      expect(req.request.headers.get('Accept')).toBe('application/vnd.github.html+json');
+      req.flush([{ tag_name: 'v1.1.0' }]);
+
+      expect((await pending).map((r) => r.tag_name)).toEqual(['v1.1.0']);
+    });
+
+    it('returns an empty list when the request fails', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const pending = service.getReleases();
+
+      httpMock.expectOne((r) => r.url === RELEASES_URL).flush('rate limited', { status: 403, statusText: 'Forbidden' });
+
+      await expect(pending).resolves.toEqual([]);
+      errorSpy.mockRestore();
     });
   });
 });

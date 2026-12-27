@@ -65,6 +65,7 @@ export function makeStats(overrides: Partial<Stats> = {}): Stats {
 /** Minimal valid `Pattern`. Override any field via `overrides`. */
 export function makePattern(overrides: Partial<Pattern> = {}): Pattern {
   return {
+    id: '',
     url: '',
     title: 'Test Pattern',
     category: 'Sport',

@@ -118,7 +118,15 @@ describe('AddGamePage', () => {
     it('ignores taps on a score cell, which opens the sheet on its own', () => {
       component.pinSheetOpen.set(true);
 
-      tapOn('.score-cell');
+      tapOn('.score-throw');
+
+      expect(component.pinSheetOpen()).toBe(true);
+    });
+
+    it('ignores taps on the rack under a score cell, which belongs to the cell', () => {
+      component.pinSheetOpen.set(true);
+
+      tapOn('.score-throw-rack');
 
       expect(component.pinSheetOpen()).toBe(true);
     });
@@ -129,37 +137,39 @@ describe('AddGamePage', () => {
       expect(component.pinSheetOpen()).toBe(false);
     });
 
+    it('keeps pins tapped but not confirmed while the sheet is put away', () => {
+      component.onPinSheetSelectionChange([4, 9]);
+      component.pinSheetOpen.set(false);
+      component.pinSheetOpen.set(true);
+
+      expect(component.pinSheetSelection()).toEqual([4, 9]);
+    });
+
+    it('starts the next throw with nothing tapped', () => {
+      component.onPinSheetSelectionChange([1, 2, 3]);
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3] }, 0);
+
+      expect(component.pinSheetSelection()).toEqual([]);
+    });
+
+    it('gives a draft back when the user returns to its throw', () => {
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3] }, 0);
+      component.onPinSheetSelectionChange([4]);
+      component.onScoreCellClick({ frameIndex: 0, throwIndex: 0 }, 0);
+
+      expect(component.pinSheetSelection()).toEqual([]);
+
+      component.onScoreCellClick({ frameIndex: 0, throwIndex: 1 }, 0);
+
+      expect(component.pinSheetSelection()).toEqual([4]);
+    });
+
     it('closes when the series switches to another game', () => {
       component.pinSheetOpen.set(true);
 
       component.onSegmentChange({ detail: { value: 'Game 2' } } as SegmentCustomEvent);
 
       expect(component.pinSheetOpen()).toBe(false);
-    });
-  });
-
-  describe('game details accordion', () => {
-    it('is shared by every game in the series', () => {
-      component.detailsOpen.set(true);
-      fixture.detectChanges();
-
-      const games = component.gameComponents.toArray();
-      expect(games.length).toBeGreaterThan(0);
-      games.forEach((game) => expect(game.detailsOpen()).toBe(true));
-    });
-
-    it('picks up a toggle from any single game', () => {
-      component.gameComponents.first.detailsOpen.set(true);
-
-      expect(component.detailsOpen()).toBe(true);
-    });
-
-    it('stays as it was when the series switches to another game', () => {
-      component.detailsOpen.set(true);
-
-      component.onSegmentChange({ detail: { value: 'Game 2' } } as SegmentCustomEvent);
-
-      expect(component.detailsOpen()).toBe(true);
     });
   });
 
@@ -196,6 +206,62 @@ describe('AddGamePage', () => {
       component.onBallsChange([], 0);
 
       expect(component.games()[0].ballTracking).toBeUndefined();
+    });
+  });
+
+  describe('bottom bar', () => {
+    it('saves a single game or a series', () => {
+      expect(component.saveLabel()).toBe('Save game');
+
+      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+
+      expect(component.saveLabel()).toBe('Save series');
+    });
+
+    it("sums the series' games for its score and max", () => {
+      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+      component.totalScores.set([100, 90, 80, ...Array(16).fill(0)]);
+      component.maxScores.set([100, 245, 300, ...Array(16).fill(300)]);
+
+      expect(component.seriesCurrentScore()).toBe(270);
+      expect(component.seriesMaxscore()).toBe(645);
+    });
+  });
+
+  describe('score bars', () => {
+    it('a single game has one bar out of 300, with its max while it can still change', () => {
+      component.totalScores.set([117, ...Array(18).fill(0)]);
+      component.maxScores.set([249, ...Array(18).fill(300)]);
+
+      expect(component.scoreBars()).toEqual([{ label: 'Game', score: 117, reachable: 249, full: 300, max: 249 }]);
+    });
+
+    it('drops the max once the game is finished', () => {
+      component.totalScores.set([213, ...Array(18).fill(0)]);
+      component.maxScores.set([213, ...Array(18).fill(300)]);
+
+      expect(component.scoreBars()[0].max).toBeNull();
+    });
+
+    it('a series has a bar for the open game and one for the series, out of 300 per game', () => {
+      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+      component.segments.set(['Game 1', 'Game 2', 'Game 3']);
+      component.selectedSegment.set('Game 2');
+      component.totalScores.set([184, 77, 0, ...Array(16).fill(0)]);
+      component.maxScores.set([184, 247, 300, ...Array(16).fill(300)]);
+
+      expect(component.scoreBars()).toEqual([
+        { label: 'Game 2', score: 77, reachable: 247, full: 300, max: 247 },
+        { label: 'Series', score: 261, reachable: 731, full: 900, max: 731 },
+      ]);
+    });
+
+    it('clears a single game straight away', async () => {
+      const clear = vi.spyOn(component, 'clearFrames');
+
+      await component.onClearClick();
+
+      expect(clear).toHaveBeenCalledWith();
     });
   });
 });

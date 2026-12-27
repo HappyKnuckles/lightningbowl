@@ -1,4 +1,5 @@
-import { Component, computed, ElementRef, inject, OnDestroy, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, ElementRef, inject, OnDestroy, signal, untracked, viewChild } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { ModalController, RangeCustomEvent } from '@ionic/angular';
@@ -7,11 +8,13 @@ import {
   IonButtons,
   IonCard,
   IonCardContent,
+  IonChip,
   IonContent,
   IonHeader,
   IonIcon,
   IonItem,
   IonLabel,
+  IonList,
   IonMenuButton,
   IonModal,
   IonNote,
@@ -19,17 +22,19 @@ import {
   IonRange,
   IonSegment,
   IonSegmentButton,
+  IonSpinner,
   IonText,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { arrowUndoOutline, folderOpenOutline, refreshOutline, sparklesOutline, videocamOutline } from 'ionicons/icons';
+import { arrowUndoOutline, folderOpenOutline, radioOutline, refreshOutline, sparklesOutline, videocamOutline } from 'ionicons/icons';
 
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Pattern } from 'src/app/core/models/pattern.model';
 import { Handedness, NormalizedPoint, ShotAnalysisResult } from 'src/app/core/models/shot-analysis.model';
 import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
+import { LiveShotService } from 'src/app/core/services/live-shot/live-shot.service';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { ShotAnalysisService } from 'src/app/core/services/shot-analysis/shot-analysis.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
@@ -50,7 +55,7 @@ import { clampTrimWindow, defaultTrimWindow, MAX_SHOT_WINDOW_S, TrimWindow } fro
 import { GenericTypeaheadComponent } from 'src/app/shared/components/generic-typeahead/generic-typeahead.component';
 import { ShotLaneComponent } from 'src/app/shared/components/shot-lane/shot-lane.component';
 
-type Step = 'pick' | 'calibrate' | 'analyzing' | 'result';
+type Step = 'pick' | 'calibrate' | 'analyzing' | 'result' | 'live';
 
 const HANDEDNESS_STORAGE_KEY = 'shot-analysis-handedness';
 /** Title of the last pattern picked, so the next shot starts on the same lane conditions. */
@@ -75,11 +80,13 @@ const LOUPE_CSS_PX = 112;
     IonButtons,
     IonCard,
     IonCardContent,
+    IonChip,
     IonContent,
     IonHeader,
     IonIcon,
     IonItem,
     IonLabel,
+    IonList,
     IonMenuButton,
     IonModal,
     IonNote,
@@ -87,19 +94,23 @@ const LOUPE_CSS_PX = 112;
     IonRange,
     IonSegment,
     IonSegmentButton,
+    IonSpinner,
     IonText,
     IonTitle,
     IonToolbar,
+    NgTemplateOutlet,
     GenericTypeaheadComponent,
     ShotLaneComponent,
   ],
 })
 export class ShotAnalysisPage implements OnDestroy {
   readonly #analysisService = inject(ShotAnalysisService);
+  readonly #liveShots = inject(LiveShotService);
   readonly #toastService = inject(ToastService);
   readonly #patternService = inject(PatternService);
   readonly patternsStore = inject(PatternsStore);
   readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
+  readonly liveVideo = viewChild<ElementRef<HTMLVideoElement>>('liveVideo');
   readonly overlay = viewChild<ElementRef<SVGSVGElement>>('overlay');
   readonly loupeCanvas = viewChild<ElementRef<HTMLCanvasElement>>('loupe');
   /** Pattern the shot was bowled on, with its oil data; optional. */
@@ -187,6 +198,38 @@ export class ShotAnalysisPage implements OnDestroy {
     const url = this.videoUrl();
     return url ? `${url}#t=0.001` : null;
   });
+  /** The replay of the live shot that is open. */
+  readonly replayUrl = signal<string | null>(null);
+  readonly replaySrc = computed(() => this.replayUrl() ?? this.videoSrc());
+  /** The camera picture the corners are marked on, once it is frozen. */
+  readonly markedFrame = signal<ImageBitmap | null>(null);
+  /** The live session's camera; null while it is off. */
+  readonly camera = this.#liveShots.stream;
+  readonly aiming = computed(() => this.camera() !== null && this.markedFrame() === null);
+  readonly cameraDetail = computed(() => {
+    const fps = this.#liveShots.frameRate();
+    return fps >= 50 ? `Camera at ${fps} fps.` : `Camera at ${fps} fps. The rev rate needs 60 fps.`;
+  });
+  readonly watching = signal(false);
+  readonly ballRolling = this.#liveShots.ballRolling;
+  readonly liveStatus = computed(() => (this.ballRolling() ? 'Ball rolling' : this.watching() ? 'Watching the lane' : 'Getting ready…'));
+  readonly liveShotRows = computed(() => {
+    const shots = this.#liveShots.shots();
+    return shots.map((shot, i) => ({
+      analyzing: shot.status === 'analyzing',
+      id: shot.id,
+      ready: shot.status === 'done',
+      summary: shot.result ? liveShotSummary(shot.result) : shot.status === 'failed' ? 'No ball path found' : 'Analyzing…',
+      title: `Shot ${shots.length - i}`,
+    }));
+  });
+  /** The numbers of the latest analyzed shot. */
+  readonly latestRows = computed(() => {
+    const latest = this.#liveShots.shots().find((shot) => shot.result);
+    return latest ? shotMetricRows(latest.result!) : [];
+  });
+  readonly openShotId = signal<number | null>(null);
+  readonly openShotTitle = computed(() => this.liveShotRows().find((shot) => shot.id === this.openShotId())?.title ?? '');
   readonly step = signal<Step>('pick');
   readonly duration = signal(0);
   readonly frameTime = signal(0);
@@ -199,6 +242,7 @@ export class ShotAnalysisPage implements OnDestroy {
     title: 'Select Pattern',
     maxSelections: 1,
   };
+  readonly liveSupported = this.#liveShots.isSupported();
   readonly maxWindowS = MAX_SHOT_WINDOW_S;
   readonly totalSteps = CALIBRATION_STEPS.length;
   readonly loupeCssPx = LOUPE_CSS_PX;
@@ -209,7 +253,14 @@ export class ShotAnalysisPage implements OnDestroy {
   #dragIndex: number | null = null;
 
   constructor() {
-    addIcons({ videocamOutline, folderOpenOutline, arrowUndoOutline, refreshOutline, sparklesOutline });
+    // turned off here, or taken away by the system: back to the session's shots, if there are any
+    let wasOn = false;
+    effect(() => {
+      const on = this.camera() !== null;
+      if (wasOn && !on) untracked(() => this.#afterCamera());
+      wasOn = on;
+    });
+    addIcons({ videocamOutline, folderOpenOutline, arrowUndoOutline, radioOutline, refreshOutline, sparklesOutline });
     const title = loadPatternTitle();
     if (title) {
       void this.#loadPattern(title);
@@ -217,8 +268,92 @@ export class ShotAnalysisPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.#liveShots.close();
+    this.#liveShots.clear();
     this.#abort?.abort();
     this.#setVideo(null);
+  }
+
+  /** Tabs keep their pages: the camera must not stay on behind another one. The session's shots stay. */
+  ionViewWillLeave(): void {
+    this.#liveShots.close();
+  }
+
+  /** Opens the camera to aim it and mark the lane, for a new live session or to go on with the last one. */
+  async openCamera(): Promise<void> {
+    this.#setVideo(null);
+    this.markedFrame.set(null);
+    try {
+      await this.#liveShots.openCamera();
+    } catch (error) {
+      console.error('Opening the camera failed:', error);
+      this.#toastService.showToast(TOAST_MESSAGES.shotAnalysisCameraError, 'bug', true);
+      return;
+    }
+    if (this.camera()) this.step.set('calibrate');
+  }
+
+  onCameraReady(): void {
+    const video = this.video()?.nativeElement;
+    if (video) this.frameSize.set({ width: video.videoWidth, height: video.videoHeight });
+  }
+
+  /** Stops the picture and looks for the lane on it. */
+  async freezeCamera(): Promise<void> {
+    const video = this.video()?.nativeElement;
+    if (!video) return;
+    video.pause();
+    // the camera may have been turned since it opened
+    this.onCameraReady();
+    this.markedFrame.set(await createImageBitmap(video));
+    await this.#placeLaneCorners(video);
+  }
+
+  startLive(): void {
+    if (!this.canAnalyze()) return;
+    this.watching.set(false);
+    this.step.set('live');
+  }
+
+  async onLiveVideoReady(): Promise<void> {
+    const video = this.liveVideo()?.nativeElement;
+    const calibration = buildCalibration(this.points(), 0);
+    const markedFrame = this.markedFrame();
+    if (!video || !calibration || !markedFrame) return;
+    try {
+      await this.#liveShots.start(video, { calibration, handedness: this.handedness(), markedFrame });
+      this.watching.set(true);
+    } catch (error) {
+      console.error('Starting the live session failed:', error);
+      this.#toastService.showToast(TOAST_MESSAGES.shotAnalysisLiveUnsupported, 'bug', true);
+      this.endLive();
+    }
+  }
+
+  /** The tripod was moved: the same session goes on with the lane marked again. */
+  remarkLive(): void {
+    void this.openCamera();
+  }
+
+  endLive(): void {
+    this.#liveShots.close();
+  }
+
+  openLiveShot(id: number): void {
+    const shot = this.#liveShots.shots().find((s) => s.id === id);
+    if (!shot?.result) return;
+    this.result.set(shot.result);
+    if (shot.replay) {
+      const { clip, startS, endS } = shot.replay;
+      this.replayUrl.set(`${URL.createObjectURL(clip)}#t=${startS.toFixed(2)},${endS.toFixed(2)}`);
+    }
+    this.openShotId.set(id);
+  }
+
+  closeLiveShot(): void {
+    this.openShotId.set(null);
+    this.result.set(null);
+    this.#clearReplay();
   }
 
   onVideoSelected(event: Event): void {
@@ -436,9 +571,24 @@ export class ShotAnalysisPage implements OnDestroy {
   startOver(): void {
     this.#abort?.abort();
     this.#abort = null;
+    this.#liveShots.close();
+    this.#liveShots.clear();
+    this.markedFrame.set(null);
     this.#setVideo(null);
+    this.#clearReplay();
     this.result.set(null);
     this.step.set('pick');
+  }
+
+  #afterCamera(): void {
+    this.markedFrame.set(null);
+    this.step.set(this.#liveShots.shots().length > 0 ? 'live' : 'pick');
+  }
+
+  #clearReplay(): void {
+    const url = this.replayUrl();
+    if (url) URL.revokeObjectURL(url.split('#')[0]);
+    this.replayUrl.set(null);
   }
 
   #setVideo(file: File | null): void {
@@ -466,11 +616,12 @@ export class ShotAnalysisPage implements OnDestroy {
    */
   async #placeLaneCorners(video: HTMLVideoElement): Promise<void> {
     const file = this.#file;
+    const marked = this.markedFrame();
     this.findingLane.set(true);
     try {
       await frameShown(video);
       const corners = await findLaneCornersInVideo(video);
-      if (corners && validateCalibration(corners) === null && this.#file === file && this.points().length === 0) {
+      if (corners && validateCalibration(corners) === null && this.#file === file && this.markedFrame() === marked && this.points().length === 0) {
         this.points.set([...corners]);
       }
     } catch (error) {
@@ -555,6 +706,17 @@ export class ShotAnalysisPage implements OnDestroy {
       savePatternTitle(pattern.title);
     }
   }
+}
+
+/** A live shot in one line. */
+function liveShotSummary({ metrics }: ShotAnalysisResult): string {
+  return [
+    metrics.speedMph !== undefined && `${metrics.speedMph.toFixed(1)} mph`,
+    metrics.revRateRpm !== undefined && (metrics.revRateConfidence ?? 1) >= 0.5 && `${Math.round(metrics.revRateRpm)} rpm`,
+    metrics.entryBoard !== undefined && `Board ${metrics.entryBoard.toFixed(1)} at the pins`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function loadPatternTitle(): string | null {

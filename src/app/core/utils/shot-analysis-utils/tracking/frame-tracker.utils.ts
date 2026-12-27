@@ -13,6 +13,7 @@ import { BallTracker, Detection } from './ball-tracker.utils';
 import { FrameStabilizer } from './frame-stabilizer.utils';
 import { PathAnalysis } from './path-analysis.utils';
 import { BallCrop, estimateRevRate, normalizeCrop } from './rev-rate.utils';
+import { tripodShift } from './tripod-shift.utils';
 
 export class TrackingError extends Error {}
 
@@ -164,9 +165,13 @@ export class ShotFrameTracker {
     }
   }
 
-  /** The next frame. False once the shot is over (the ball reached the pins a moment ago): later frames aren't needed. */
-  process(pixels: FramePixels): boolean {
-    const t = this.frameIdx / this.fps;
+  /**
+   * Frame number `frame` (the next one by default; a camera may have skipped some). False once the shot is
+   * over (the ball reached the pins a moment ago): later frames aren't needed.
+   */
+  process(pixels: FramePixels, frame = this.frameIdx): boolean {
+    this.frameIdx = frame;
+    const t = frame / this.fps;
     let t0 = performance.now();
     if (this.stabilizer) {
       const h = this.stabilizer.track(pixels.gray);
@@ -198,10 +203,10 @@ export class ShotFrameTracker {
       const sourceToRoi = mul3(toRoiNow, source.toFrame);
       detections = this.detector.detect(source.mat, sourceToRoi, this.frameIdx, t);
       if (this.measureRevs) this.patches.keep(this.frameIdx, source.mat, sourceToRoi, detections);
-      this.sourceToRoi.push(sourceToRoi);
+      this.sourceToRoi[frame] = sourceToRoi;
       release(source.mat);
     } else {
-      this.sourceToRoi.push(null);
+      this.sourceToRoi[frame] = null;
     }
     if (this.frameIdx >= WARMUP_FRAMES) this.tracker.update(t, detections);
     this.spent.detect += performance.now() - t0;
@@ -255,8 +260,17 @@ export class ShotFrameTracker {
  * (`shown`: the frame's `region` in grey, `width` x `height`). A player that shows the neighbouring frame of
  * a phone panning ten pixels a frame puts the lane boards off at the pins. Maps reference frame pixels to
  * marked frame pixels; null when the two can't be matched (they are then taken as the same).
+ * With `onTripod` the pictures may be minutes apart, but the camera has at most been nudged.
  */
-export function referenceToMarked(cv: Cv, reference: FramePixels, region: CropRect, shown: Float32Array, width: number, height: number): Mat3 | null {
+export function referenceToMarked(
+  cv: Cv,
+  reference: FramePixels,
+  region: CropRect,
+  shown: Float32Array,
+  width: number,
+  height: number,
+  onTripod = false,
+): Mat3 | null {
   // scaled the way canvases do: pixel areas, so centres are half a pixel in on both sides
   const sx = width / region.width;
   const sy = height / region.height;
@@ -270,8 +284,8 @@ export function referenceToMarked(cv: Cv, reference: FramePixels, region: CropRe
     // the canvas is colour managed, the decoder's grey isn't: compare their ranks of brightness
     cv.equalizeHist(decoded, decoded);
     cv.equalizeHist(marked, marked);
-    stabilizer = new FrameStabilizer(cv, decoded);
-    const h = stabilizer.track(marked);
+    if (!onTripod) stabilizer = new FrameStabilizer(cv, decoded);
+    const h = stabilizer ? stabilizer.track(marked) : tripodShift(cv, marked, decoded);
     if (!h) return null;
     // a neighbouring frame, not a different view
     const [cx, cy] = applyHomography(h, width / 2, height / 2);

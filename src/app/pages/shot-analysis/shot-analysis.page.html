@@ -27,7 +27,13 @@
           <p>Film a shot from behind the approach, mark the lane, and get the ball's path, speed, rev rate and angles.</p>
         </ion-text>
         <div class="pick-buttons">
-          <ion-button (click)="recordInput.click()">
+          @if (liveSupported) {
+            <ion-button (click)="openCamera()">
+              <ion-icon name="radio-outline" slot="start"></ion-icon>
+              Live Session
+            </ion-button>
+          }
+          <ion-button fill="outline" (click)="recordInput.click()">
             <ion-icon name="videocam-outline" slot="start"></ion-icon>
             Record Shot
           </ion-button>
@@ -52,7 +58,9 @@
 
     @case ("calibrate") {
       <div class="frame" [class.dragging]="loupeVisible()">
-        @if (videoSrc(); as url) {
+        @if (camera(); as stream) {
+          <video #video autoplay playsinline [muted]="true" [srcObject]="stream" (loadedmetadata)="onCameraReady()"></video>
+        } @else if (videoSrc(); as url) {
           <video #video muted playsinline preload="auto" [src]="url" (error)="onVideoError()" (loadedmetadata)="onMetadataLoaded()"></video>
         }
         <svg
@@ -80,7 +88,22 @@
           [style.width.px]="loupeCssPx"></canvas>
       </div>
 
-      <div class="calibrate-panel">
+      @if (aiming()) {
+        <div class="calibrate-panel">
+          <ion-text class="aim-hint">
+            <p>
+              Put the phone on a tripod behind the approach, high enough to see the whole lane from the foul line to the pins. Mark the lane while
+              nobody stands on it.
+            </p>
+          </ion-text>
+          <ion-note class="hint">{{ cameraDetail() }}</ion-note>
+          <div class="actions">
+            <ion-button fill="clear" (click)="startOver()">Cancel</ion-button>
+            <ion-button [disabled]="!frameSize()" (click)="freezeCamera()">Mark Lane</ion-button>
+          </div>
+        </div>
+      }
+      <div class="calibrate-panel" [hidden]="aiming()">
         <div class="instruction">
           <span class="step-count">{{ overlayPoints().length }}/{{ totalSteps }}</span>
           <ion-text [color]="calibrationError() ? 'danger' : undefined">
@@ -129,10 +152,17 @@
             Undo
           </ion-button>
           <ion-button fill="clear" [disabled]="overlayPoints().length === 0" (click)="resetPoints()">Reset</ion-button>
-          <ion-button [disabled]="!canAnalyze()" (click)="analyze()">
-            <ion-icon name="sparkles-outline" slot="start"></ion-icon>
-            Analyze
-          </ion-button>
+          @if (camera()) {
+            <ion-button [disabled]="!canAnalyze()" (click)="startLive()">
+              <ion-icon name="radio-outline" slot="start"></ion-icon>
+              Start Session
+            </ion-button>
+          } @else {
+            <ion-button [disabled]="!canAnalyze()" (click)="analyze()">
+              <ion-icon name="sparkles-outline" slot="start"></ion-icon>
+              Analyze
+            </ion-button>
+          }
         </div>
       </div>
     }
@@ -151,45 +181,7 @@
 
     @case ("result") {
       @if (result(); as shot) {
-        <ion-item button class="pattern-pick" detail id="shotPatternPicker" lines="none">
-          <span class="ratio-dot" slot="start" [class.empty]="!patternColor()" [style.background]="patternColor()"></span>
-          <ion-label>
-            <h3>{{ patternTitle() }}</h3>
-            <p>{{ patternDetail() }}</p>
-          </ion-label>
-        </ion-item>
-        <ion-modal trigger="shotPatternPicker">
-          <ng-template>
-            <app-generic-typeahead
-              [config]="patternTypeaheadConfig"
-              [items]="patternsStore.myPatterns()"
-              [prevSelectedItems]="patternTitles()"
-              (selectedItemsChange)="onPatternSelected($event)">
-            </app-generic-typeahead>
-          </ng-template>
-        </ion-modal>
-
-        <div class="info-split">
-          <app-shot-lane class="info-visual" [pattern]="pattern()" [result]="shot"></app-shot-lane>
-          <div class="info-tiles">
-            @for (row of metricRows(); track row.label) {
-              <div class="info-tile" [class.highlight]="row.highlight">
-                <span class="info-tile-label">{{ row.label }}</span>
-                <span class="info-tile-value">{{ row.value }}</span>
-                @if (row.detail) {
-                  <span class="info-tile-detail">{{ row.detail }}</span>
-                }
-              </div>
-            }
-          </div>
-        </div>
-        <p class="tracked-range">{{ trackedRange() }}</p>
-
-        @if (videoSrc(); as url) {
-          <ion-card class="replay">
-            <video controls muted playsinline preload="metadata" [src]="url"></video>
-          </ion-card>
-        }
+        <ng-container *ngTemplateOutlet="shotResult; context: { $implicit: shot }"></ng-container>
 
         <div class="result-actions">
           <ion-button fill="outline" (click)="remark()">Mark Lane Again</ion-button>
@@ -200,5 +192,121 @@
         </div>
       }
     }
+
+    @case ("live") {
+      @if (camera(); as stream) {
+        <div class="frame">
+          <video #liveVideo autoplay playsinline [muted]="true" [srcObject]="stream" (loadedmetadata)="onLiveVideoReady()"></video>
+          <svg class="overlay" preserveAspectRatio="xMidYMid meet" [attr.viewBox]="viewBox()">
+            @for (line of outline(); track line.key) {
+              <line class="outline" [attr.x1]="line.x1" [attr.x2]="line.x2" [attr.y1]="line.y1" [attr.y2]="line.y2" />
+            }
+          </svg>
+          <ion-chip class="live-status" [class.rolling]="ballRolling()">{{ liveStatus() }}</ion-chip>
+        </div>
+      }
+      <div class="result-actions">
+        @if (camera()) {
+          <ion-button fill="outline" (click)="remarkLive()">Mark Lane Again</ion-button>
+          <ion-button color="danger" (click)="endLive()">End Session</ion-button>
+        } @else {
+          <ion-button (click)="openCamera()">
+            <ion-icon name="videocam-outline" slot="start"></ion-icon>
+            Continue Session
+          </ion-button>
+        }
+      </div>
+      @if (latestRows().length > 0) {
+        <div class="info-split">
+          @for (row of latestRows(); track row.label) {
+            <div class="info-tile">
+              <span class="info-tile-label">{{ row.label }}</span>
+              <span class="info-tile-value">{{ row.value }}</span>
+              @if (row.detail) {
+                <span class="info-tile-detail">{{ row.detail }}</span>
+              }
+            </div>
+          }
+        </div>
+      }
+      <ion-list>
+        @for (shot of liveShotRows(); track shot.id) {
+          <ion-item [button]="shot.ready" [detail]="shot.ready" (click)="openLiveShot(shot.id)">
+            <ion-label>
+              <h3>{{ shot.title }}</h3>
+              <p>{{ shot.summary }}</p>
+            </ion-label>
+            @if (shot.analyzing) {
+              <ion-spinner slot="end"></ion-spinner>
+            }
+          </ion-item>
+        } @empty {
+          <ion-item lines="none">
+            <ion-label class="ion-text-wrap">
+              <p>Just bowl. Every shot on the marked lane shows up here once the ball has reached the pins.</p>
+            </ion-label>
+          </ion-item>
+        }
+      </ion-list>
+      <ion-modal [isOpen]="openShotId() !== null" (didDismiss)="closeLiveShot()">
+        <ng-template>
+          <ion-header>
+            <ion-toolbar>
+              <ion-title>{{ openShotTitle() }}</ion-title>
+              <ion-buttons slot="end">
+                <ion-button (click)="closeLiveShot()">Close</ion-button>
+              </ion-buttons>
+            </ion-toolbar>
+          </ion-header>
+          <ion-content>
+            @if (result(); as shot) {
+              <ng-container *ngTemplateOutlet="shotResult; context: { $implicit: shot }"></ng-container>
+            }
+          </ion-content>
+        </ng-template>
+      </ion-modal>
+    }
   }
 </ion-content>
+
+<ng-template #shotResult let-shot>
+  <ion-item button class="pattern-pick" detail id="shotPatternPicker" lines="none">
+    <span class="ratio-dot" slot="start" [class.empty]="!patternColor()" [style.background]="patternColor()"></span>
+    <ion-label>
+      <h3>{{ patternTitle() }}</h3>
+      <p>{{ patternDetail() }}</p>
+    </ion-label>
+  </ion-item>
+  <ion-modal trigger="shotPatternPicker">
+    <ng-template>
+      <app-generic-typeahead
+        [config]="patternTypeaheadConfig"
+        [items]="patternsStore.myPatterns()"
+        [prevSelectedItems]="patternTitles()"
+        (selectedItemsChange)="onPatternSelected($event)">
+      </app-generic-typeahead>
+    </ng-template>
+  </ion-modal>
+
+  <div class="info-split">
+    <app-shot-lane class="info-visual" [pattern]="pattern()" [result]="shot"></app-shot-lane>
+    <div class="info-tiles">
+      @for (row of metricRows(); track row.label) {
+        <div class="info-tile" [class.highlight]="row.highlight">
+          <span class="info-tile-label">{{ row.label }}</span>
+          <span class="info-tile-value">{{ row.value }}</span>
+          @if (row.detail) {
+            <span class="info-tile-detail">{{ row.detail }}</span>
+          }
+        </div>
+      }
+    </div>
+  </div>
+  <p class="tracked-range">{{ trackedRange() }}</p>
+
+  @if (replaySrc(); as url) {
+    <ion-card class="replay">
+      <video controls muted playsinline preload="metadata" [src]="url"></video>
+    </ion-card>
+  }
+</ng-template>

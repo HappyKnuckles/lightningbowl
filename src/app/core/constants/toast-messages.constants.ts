@@ -47,6 +47,8 @@ export const TOAST_MESSAGES = {
   shotAnalysisNoPath: 'No ball path found. Check the lane corners and that the whole lane is in view.',
   shotAnalysisError: 'Error analyzing shot.',
   shotAnalysisVideoError: 'Error loading video.',
+  shotAnalysisCameraError: 'Error opening the camera. Check that Lightning Bowl may use it.',
+  shotAnalysisLiveUnsupported: 'Live sessions are not supported on this device.',
   fitSaveSuccess: 'Fit saved successfully.',
   fitSaveError: 'Error saving fit.',
   drillingSaveError: 'Error saving drilling.',

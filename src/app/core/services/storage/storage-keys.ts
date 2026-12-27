@@ -3,6 +3,7 @@ export const STORAGE_PREFIX = {
   league: 'league',
   arsenal: 'arsenal',
   searchHistory: 'search_history',
+  bowler: 'bowler',
 } as const;
 
 export const StorageKeys = {
@@ -12,6 +13,13 @@ export const StorageKeys = {
   searchHistory: (context: string): string => `${STORAGE_PREFIX.searchHistory}_${context}`,
   ballCache: 'ball_cache',
   patternCache: 'pattern_cache',
+  bowler: (bowlerId: string): string => `${STORAGE_PREFIX.bowler}_${bowlerId}`,
+} as const;
+
+// Single-record keys for the bowler migration; games without a bowlerId belong to the default bowler.
+export const BOWLER_KEYS = {
+  defaultBowler: 'default_bowler_id',
+  migrationV1: 'migration_bowlers_v1',
 } as const;
 
 // Single-record keys.

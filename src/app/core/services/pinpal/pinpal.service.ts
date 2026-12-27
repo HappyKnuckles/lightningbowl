@@ -7,6 +7,7 @@ import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { GameScoreCalculatorService } from 'src/app/core/services/game-score-calculator/game-score-calculator.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
+import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { Frame, Game, Throw } from '../../models/game.model';
@@ -48,6 +49,7 @@ export class PinpalService {
     private patternsStore: PatternsStore,
     private patternService: PatternService,
     private gamesStore: GamesStore,
+    private bowlersStore: BowlersStore,
     private scoreCalculator: GameScoreCalculatorService,
     private gameFilterService: GameFilterService,
     private toastService: ToastService,
@@ -103,13 +105,14 @@ export class PinpalService {
           // PinPal stores no weights: the arsenal's weight for the ball, else the default
           balls: matchedBall ? [toGameBall(matchedBall, this.ballsStore.arsenal(), this.ballsStore.knownBalls())] : [],
           note: row.notes ?? '',
+          bowlerId: this.bowlersStore.activeBowlerId(),
         });
       }
 
       const sortedGames = sortGameHistoryByDate(games);
       await this.gamesStore.saveGamesToLocalStorage(sortedGames);
       const used = games.flatMap((game) => game.balls ?? []);
-      const owned = (ball: Ball) => this.ballsStore.arsenal().some((b) => sameGameBall(toThrowBall(b), toThrowBall(ball)));
+      const owned = (ball: Ball) => this.ballsStore.activeArsenal().some((b) => sameGameBall(toThrowBall(b), toThrowBall(ball)));
       const toAdd = availableBalls.filter((ball) => used.some((stored) => sameGameBall(stored, toThrowBall(ball))) && !owned(ball));
       const arsenalSaveResults = await Promise.allSettled(toAdd.map((ball) => this.ballsStore.saveBallToArsenal(ball)));
       const failedArsenalSaves = arsenalSaveResults.filter((result) => result.status === 'rejected');

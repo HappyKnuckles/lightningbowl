@@ -8,18 +8,24 @@
       <ion-icon name="chevron-down" size="big" class="mode-chevron" [class.open]="sheetOpen"></ion-icon>
     </ion-title>
     <ion-buttons slot="end">
+      @if (bowlersStore.hasMultipleBowlers()) {
+        <ion-button fill="clear" class="bowler-button" (click)="presentBowlerSheet()">
+          <ion-icon slot="start" name="person-circle-outline"></ion-icon>
+          {{ isMultiplayer() ? effectiveSessionBowlerIds().length + " Bowlers" : bowlersStore.activeBowler()?.name }}
+        </ion-button>
+      }
       <ion-button fill="clear" [color]="isPinInputMode() ? 'primary' : 'medium'" (click)="togglePinInputMode()">
         <ion-icon slot="icon-only" src="/assets/svg/pin.svg"></ion-icon>
       </ion-button>
     </ion-buttons>
   </ion-toolbar>
 
-  @if (selectedMode() !== "Single") {
+  @if (hasSegments()) {
     <ion-toolbar>
       <ion-segment [value]="selectedSegment()" (ionChange)="onSegmentChange($event)" [scrollable]="true">
-        @for (segment of segments(); track segment) {
-          <ion-segment-button [value]="segment" [contentId]="segment">
-            <ion-label class="segment-label">{{ segment }}</ion-label>
+        @for (vm of gameVms(); track vm.segment) {
+          <ion-segment-button [value]="vm.segment" [contentId]="vm.segment">
+            <ion-label class="segment-label">{{ vm.label }}</ion-label>
           </ion-segment-button>
         }
       </ion-segment>
@@ -64,6 +70,7 @@
         <app-game
           #gameRef
           [game]="vm.game"
+          [bowlerId]="vm.bowlerId"
           [strikeDisabled]="toolbarDisabledState.strikeDisabled"
           [spareDisabled]="toolbarDisabledState.spareDisabled"
           [isPinInputMode]="isPinInputMode()"
@@ -77,7 +84,7 @@
           [canUndo]="vm.canUndo"
           [isGameComplete]="vm.isGameComplete"
           [carryOverGames]="vm.carryOverGames"
-          [showStatsButton]="selectedMode() !== 'Single'"
+          [showStatsButton]="gamesPerBowler() > 1"
           (throwInput)="handleThrowInput($event, i)"
           (pinThrowConfirmed)="onPinThrowConfirmed($event, i)"
           (pinUndoRequested)="handlePinUndoRequested(i)"
@@ -89,8 +96,8 @@
           (ballsChanged)="onBallsChange($event, i)"
           (throwBallChanged)="onThrowBallChange($event, i)"
           (inputFocused)="onInputFocused($event, i)"
-          (seriesStatsClick)="onSeriesStatsClick()"
-          [statsEnabled]="hasLiveStats()">
+          (seriesStatsClick)="onSeriesStatsClick(i)"
+          [statsEnabled]="vm.statsEnabled">
         </app-game>
       </ion-segment-content>
     }
@@ -154,16 +161,17 @@
         [canUndo]="sheetVm.canUndo"
         [inputLocked]="sheetVm.inputLocked"
         [selectHitPins]="settingsStore.pinInputMode()"
-        [showStatsButton]="selectedMode() !== 'Single'"
+        [showStatsButton]="gamesPerBowler() > 1"
+        [bowlerId]="sheetVm.bowlerId"
         [selectedBall]="sheetVm.selectedBall"
         [showBallSelector]="sheetVm.showBallSelector"
-        [statsEnabled]="hasLiveStats()"
+        [statsEnabled]="sheetVm.statsEnabled"
         [selectedPins]="pinSheetSelection()"
         (selectedPinsChange)="onPinSheetSelectionChange($event)"
         (throwConfirmed)="onPinThrowConfirmed($event, activeSegmentIndex())"
         (undoRequested)="handlePinUndoRequested(activeSegmentIndex())"
         (ballSelected)="onSheetBallSelected($event, activeSegmentIndex())"
-        (statsClick)="onSeriesStatsClick()">
+        (statsClick)="onSeriesStatsClick(activeSegmentIndex())">
       </app-pin-input>
     </ng-template>
   </ion-modal>
@@ -189,7 +197,7 @@
         </p>
 
         @if (series.stats; as stats) {
-          <app-stat-display [currentStats]="stats" [prevStats]="allStats()" [statDefinitions]="liveStatDefinitions"></app-stat-display>
+          <app-stat-display [currentStats]="stats" [prevStats]="liveStatsBaseline()!" [statDefinitions]="liveStatDefinitions"></app-stat-display>
           <app-stat-pin-leave [title]="'Strongest Spares'" [leaveStats]="series.leaves.best"></app-stat-pin-leave>
           <app-stat-pin-leave [title]="'Weakest Spares'" [leaveStats]="series.leaves.worst"></app-stat-pin-leave>
           <app-stat-pin-leave [title]="'Most Common Leaves'" [leaveStats]="series.leaves.common" [allLeaves]="series.allLeaves"></app-stat-pin-leave>

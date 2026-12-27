@@ -39,6 +39,9 @@
                       <span class="series-date">
                         <span>{{ lead.date | date: "MM.dd.yyyy" }}</span>
                         <span>#{{ row.firstNumber }}–{{ row.lastNumber }}</span>
+                        @if (showBowlerNames()) {
+                          <span class="bowler-tag">{{ bowlerNameByGameId()[lead.gameId] }}</span>
+                        }
                       </span>
                       <span class="series-label">{{ lead.league || "Practice" }}</span>
                     </div>
@@ -73,6 +76,13 @@
                   [leagues]="leagues()"
                   [selectedLeague]="draft.league"
                   (leagueChanged)="onSeriesLeagueChanged($event)"></app-league-selector>
+                @if (bowlersStore.hasMultipleBowlers()) {
+                  <ion-item button class="bowler" detail="true" detailIcon="chevron-expand-outline" lines="none" (click)="openSeriesBowlerEdit()">
+                    <ion-icon name="person-circle-outline" slot="start"></ion-icon>
+                    <ion-label>Bowler</ion-label>
+                    <span class="ion-text-right">{{ seriesDraftBowlerName() }}</span>
+                  </ion-item>
+                }
                 <ion-item
                   button
                   class="pattern-selector"
@@ -156,6 +166,9 @@
                 @if (numberTag) {
                   <span>{{ numberTag }}</span>
                 }
+                @if (showBowlerNames()) {
+                  <span class="bowler-tag">{{ bowlerNameByGameId()[game.gameId] }}</span>
+                }
               </p>
             }
             <h2 class="title">{{ title }}</h2>
@@ -218,6 +231,13 @@
                   [leagues]="leagues()"
                   [selectedLeague]="game.league ?? ''"
                   (leagueChanged)="onEditLeagueChanged(game, $event)"></app-league-selector>
+                @if (bowlersStore.hasMultipleBowlers()) {
+                  <ion-item button class="bowler" detail="true" detailIcon="chevron-expand-outline" (click)="openBowlerEdit(game)">
+                    <ion-icon name="person-circle-outline" slot="start"></ion-icon>
+                    <ion-label>Bowler</ion-label>
+                    <span class="ion-text-right">{{ bowlerNameByGameId()[game.gameId] }}</span>
+                  </ion-item>
+                }
               }
               @if (balls.throwTracked) {
                 <ion-item class="ball-selector" lines="full">
@@ -231,7 +251,7 @@
                   <ion-label>Balls</ion-label>
                   <span class="ion-text-right">{{ balls.text }}</span>
                 </ion-item>
-                @if (ballsStore.arsenal().length > 0) {
+                @if (balls.hasArsenal) {
                   <ion-modal
                     #modal
                     class="ball-modal"
@@ -239,7 +259,10 @@
                     [leaveAnimation]="leaveAnimation"
                     trigger="ball-selector-{{ game.gameId }}">
                     <ng-template>
-                      <app-ball-select [selectedBalls]="game.balls || []" (ballSelect)="onBallSelect($event, game, modal)"></app-ball-select>
+                      <app-ball-select
+                        [bowlerId]="balls.bowlerId"
+                        [selectedBalls]="game.balls || []"
+                        (ballSelect)="onBallSelect($event, game, modal)"></app-ball-select>
                     </ng-template>
                   </ion-modal>
                 } @else {
@@ -283,6 +306,7 @@
                 <ion-textarea type="text" [autoGrow]="true" [(ngModel)]="game.note"></ion-textarea>
               </ion-item>
               <app-game
+                [bowlerId]="balls.bowlerId"
                 [canSpare]="canRecordSpare(game)"
                 [canStrike]="canRecordStrike(game)"
                 [canUndo]="canUndoForPinMode(game)"

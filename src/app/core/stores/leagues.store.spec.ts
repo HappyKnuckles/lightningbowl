@@ -31,7 +31,7 @@ describe('LeaguesStore', () => {
 
       const leagues = await store.loadLeagues();
 
-      expect(leagues).toEqual(['Friday', 'Tuesday', 'Monday']);
+      expect(leagues.map((league) => league.name)).toEqual(['Friday', 'Tuesday', 'Monday']);
       expect(store.leagues()).toEqual(['Friday', 'Tuesday', 'Monday']);
     });
 
@@ -46,7 +46,7 @@ describe('LeaguesStore', () => {
     it('persists the league under its key and appends it', async () => {
       await store.addLeague('Monday');
 
-      expect(storageRepository.set).toHaveBeenCalledWith('league_Monday', 'Monday');
+      expect(storageRepository.set).toHaveBeenCalledWith('league_Monday', { name: 'Monday', bowlerIds: [] });
       expect(store.leagues()).toEqual(['Monday']);
     });
 
@@ -70,6 +70,7 @@ describe('LeaguesStore', () => {
     });
 
     it('rethrows storage failures', async () => {
+      await store.addLeague('Monday');
       storageRepository.remove.mockRejectedValue(new Error('storage down'));
 
       await expect(store.deleteLeague('Monday')).rejects.toThrow('storage down');

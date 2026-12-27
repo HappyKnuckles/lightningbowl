@@ -21,7 +21,7 @@ describe('ExcelService', () => {
 
   beforeEach(() => {
     const gamesStoreSpy = createSpyObj(['games', 'saveGamesToLocalStorage']);
-    const ballsStoreSpy = createSpyObj<BallsStore>(['resolveBallNames', 'knownBalls', 'arsenal', 'saveBallToArsenal', 'findKnownBall']);
+    const ballsStoreSpy = createSpyObj<BallsStore>(['resolveBallNames', 'knownBalls', 'arsenal', 'activeArsenal', 'saveBallToArsenal', 'findKnownBall']);
     ballsStoreSpy.knownBalls.mockReturnValue([]);
     ballsStoreSpy.findKnownBall.mockReturnValue(undefined);
     const leaguesStoreSpy = createSpyObj(['addLeague']);
@@ -80,6 +80,7 @@ describe('ExcelService', () => {
     // Mock storage service methods
     mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
     mockBallsStore.arsenal.mockReturnValue([]);
+    mockBallsStore.activeArsenal.mockReturnValue([]);
     mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
     mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
     mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
@@ -158,6 +159,7 @@ describe('ExcelService', () => {
     // Mock storage service methods
     mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
     mockBallsStore.arsenal.mockReturnValue([]);
+    mockBallsStore.activeArsenal.mockReturnValue([]);
     mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
     mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
     mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
@@ -232,6 +234,7 @@ describe('ExcelService', () => {
     // key the throw as its own ball and split the ball's per-throw stats across two entries.
     mockBallsStore.knownBalls.mockReturnValue([]);
     mockBallsStore.arsenal.mockReturnValue([]);
+    mockBallsStore.activeArsenal.mockReturnValue([]);
     mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
     mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
     mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
@@ -289,6 +292,7 @@ describe('ExcelService', () => {
         [light, heavy].find((known) => ball.name === known.ball_name && ball.weight === known.core_weight),
       );
       mockBallsStore.arsenal.mockReturnValue(arsenal);
+      mockBallsStore.activeArsenal.mockReturnValue(arsenal);
       mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
       mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
       mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());

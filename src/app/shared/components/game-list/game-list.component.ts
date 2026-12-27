@@ -34,6 +34,7 @@ import {
   filterOutline,
   gridOutline,
   layersOutline,
+  personCircleOutline,
   shareOutline,
   trashOutline,
   trophyOutline,
@@ -57,9 +58,11 @@ import { GameShareService } from 'src/app/core/services/game-share/game-share.se
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
+import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
+import { getGameBowlerId } from 'src/app/core/utils/bowler-utils/bowler.utils';
 import { isGameValid } from 'src/app/core/utils/game-utils/game-validation.utils';
 import { UtilsService } from 'src/app/core/utils/utils.service';
 
@@ -110,6 +113,9 @@ interface SeriesRow {
 type DisplayRow = MonthRow | SingleRow | SeriesRow;
 
 interface GameBallVm {
+  /** The bowler the game belongs to, whose arsenal the ball pickers offer. */
+  bowlerId: string;
+  hasArsenal: boolean;
   names: string[];
   text: string;
   throwSummary: string;
@@ -186,6 +192,29 @@ export class GameListComponent implements OnInit {
   public ballsStore = inject(BallsStore);
   public settingsStore = inject(SettingsStore);
   public patternsStore = inject(PatternsStore);
+  public bowlersStore = inject(BowlersStore);
+
+  // Label rows with the owning bowler only when the list actually mixes bowlers.
+  readonly showBowlerNames = computed(() => {
+    if (!this.bowlersStore.hasMultipleBowlers()) {
+      return false;
+    }
+    const defaultId = this.bowlersStore.defaultBowlerId();
+    const owners = new Set(this.games().map((game) => getGameBowlerId(game, defaultId)));
+    return owners.size > 1;
+  });
+
+  // gameId -> owning bowler's name, so the template never calls a method per row.
+  readonly bowlerNameByGameId = computed<Record<string, string>>(() => {
+    this.gameEditVersion();
+    const defaultId = this.bowlersStore.defaultBowlerId();
+    const namesById = new Map(this.bowlersStore.bowlers().map((bowler) => [bowler.bowlerId, bowler.name]));
+    const map: Record<string, string> = {};
+    for (const game of this.games()) {
+      map[game.gameId] = namesById.get(getGameBowlerId(game, defaultId)) ?? '';
+    }
+    return map;
+  });
 
   private alertController = inject(AlertController);
   private toastService = inject(ToastService);
@@ -229,8 +258,15 @@ export class GameListComponent implements OnInit {
    * Ball text, thumbnails and per-throw summary for every visible game.
    */
   ballVms = computed<Record<string, GameBallVm>>(() => {
-    this.ballEditVersion();
+    this.gameEditVersion();
     const known = this.ballsStore.knownBalls();
+
+    const defaultBowlerId = this.bowlersStore.defaultBowlerId();
+    const arsenalSizes = new Map<string, number>();
+    const hasArsenal = (bowlerId: string) => {
+      if (!arsenalSizes.has(bowlerId)) arsenalSizes.set(bowlerId, this.ballsStore.arsenalForBowler(bowlerId).length);
+      return arsenalSizes.get(bowlerId)! > 0;
+    };
 
     const vms: Record<string, GameBallVm> = {};
     for (const game of this.showingGames()) {
@@ -246,7 +282,10 @@ export class GameListComponent implements OnInit {
         balls.sort((a, b) => (throws.get(b.key) ?? 0) - (throws.get(a.key) ?? 0));
       }
 
+      const bowlerId = getGameBowlerId(game, defaultBowlerId);
       vms[game.gameId] = {
+        bowlerId,
+        hasArsenal: hasArsenal(bowlerId),
         names,
         text: balls.length > 0 ? balls.map((ball) => ball.label).join(', ') : 'None',
         balls,
@@ -345,8 +384,8 @@ export class GameListComponent implements OnInit {
     return rows;
   });
 
-  /** Bumped when an edit changes a game's balls in place, which no signal would otherwise see. */
-  private readonly ballEditVersion = signal(0);
+  /** Bumped when an edit changes a game's balls or bowler in place, which no signal would otherwise see. */
+  private readonly gameEditVersion = signal(0);
 
   // Pagination state
   public loadedCount = signal(0);
@@ -354,8 +393,9 @@ export class GameListComponent implements OnInit {
 
   // Series header editing: league and patterns stay a draft until Save. Changing them in the store right
   // away would move the series out of a league's list or a filtered history while it's being edited.
-  seriesDraft = signal<{ rowId: string; league: string; patterns: string[] } | null>(null);
+  seriesDraft = signal<{ rowId: string; league: string; patterns: string[]; bowlerId: string } | null>(null);
   editingSeriesId = computed(() => this.seriesDraft()?.rowId ?? null);
+  seriesDraftBowlerName = computed(() => this.bowlersStore.getBowlerName(this.seriesDraft()?.bowlerId));
 
   // Accordion open state per game before editing started, restored when editing ends
   private editAccordionWasOpen = new Map<string, boolean>();
@@ -382,6 +422,7 @@ export class GameListComponent implements OnInit {
       filterOutline,
       layersOutline,
       chevronExpandOutline,
+      personCircleOutline,
     });
   }
 
@@ -521,6 +562,7 @@ export class GameListComponent implements OnInit {
 
   cancelEdit(game: Game): void {
     this.editService.cancelEdit(game);
+    this.gameEditVersion.update((v) => v + 1);
     this.restoreAccordionAfterEdit(game.gameId);
   }
 
@@ -597,7 +639,7 @@ export class GameListComponent implements OnInit {
       game,
       modal,
     );
-    if (applied) this.saveBallToArsenal(selected);
+    if (applied) this.saveBallToArsenal(selected, this.ballVms()[game.gameId].bowlerId);
   }
 
   async onBallSelect(selectedBalls: ThrowBall[], game: Game, modal: IonModal): Promise<boolean> {
@@ -607,14 +649,14 @@ export class GameListComponent implements OnInit {
     this.editService.clearThrowBalls(game);
     game.balls = selectedBalls;
     game.ballTracking = 'game';
-    this.ballEditVersion.update((v) => v + 1);
+    this.gameEditVersion.update((v) => v + 1);
     return true;
   }
 
   onThrowBallChange(event: { frameIndex: number; throwIndex: number; ball: ThrowBall | undefined }, game: Game): void {
     this.editService.setThrowBall(game, event.frameIndex, event.throwIndex, event.ball);
     game.ballTracking = 'throw';
-    this.ballEditVersion.update((v) => v + 1);
+    this.gameEditVersion.update((v) => v + 1);
   }
 
   // SERIES HEADER EDIT
@@ -624,7 +666,12 @@ export class GameListComponent implements OnInit {
       return;
     }
     const lead = row.games[0];
-    this.seriesDraft.set({ rowId: row.id, league: lead.league ?? '', patterns: [...lead.patterns] });
+    this.seriesDraft.set({
+      rowId: row.id,
+      league: lead.league ?? '',
+      patterns: [...lead.patterns],
+      bowlerId: getGameBowlerId(lead, this.bowlersStore.defaultBowlerId()),
+    });
   }
 
   cancelSeriesEdit(): void {
@@ -634,7 +681,7 @@ export class GameListComponent implements OnInit {
   async saveSeriesEdit(row: SeriesRow): Promise<void> {
     const draft = this.seriesDraft();
     if (draft?.rowId !== row.id) return;
-    await this.editService.saveSeriesFields(row.games[0], draft.league, draft.patterns);
+    await this.editService.saveSeriesFields(row.games[0], draft.league, draft.patterns, draft.bowlerId);
     this.seriesDraft.set(null);
   }
 
@@ -652,6 +699,48 @@ export class GameListComponent implements OnInit {
     game.league = league;
   }
 
+  /** Reassigns the edited game to another bowler. */
+  openBowlerEdit(game: Game): Promise<void> {
+    return this.pickBowler(getGameBowlerId(game, this.bowlersStore.defaultBowlerId()), (bowlerId) => this.onEditBowlerChanged(game, bowlerId));
+  }
+
+  /** Reassigns the edited series to another bowler, once it's saved. */
+  async openSeriesBowlerEdit(): Promise<void> {
+    const draft = this.seriesDraft();
+    if (!draft) return;
+    await this.pickBowler(draft.bowlerId, (bowlerId) => this.seriesDraft.update((current) => current && { ...current, bowlerId }));
+  }
+
+  private async pickBowler(currentBowlerId: string, onPick: (bowlerId: string) => void): Promise<void> {
+    const alert = await this.alertController.create({
+      header: 'Bowler',
+      inputs: this.bowlersStore.bowlers().map((bowler) => ({
+        name: 'bowler',
+        type: 'radio' as const,
+        label: bowler.name,
+        value: bowler.bowlerId,
+        checked: bowler.bowlerId === currentBowlerId,
+      })),
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        {
+          text: 'Select',
+          handler: (bowlerId: string) => {
+            if (bowlerId) {
+              onPick(bowlerId);
+            }
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  private onEditBowlerChanged(game: Game, bowlerId: string): void {
+    game.bowlerId = bowlerId;
+    this.gameEditVersion.update((v) => v + 1);
+  }
+
   // HELPERS
   isGameValid(game: Game): boolean {
     return isGameValid(game);
@@ -661,8 +750,8 @@ export class GameListComponent implements OnInit {
     return this.utilsService.parseIntValue(value) as number;
   }
 
-  private async saveBallToArsenal(balls: Ball[]): Promise<void> {
-    const failed = await this.ballsStore.saveBallsToArsenal(balls);
+  private async saveBallToArsenal(balls: Ball[], bowlerId: string): Promise<void> {
+    const failed = await this.ballsStore.saveBallsToArsenal(balls, bowlerId);
     const saved = balls.filter((b) => !failed.includes(b));
 
     if (saved.length) {

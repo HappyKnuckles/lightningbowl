@@ -20,6 +20,8 @@ const mockPatternsStore = {
 const mockBallsStore = {
   allBalls: vi.fn().mockReturnValue([]),
   arsenal: vi.fn().mockReturnValue([]),
+  activeArsenal: vi.fn().mockReturnValue([]),
+  arsenalForBowler: vi.fn().mockReturnValue([]),
   knownBalls: vi.fn().mockReturnValue([]),
 };
 

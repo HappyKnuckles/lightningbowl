@@ -4,7 +4,7 @@
   button
   detail="true"
   detailIcon="chevron-expand-outline"
-  [disabled]="ballsStore.arsenal().length === 0">
+  [disabled]="ballsStore.activeArsenal().length === 0">
   <ion-label>Balls</ion-label>
   <span class="ion-text-right">{{ summary() }}</span>
 </ion-item>

@@ -4,6 +4,7 @@ import { FilterSource, GameFilter, TimeRange } from 'src/app/core/models/filter.
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { Game } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
+import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 
 import { getGameBalls, getThrowBallKey, toGameBall } from '../../utils/game-utils/game-ball.utils';
@@ -31,6 +32,7 @@ export class GameFilterService implements FilterSource<GameFilter> {
   constructor(
     private gamesStore: GamesStore,
     private ballsStore: BallsStore,
+    private bowlersStore: BowlersStore,
     private analyticsService: AnalyticsService,
   ) {
     this.setDefaultFilters();
@@ -55,6 +57,18 @@ export class GameFilterService implements FilterSource<GameFilter> {
       return noneMatch || specificMatch;
     };
 
+    // The bowler filter stores names (like leagues); games hold bowler ids.
+    const bowlerNamesById = new Map(this.bowlersStore.bowlers().map((bowler) => [bowler.bowlerId, bowler.name]));
+    const defaultBowlerId = this.bowlersStore.defaultBowlerId();
+    const selectedBowlers = filters.bowlers ?? [FILTER_ALL];
+    const matchesBowlers = (game: Game): boolean => {
+      if (selectedBowlers.includes(FILTER_ALL) || selectedBowlers.length === 0) {
+        return true;
+      }
+      const bowlerName = bowlerNamesById.get(game.bowlerId ?? defaultBowlerId) ?? '';
+      return selectedBowlers.includes(bowlerName);
+    };
+
     // Games hold canonical balls. A saved filter can predate that ("Phaze", "Phaze 15lbs"), so its
     // values are brought to the same key the games use.
     const arsenal = this.ballsStore.arsenal();
@@ -73,6 +87,7 @@ export class GameFilterService implements FilterSource<GameFilter> {
         (filters.excludePractice ? !game.isPractice : true) &&
         (!filters.isPerfect || game.isPerfect) &&
         (!filters.isClean || game.isClean) &&
+        matchesBowlers(game) &&
         (filters.leagues.includes(FILTER_ALL) || filters.leagues.length === 0 || filters.leagues.includes(game.league || FILTER_NONE)) &&
         matchesMultiSelect(filters.patterns, game.patterns ?? []) &&
         matchesMultiSelect(selectedBalls, getGameBalls(game))
@@ -117,6 +132,20 @@ export class GameFilterService implements FilterSource<GameFilter> {
     };
 
     this.filters.set(this.loadInitialFilters());
+  }
+
+  /** Keeps the saved bowler filter consistent after a bowler rename or delete. */
+  replaceBowlerNameInFilters(oldName: string, newName?: string): void {
+    this.filters.update((filters) => {
+      const bowlers = filters.bowlers ?? [FILTER_ALL];
+      if (!bowlers.includes(oldName)) {
+        return filters;
+      }
+      const replaced = bowlers.map((name) => (name === oldName ? newName : name)).filter((name): name is string => !!name);
+      const deduped = [...new Set(replaced)];
+      return { ...filters, bowlers: deduped.length ? deduped : [FILTER_ALL] };
+    });
+    this.saveFilters();
   }
 
   private loadInitialFilters(): GameFilter {

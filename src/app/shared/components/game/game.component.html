@@ -72,6 +72,7 @@
       [showStatsButton]="showStatsButton()"
       [selectedBall]="currentThrowBall()"
       [showBallSelector]="isThrowTracking()"
+      [bowlerId]="bowlerId()"
       (throwConfirmed)="onPinThrowConfirmed($event)"
       (undoRequested)="onPinUndoRequested()"
       (ballSelected)="onPinBallSelected($event)"
@@ -189,14 +190,17 @@
               </span>
             </ion-item>
           } @else {
-            @if (ballsStore.arsenal().length > 0) {
+            @if (trackArsenal().length > 0) {
               <ion-item class="ball-selector" button detail="true" detailIcon="chevron-expand-outline" (click)="modal.present()">
                 <ion-label>Balls</ion-label>
                 <span class="ion-text-right">{{ ballsText() || "None" }}</span>
               </ion-item>
               <ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal class="ball-modal">
                 <ng-template>
-                  <app-ball-select (ballSelect)="onBallSelect($event, modal)" [selectedBalls]="currentGame().balls || []"></app-ball-select>
+                  <app-ball-select
+                    (ballSelect)="onBallSelect($event, modal)"
+                    [selectedBalls]="currentGame().balls || []"
+                    [bowlerId]="bowlerId()"></app-ball-select>
                 </ng-template>
               </ion-modal>
             } @else {

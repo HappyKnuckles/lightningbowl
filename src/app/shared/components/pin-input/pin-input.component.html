@@ -112,13 +112,17 @@
   [enterAnimation]="enterAnimation"
   [leaveAnimation]="leaveAnimation">
   <ng-template>
-    <app-ball-select [selectedBalls]="selectedBalls()" [singleSelect]="true" (ballSelect)="onBallSelection($event)"></app-ball-select>
+    <app-ball-select
+      [selectedBalls]="selectedBalls()"
+      [singleSelect]="true"
+      [bowlerId]="bowlerId()"
+      (ballSelect)="onBallSelection($event)"></app-ball-select>
   </ng-template>
 </ion-modal>
 
 <ion-modal [isOpen]="isAddBallModalOpen()" (didDismiss)="closeAddBallModal()" [presentingElement]="presentingElement">
   <ng-template>
-    <app-generic-typeahead [items]="ballsStore.arsenal()" [config]="ballTypeaheadConfig" (selectedObjectsChange)="onBallAdd($event)">
+    <app-generic-typeahead [items]="arsenal()" [config]="ballTypeaheadConfig" (selectedObjectsChange)="onBallAdd($event)">
     </app-generic-typeahead>
   </ng-template>
 </ion-modal>

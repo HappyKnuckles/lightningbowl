@@ -40,7 +40,10 @@ describe('AppFacade', () => {
   }
 
   beforeEach(() => {
-    storageRepository = createSpyObj<StorageRepository>(['create', 'clear']);
+    storageRepository = createSpyObj<StorageRepository>(['create', 'clear', 'get', 'set', 'loadByPrefix']);
+    storageRepository.get.mockResolvedValue(null);
+    storageRepository.set.mockResolvedValue(undefined);
+    storageRepository.loadByPrefix.mockResolvedValue([]);
     storageRepository.create.mockResolvedValue(undefined);
     storageRepository.clear.mockResolvedValue(undefined);
 
@@ -76,10 +79,10 @@ describe('AppFacade', () => {
     patternsStore = createSpyObj<PatternsStore>(['loadPatternCache']);
     patternsStore.loadPatternCache.mockResolvedValue(undefined);
 
-    leaguesStore = createSpyObj<LeaguesStore>(['loadLeagues', 'addLeague', 'deleteLeague', 'clearLeagues']);
+    leaguesStore = createSpyObj<LeaguesStore>(['loadLeagues', 'renameLeague', 'stampUntaggedLeagues', 'clearLeagues']);
     leaguesStore.loadLeagues.mockResolvedValue([]);
-    leaguesStore.addLeague.mockResolvedValue(undefined);
-    leaguesStore.deleteLeague.mockResolvedValue(undefined);
+    leaguesStore.renameLeague.mockResolvedValue(undefined);
+    leaguesStore.stampUntaggedLeagues.mockResolvedValue(undefined);
 
     settingsStore = createSpyObj<SettingsStore>(['loadPinInputMode', 'loadBallTracking', 'loadHandedness', 'loadFit', 'loadLayoutPresets']);
 
@@ -177,8 +180,7 @@ describe('AppFacade', () => {
 
       await facade.editLeague('Tuesday', 'Monday');
 
-      expect(leaguesStore.deleteLeague).toHaveBeenCalledWith('Monday');
-      expect(leaguesStore.addLeague).toHaveBeenCalledWith('Tuesday');
+      expect(leaguesStore.renameLeague).toHaveBeenCalledWith('Monday', 'Tuesday');
       const savedGames = gamesStore.saveGamesToLocalStorage.mock.calls[0][0];
       expect(savedGames.map((g) => g.league)).toEqual(['Tuesday', 'Friday', undefined]);
       expect(gamesStore.updateGamesInMemory).toHaveBeenCalled();
@@ -186,7 +188,7 @@ describe('AppFacade', () => {
     });
 
     it('rethrows and leaves the games untouched when the rename fails', async () => {
-      leaguesStore.addLeague.mockRejectedValue(new Error('quota'));
+      leaguesStore.renameLeague.mockRejectedValue(new Error('quota'));
 
       await expect(facade.editLeague('Tuesday', 'Monday')).rejects.toThrow('quota');
       expect(gamesStore.saveGamesToLocalStorage).not.toHaveBeenCalled();

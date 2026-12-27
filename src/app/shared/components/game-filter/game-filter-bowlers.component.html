@@ -1,0 +1,10 @@
+@if (bowlersStore.hasMultipleBowlers()) {
+  <ion-item>
+    <ion-select label="Bowlers" name="bowlers" [multiple]="true" [ngModel]="selected()" (ionChange)="select($event.detail.value)">
+      <ion-select-option [value]="all">All</ion-select-option>
+      @for (bowler of bowlersStore.bowlers(); track bowler.bowlerId) {
+        <ion-select-option [value]="bowler.name">{{ bowler.name }}</ion-select-option>
+      }
+    </ion-select>
+  </ion-item>
+}

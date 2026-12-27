@@ -119,9 +119,10 @@ describe('PinpalService', () => {
     gamesStore.saveGamesToLocalStorage.mockResolvedValue(undefined);
 
     // The app's known balls; the API search finds nothing unless a test says so.
-    ballsStore = createSpyObj<BallsStore>(['saveBallToArsenal', 'knownBalls', 'arsenal']);
+    ballsStore = createSpyObj<BallsStore>(['saveBallToArsenal', 'knownBalls', 'arsenal', 'activeArsenal']);
     ballsStore.knownBalls.mockImplementation(() => allBalls());
     ballsStore.arsenal.mockReturnValue([]);
+    ballsStore.activeArsenal.mockReturnValue([]);
     // the bowler skips the weight question unless a test picks something
     isOffline = false;
     patternService = createSpyObj<PatternService>(['findPatternsPage']);
@@ -257,6 +258,7 @@ describe('PinpalService', () => {
       const middle = makeBall({ ball_id: 'b9', ball_name: 'Black Widow 3.0', core_weight: '14' });
       ballService.findBallsByText.mockResolvedValue([light, middle]);
       ballsStore.arsenal.mockReturnValue([light, middle]);
+      ballsStore.activeArsenal.mockReturnValue([light, middle]);
       stubDatabase([{ pk: 1, ballName: 'Black Widow 3.0' }], { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) });
 
       await service.importFromFile(pinpalFile());

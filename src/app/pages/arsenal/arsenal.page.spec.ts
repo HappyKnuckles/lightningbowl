@@ -25,7 +25,7 @@ describe('ArsenalPage', () => {
         // the migrated store: the arsenal plus balls remembered from games (no full catalog on the device)
         {
           provide: BallsStore,
-          useValue: { arsenal, knownBalls: computed(() => [...arsenal(), ...cachedBalls()]), myBalls: arsenal, url: '' },
+          useValue: { arsenal, activeArsenal: arsenal, knownBalls: computed(() => [...arsenal(), ...cachedBalls()]), myBalls: arsenal, url: '' },
         },
         { provide: GamesStore, useValue: { games } },
       ],

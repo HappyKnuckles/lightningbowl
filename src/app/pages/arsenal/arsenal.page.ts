@@ -74,7 +74,9 @@ import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
+import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
+import { filterGamesByBowlers } from 'src/app/core/utils/bowler-utils/bowler.utils';
 import { GameStatsService } from 'src/app/core/services/game-stats/game-stats.service';
 import { BallStatsComponent } from 'src/app/shared/components/ball-stats/ball-stats.component';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
@@ -142,12 +144,12 @@ export class ArsenalPage implements OnInit {
 
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
   ballsWithoutArsenal: Signal<Ball[]> = computed(() =>
-    this.ballsStore.myBalls().filter((ball) => !this.ballsStore.arsenal().some((b) => b.key === ball.key)),
+    this.ballsStore.myBalls().filter((ball) => !this.ballsStore.activeArsenal().some((b) => b.key === ball.key)),
   );
   selectedSegment = model('arsenal');
 
   /**
-   * Per-ball stats for the balls currently in the arsenal, across all time.
+   * Per-ball stats for the balls currently in the active bowler's arsenal, across all of that bowler's games.
    *
    * This deliberately differs from the stats page in both directions. It ignores the game
    * filter, because the question here is whether a ball has earned its place in the bag
@@ -156,8 +158,9 @@ export class ArsenalPage implements OnInit {
    * one the game history alone can never produce.
    */
   readonly ballStats = computed<BallStats[]>(() => {
-    const arsenal = this.ballsStore.arsenal();
-    const fromHistory = this.statsService.calculateBallStats(this.gamesStore.games());
+    const arsenal = this.ballsStore.activeArsenal();
+    const games = filterGamesByBowlers(this.gamesStore.games(), [this.bowlersStore.activeBowlerId()], this.bowlersStore.defaultBowlerId());
+    const fromHistory = this.statsService.calculateBallStats(games);
 
     const owned = fromHistory.filter((stats) => findBall({ name: stats.name, weight: stats.weight }, arsenal));
     const covered = new Set(owned.map((stats) => stats.key));
@@ -216,6 +219,7 @@ export class ArsenalPage implements OnInit {
     private chartGenerationService: ChartGenerationService,
     private typeaheadConfigService: TypeaheadConfigService,
     private gamesStore: GamesStore,
+    private bowlersStore: BowlersStore,
     private statsService: GameStatsService,
     private settingsStore: SettingsStore,
   ) {
@@ -248,7 +252,7 @@ export class ArsenalPage implements OnInit {
       }
       this.ballsChartInstance = this.chartGenerationService.generateBallDistributionChart(
         this.ballChart!,
-        this.ballsStore.arsenal(),
+        this.ballsStore.activeArsenal(),
         this.ballsChartInstance!,
       );
     } catch (error) {
@@ -293,7 +297,7 @@ export class ArsenalPage implements OnInit {
   async reorderArsenal(event: ItemReorderCustomEvent): Promise<void> {
     event.detail.complete();
 
-    const arsenal = this.ballsStore.arsenal();
+    const arsenal = [...this.ballsStore.activeArsenal()];
     const [movedItem] = arsenal.splice(event.detail.from, 1);
     arsenal.splice(event.detail.to, 0, movedItem);
 
@@ -354,7 +358,7 @@ export class ArsenalPage implements OnInit {
   }
 
   onBallSelectionChange(selected: Ball[]): void {
-    const inArsenal = (ball: Ball) => this.ballsStore.arsenal().some((b) => b.key === ball.key);
+    const inArsenal = (ball: Ball) => this.ballsStore.activeArsenal().some((b) => b.key === ball.key);
     this.saveBallToArsenal(selected.filter((ball) => !inArsenal(ball)));
   }
 
@@ -415,7 +419,7 @@ export class ArsenalPage implements OnInit {
       }
 
       const alreadyInArsenal = this.ballsStore
-        .arsenal()
+        .activeArsenal()
         .some((b) => b.ball_id === ball.ball_id && b.core_weight === replacementBall.core_weight && b.core_weight !== ball.core_weight);
       if (alreadyInArsenal) {
         selectEl.value = ball.core_weight;

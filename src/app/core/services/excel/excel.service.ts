@@ -8,6 +8,7 @@ import { Game, Throw, ThrowBall } from 'src/app/core/models/game.model';
 import { HighlightItemStats, LeaveStats, Stats } from 'src/app/core/models/stats.model';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
+import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { findBall, formatThrowBall, getGameBallLabels, getThrowBallKey, migrateGameBalls, toGameBall } from '../../utils/game-utils/game-ball.utils';
@@ -42,6 +43,7 @@ export class ExcelService {
     private gamesStore: GamesStore,
     private ballsStore: BallsStore,
     private leaguesStore: LeaguesStore,
+    private bowlersStore: BowlersStore,
     private gameFilterService: GameFilterService,
     private statsService: GameStatsService,
   ) {}
@@ -101,9 +103,25 @@ export class ExcelService {
     try {
       const gameData: Game[] = [];
       const leagueMap = new Set<string>();
+      const leagueOwners = new Map<string, Set<string>>();
+      // Bowler column: match by name, create unknown bowlers, empty -> active bowler.
+      const bowlerIdByName = new Map(this.bowlersStore.bowlers().map((bowler) => [bowler.name.toLowerCase(), bowler.bowlerId]));
 
       for (let i = 1; i < data.length; i++) {
         const row = data[i];
+
+        let bowlerId = this.bowlersStore.activeBowlerId();
+        const bowlerName = ((row['Bowler'] as string) ?? '').toString().trim();
+        if (bowlerName) {
+          const existingId = bowlerIdByName.get(bowlerName.toLowerCase());
+          if (existingId) {
+            bowlerId = existingId;
+          } else {
+            const created = await this.bowlersStore.addBowler(bowlerName);
+            bowlerIdByName.set(bowlerName.toLowerCase(), created.bowlerId);
+            bowlerId = created.bowlerId;
+          }
+        }
         const frames = [];
         const isPinMode = (row['isPinMode'] as string)?.trim().toLowerCase() === 'true';
 
@@ -219,17 +237,25 @@ export class ExcelService {
                 .map((ball) => toGameBall(ball, this.ballsStore.arsenal(), this.ballsStore.knownBalls()))
             : [],
           note: row['Notes'] as string,
+          bowlerId,
         };
 
         if (game.league !== undefined && game.league !== '') {
           leagueMap.add(game.league);
+          if (!leagueOwners.has(game.league)) {
+            leagueOwners.set(game.league, new Set());
+          }
+          leagueOwners.get(game.league)!.add(bowlerId);
         }
 
         gameData.push(game);
       }
 
       for (const league of leagueMap.values()) {
-        await this.leaguesStore.addLeague(league);
+        const owners = leagueOwners.get(league);
+        for (const owner of owners?.size ? owners : [this.bowlersStore.activeBowlerId()]) {
+          await this.leaguesStore.addLeague(league, owner);
+        }
       }
 
       const ballsOf = (games: Game[]) =>
@@ -240,7 +266,7 @@ export class ExcelService {
       const uniqueBalls = new Map(ballsOf(weighed).map((ball) => [getThrowBallKey(ball), ball]));
       for (const ball of uniqueBalls.values()) {
         const ballToAdd = this.ballsStore.findKnownBall(ball);
-        if (ballToAdd && !findBall(ball, this.ballsStore.arsenal())) {
+        if (ballToAdd && !findBall(ball, this.ballsStore.activeArsenal())) {
           await this.ballsStore.saveBallToArsenal(ballToAdd);
         }
       }
@@ -390,6 +416,7 @@ export class ExcelService {
     const finalStaticHeaders = [
       'Frame Scores',
       'League',
+      'Bowler',
       'Practice',
       'Clean',
       'Perfect',
@@ -453,6 +480,7 @@ export class ExcelService {
         game.totalScore.toString(),
         game.frameScores.map((s) => s.toString()).join(', '),
         game.league || '',
+        this.bowlersStore.getBowlerName(game.bowlerId),
         game.isPractice ? 'true' : 'false',
         game.isClean ? 'true' : 'false',
         game.isPerfect ? 'true' : 'false',
@@ -483,6 +511,7 @@ export class ExcelService {
       'Total Score': 'Final game score (sum of all frames).',
       'Frame Scores': 'Comma-separated cumulative frame totals. Example: 20, 40, 59, ...',
       League: 'League name for this game. Leave empty if not a league game.',
+      Bowler: 'Bowler this game belongs to. Leave empty for the currently active bowler; unknown names create a new bowler.',
       Practice: 'Boolean value: true or false. Use true for practice games.',
       Clean: 'Boolean value: true or false. True means no open frames in the game.',
       Perfect: 'Boolean value: true or false. True means a 300 game.',

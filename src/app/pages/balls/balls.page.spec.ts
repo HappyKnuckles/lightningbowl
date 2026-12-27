@@ -44,6 +44,7 @@ describe('BallsPage', () => {
       url: '',
       knownBalls,
       arsenal: signal<Ball[]>([]),
+      activeArsenal: signal<Ball[]>([]),
       saveBallToArsenal: vi.fn().mockResolvedValue([]),
       removeFromArsenal: vi.fn().mockResolvedValue(undefined),
       refreshKnownBalls: vi.fn().mockResolvedValue(undefined),

@@ -113,13 +113,14 @@ export class GameEditService {
     }
   }
 
-  /** League and patterns are shared by a series: which of them this edit changes, for a game in one. */
-  changedSeriesFields(game: Game): ('league' | 'patterns')[] {
+  /** League, patterns and bowler are shared by a series: which of them this edit changes, for a game in one. */
+  changedSeriesFields(game: Game): ('league' | 'patterns' | 'bowler')[] {
     const original = this.originalGameState[game.gameId];
     if (!game.isSeries || !original) return [];
-    const changed: ('league' | 'patterns')[] = [];
+    const changed: ('league' | 'patterns' | 'bowler')[] = [];
     if ((original.league ?? '') !== (game.league ?? '')) changed.push('league');
     if (JSON.stringify(original.patterns) !== JSON.stringify(game.patterns)) changed.push('patterns');
+    if (original.bowlerId !== game.bowlerId) changed.push('bowler');
     return changed;
   }
 
@@ -256,8 +257,8 @@ export class GameEditService {
     return canUndoLastThrow(editedGame.frames, focus.frameIndex, focus.throwIndex);
   }
 
-  // Applies league/patterns to every game of a series and persists immediately
-  async saveSeriesFields(game: Game, league?: string, patterns?: string[]): Promise<void> {
+  // Applies league/patterns/bowler to every game of a series and persists immediately
+  async saveSeriesFields(game: Game, league?: string, patterns?: string[], bowlerId?: string): Promise<void> {
     if (!game.isSeries) return;
 
     try {
@@ -268,6 +269,7 @@ export class GameEditService {
           ...g,
           ...(league !== undefined && { league, isPractice: !league }),
           ...(patterns !== undefined && { patterns }),
+          ...(bowlerId !== undefined && { bowlerId }),
         }));
 
       await this.gamesStore.saveGamesToLocalStorage(members);
@@ -316,6 +318,7 @@ export class GameEditService {
         ...g,
         league: updatedGame.league,
         patterns: updatedGame.patterns,
+        bowlerId: updatedGame.bowlerId,
         isPractice: !updatedGame.league,
       }));
 

@@ -67,6 +67,9 @@ export class PinInputComponent {
   /** Mobile installed presents the deck as a bottom sheet over the score grid. False means inline deck. */
   sheet = input<boolean>(false);
 
+  /** Bowler whose arsenal the picker offers; empty means the active bowler. */
+  bowlerId = input<string>('');
+
   throwConfirmed = output<ThrowConfirmedEvent>();
   undoRequested = output<void>();
   statsClick = output<void>();
@@ -78,6 +81,8 @@ export class PinInputComponent {
   leaveAnimation = alertLeaveAnimation;
   /** So the all-balls picker opens as a card like everywhere else, not full screen (#766). */
   readonly presentingElement = getPresentingElement();
+
+  readonly arsenal = computed(() => (this.bowlerId() ? this.ballsStore.arsenalForBowler(this.bowlerId()) : this.ballsStore.activeArsenal()));
 
   /** Current ThrowBall as the selection list BallSelectComponent takes */
   readonly selectedBalls = computed<ThrowBall[]>(() => {
@@ -144,7 +149,7 @@ export class PinInputComponent {
   }
 
   openBallSelector(): void {
-    if (this.ballsStore.arsenal().length === 0) {
+    if (this.arsenal().length === 0) {
       this.isAddBallModalOpen.set(true);
       return;
     }
@@ -170,7 +175,7 @@ export class PinInputComponent {
     this.isAddBallModalOpen.set(false);
     if (balls.length === 0) return;
 
-    const failed = await this.ballsStore.saveBallsToArsenal(balls);
+    const failed = await this.ballsStore.saveBallsToArsenal(balls, this.bowlerId() || undefined);
     const saved = balls.filter((ball) => !failed.includes(ball));
 
     if (failed.length) {

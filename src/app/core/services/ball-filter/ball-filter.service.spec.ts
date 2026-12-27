@@ -29,7 +29,7 @@ describe('BallFilterService', () => {
             },
           },
         },
-        { provide: BallsStore, useValue: { knownBalls, arsenal: signal<Ball[]>([]) } },
+        { provide: BallsStore, useValue: { knownBalls, arsenal: signal<Ball[]>([]), activeArsenal: signal<Ball[]>([]) } },
       ],
     });
     service = TestBed.inject(BallFilterService);

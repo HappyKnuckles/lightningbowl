@@ -43,7 +43,7 @@ describe('PinInputComponent', () => {
     await TestBed.configureTestingModule({
       imports: [PinInputComponent],
       providers: [
-        { provide: BallsStore, useValue: { arsenal, saveBallsToArsenal, url: '' } },
+        { provide: BallsStore, useValue: { arsenal, activeArsenal: arsenal, saveBallsToArsenal, url: '' } },
         { provide: ToastService, useValue: { showToast } },
       ],
     }).compileComponents();
@@ -80,7 +80,7 @@ describe('PinInputComponent', () => {
     it('saves every selected ball to the arsenal, not just the first', async () => {
       await component.onBallAdd([iq, phaze]);
 
-      expect(saveBallsToArsenal).toHaveBeenCalledWith([iq, phaze]);
+      expect(saveBallsToArsenal).toHaveBeenCalledWith([iq, phaze], undefined);
     });
 
     it('uses the ball straight away when only one was added', async () => {

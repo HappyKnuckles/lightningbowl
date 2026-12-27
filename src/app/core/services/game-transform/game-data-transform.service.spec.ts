@@ -15,6 +15,16 @@ describe('TransformGameDataService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('passes the owning bowler through to the persisted game', () => {
+    const result = service.transformGameData(makeGame({ bowlerId: 'b1' }));
+    expect(result.bowlerId).toBe('b1');
+  });
+
+  it('leaves bowlerId undefined when the source game has none', () => {
+    const result = service.transformGameData(makeGame());
+    expect(result.bowlerId).toBeUndefined();
+  });
+
   describe('ball tracking', () => {
     it('keeps the user’s selection for a game-tracked game', () => {
       const game = makeGame({

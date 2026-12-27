@@ -10,6 +10,7 @@ import { StorageRepository } from 'src/app/core/services/storage/storage.reposit
 import { makeBall } from 'src/testing/fixtures';
 import { createSpyObj, SpyObj } from 'src/testing/spy-obj';
 import { BallsStore } from './balls.store';
+import { BowlersStore } from './bowlers.store';
 
 describe('BallsStore', () => {
   let store: BallsStore;
@@ -46,11 +47,12 @@ describe('BallsStore', () => {
       },
     } as NetworkService;
 
+    const favorites = computed(() => [...favoriteBalls().values()]);
     TestBed.configureTestingModule({
       providers: [
         { provide: StorageRepository, useValue: storageRepository },
         { provide: BallService, useValue: ballService },
-        { provide: FavoritesService, useValue: { balls: { all: computed(() => [...favoriteBalls().values()]), update: updateFavoriteBalls } } },
+        { provide: FavoritesService, useValue: { balls: { all: favorites, ofAllBowlers: favorites, update: updateFavoriteBalls } } },
         { provide: NetworkService, useValue: networkService },
         { provide: AnalyticsService, useValue: analyticsService },
       ],
@@ -444,6 +446,41 @@ describe('BallsStore', () => {
       store.clearArsenal();
 
       expect(store.arsenal()).toEqual([]);
+    });
+  });
+
+  describe('with several bowlers', () => {
+    const ball = (id: string) => makeBall({ ball_id: id, core_weight: '15' });
+
+    beforeEach(async () => {
+      storageRepository.loadByPrefix.mockResolvedValue([
+        { bowlerId: 'nico', name: 'Nico', createdAt: 1 },
+        { bowlerId: 'partner', name: 'Partner', createdAt: 2 },
+      ]);
+      const bowlersStore = TestBed.inject(BowlersStore);
+      await bowlersStore.loadBowlers();
+      bowlersStore.setActiveBowler('nico');
+    });
+
+    afterEach(() => localStorage.removeItem('active-bowler-id'));
+
+    it("adds balls to the given bowler's arsenal and keeps the owners they already have", async () => {
+      await store.saveBallsToArsenal([ball('shared'), ball('mine')]);
+      await store.saveBallsToArsenal([ball('shared'), ball('theirs')], 'partner');
+
+      expect(store.activeArsenal().map((b) => b.ball_id)).toEqual(['shared', 'mine']);
+      expect(store.arsenalForBowler('partner').map((b) => b.ball_id)).toEqual(['shared', 'theirs']);
+      expect(store.myBalls().map((b) => b.ball_id)).toEqual(['shared', 'mine']);
+    });
+
+    it('keeps a removed ball for its other owners', async () => {
+      await store.saveBallsToArsenal([ball('shared')]);
+      await store.saveBallsToArsenal([ball('shared')], 'partner');
+
+      await store.removeFromArsenal(store.activeArsenal()[0]);
+
+      expect(store.activeArsenal()).toEqual([]);
+      expect(store.arsenalForBowler('partner').map((b) => b.ball_id)).toEqual(['shared']);
     });
   });
 });

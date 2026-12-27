@@ -13,8 +13,8 @@
           class="ion-text-right"
           label="Your name"
           type="text"
-          [value]="userService.username()"
-          placeholder="{{ userService.username() }}"
+          [value]="bowlersStore.activeBowler()?.name"
+          placeholder="{{ bowlersStore.activeBowler()?.name }}"
           (ionChange)="changeName($event)"
           style="margin-right: 21px">
         </ion-input>

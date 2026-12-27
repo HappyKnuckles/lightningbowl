@@ -23,6 +23,8 @@ const mockGamesStore = {
 const mockBallsStore = {
   allBalls: vi.fn().mockReturnValue([]),
   arsenal: vi.fn().mockReturnValue([]),
+  activeArsenal: vi.fn().mockReturnValue([]),
+  arsenalForBowler: vi.fn().mockReturnValue([]),
   knownBalls: vi.fn().mockReturnValue([]),
 };
 
@@ -163,7 +165,7 @@ describe('GameListComponent', () => {
     type SeriesRow = Parameters<GameListComponent['toggleSeriesEdit']>[0];
     const series = (): SeriesRow => {
       const games = [1, 2, 3].map((n) =>
-        makeGame({ gameId: `g${n}`, isSeries: true, seriesId: 's1', league: 'Monday Night League', patterns: ['Badger'] }),
+        makeGame({ gameId: `g${n}`, isSeries: true, seriesId: 's1', league: 'Monday Night League', patterns: ['Badger'], bowlerId: 'nico' }),
       );
       return { kind: 'series', id: 'series-g1', games, count: 3, total: 600, avg: 200, firstNumber: 1, lastNumber: 3 };
     };
@@ -177,7 +179,7 @@ describe('GameListComponent', () => {
       component.onSeriesLeagueChanged('City Classic');
       component.onSeriesPatternsChanged(['Cheetah']);
 
-      expect(component.seriesDraft()).toEqual({ rowId: 'series-g1', league: 'City Classic', patterns: ['Cheetah'] });
+      expect(component.seriesDraft()).toEqual({ rowId: 'series-g1', league: 'City Classic', patterns: ['Cheetah'], bowlerId: 'nico' });
       expect(mockGamesStore.updateGamesInMemory).not.toHaveBeenCalled();
       expect(row.games.map((g) => g.league)).toEqual(['Monday Night League', 'Monday Night League', 'Monday Night League']);
     });
@@ -190,7 +192,7 @@ describe('GameListComponent', () => {
 
       await component.saveSeriesEdit(row);
 
-      expect(save).toHaveBeenCalledWith(row.games[0], 'City Classic', ['Badger']);
+      expect(save).toHaveBeenCalledWith(row.games[0], 'City Classic', ['Badger'], 'nico');
       expect(component.editingSeriesId()).toBeNull();
     });
 

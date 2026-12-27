@@ -26,7 +26,7 @@
     <app-bowling-refresher [refreshing]="isRefreshing()"></app-bowling-refresher>
   </ion-refresher>
 
-  @if (gamesStore.games().length <= 0 && !loadingService.isLoading()) {
+  @if (activeBowlerGames().length <= 0 && !loadingService.isLoading()) {
     <ion-text class="no-game-text"> Start playing a few games to see your leagues here! </ion-text>
   } @else {
     @if (leagueKeys().length <= 0 && !loadingService.isLoading()) {

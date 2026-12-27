@@ -5,6 +5,7 @@ type ApiSchemas = components['schemas'];
 export type ApiBall = ApiSchemas['Ball'];
 export interface Ball extends ApiBall {
   position?: number;
+  bowlerIds?: string[];
   drilling?: BallDrilling;
 }
 

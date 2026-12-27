@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import { FavoriteCollection, FavoriteCollectionOptions } from './favorite-collection';
 
@@ -10,9 +11,12 @@ interface Item {
 
 const KEY = 'test-favorites';
 
+const owner = { activeBowlerId: signal(''), defaultBowlerId: signal('') };
+
 function collection(options: Partial<FavoriteCollectionOptions<Item>> = {}): FavoriteCollection<Item> {
   return new FavoriteCollection<Item>({
     storageKey: KEY,
+    owner,
     keyOf: (item) => item.id,
     normalize: (saved) => {
       const { id, name } = saved as Item;
@@ -128,6 +132,73 @@ describe('FavoriteCollection', () => {
       await vi.waitFor(() => expect(failing).toHaveBeenCalled());
 
       expect(stored()).toEqual(['a']);
+    });
+  });
+
+  describe('with several bowlers', () => {
+    beforeEach(() => {
+      owner.activeBowlerId.set('nico');
+      owner.defaultBowlerId.set('nico');
+    });
+
+    afterEach(() => {
+      owner.activeBowlerId.set('');
+      owner.defaultBowlerId.set('');
+    });
+
+    it('keeps the favorites of each bowler apart, also after a reload', () => {
+      const favorites = collection();
+      favorites.toggle({ id: 'a', name: 'A' });
+      owner.activeBowlerId.set('partner');
+      favorites.toggle({ id: 'b', name: 'B' });
+
+      expect(favorites.keys()).toEqual(['b']);
+      expect(collection().keys()).toEqual(['b']);
+      owner.activeBowlerId.set('nico');
+      expect(collection().keys()).toEqual(['a']);
+    });
+
+    it('gives favorites saved before there were bowlers to the default bowler only', () => {
+      localStorage.setItem(KEY, JSON.stringify([{ id: 'a', name: 'A' }]));
+      const favorites = collection();
+
+      expect(favorites.keys()).toEqual(['a']);
+      favorites.toggle({ id: 'b', name: 'B' });
+      expect(stored()).toEqual({
+        nico: [
+          { id: 'a', name: 'A' },
+          { id: 'b', name: 'B' },
+        ],
+      });
+
+      owner.activeBowlerId.set('partner');
+      expect(favorites.keys()).toEqual([]);
+    });
+
+    it('updates every bowler that has the item', () => {
+      const favorites = collection();
+      favorites.toggle({ id: 'a', name: 'A' });
+      owner.activeBowlerId.set('partner');
+      favorites.toggle({ id: 'a', name: 'A' });
+
+      favorites.update([{ id: 'a', name: 'fresh' }]);
+
+      expect(favorites.ofAllBowlers().map((item) => item.name)).toEqual(['fresh', 'fresh']);
+    });
+
+    it("drops a deleted bowler's favorites, or moves them to another bowler", () => {
+      const favorites = collection();
+      favorites.toggle({ id: 'a', name: 'A' });
+      owner.activeBowlerId.set('partner');
+      favorites.toggle({ id: 'b', name: 'B' });
+
+      favorites.removeOwner('partner', 'nico');
+      expect(favorites.keys()).toEqual([]);
+      owner.activeBowlerId.set('nico');
+      expect([...favorites.keys()].sort()).toEqual(['a', 'b']);
+
+      favorites.removeOwner('nico');
+      expect(favorites.ofAllBowlers()).toEqual([]);
     });
   });
 });

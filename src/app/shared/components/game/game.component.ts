@@ -123,6 +123,8 @@ export class GameComponent implements OnInit {
   // --- Inputs ---
   showMetadata = input<boolean>(true);
   game = input.required<Game>();
+  /** Owner of this game track; empty means the active bowler (multiplayer sessions pass each track's bowler). */
+  bowlerId = input<string>('');
   strikeDisabled = input<boolean>(true);
   spareDisabled = input<boolean>(true);
   isPinInputMode = input<boolean>(false);
@@ -166,6 +168,7 @@ export class GameComponent implements OnInit {
 
   // --- Computed State ---
   currentGame: Signal<Game> = computed(() => this.game() || createEmptyGame());
+  readonly trackArsenal = computed(() => (this.bowlerId() ? this.ballsStore.arsenalForBowler(this.bowlerId()) : this.ballsStore.activeArsenal()));
 
   frameVms: Signal<FrameView[]> = computed(() => {
     const frames = this.game()?.frames ?? [];
@@ -444,7 +447,7 @@ export class GameComponent implements OnInit {
   }
 
   private async saveBallToArsenal(balls: Ball[]): Promise<void> {
-    const failed = await this.ballsStore.saveBallsToArsenal(balls);
+    const failed = await this.ballsStore.saveBallsToArsenal(balls, this.bowlerId() || undefined);
     const saved = balls.filter((b) => !failed.includes(b));
 
     if (saved.length) {

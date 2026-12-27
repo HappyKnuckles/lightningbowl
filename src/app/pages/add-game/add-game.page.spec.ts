@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SegmentCustomEvent } from '@ionic/angular/lazy';
 import { vi } from 'vitest';
 
+import { StorageRepository } from 'src/app/core/services/storage/storage.repository';
+import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
 
@@ -262,6 +264,44 @@ describe('AddGamePage', () => {
       await component.onClearClick();
 
       expect(clear).toHaveBeenCalledWith();
+    });
+  });
+
+  describe('multiplayer session', () => {
+    beforeEach(async () => {
+      vi.spyOn(TestBed.inject(StorageRepository), 'loadByPrefix').mockResolvedValue([
+        { bowlerId: 'nico', name: 'Nico', createdAt: 1 },
+        { bowlerId: 'partner', name: 'Partner', createdAt: 2 },
+      ]);
+      vi.spyOn(TestBed.inject(StorageRepository), 'get').mockResolvedValue(null);
+      await TestBed.inject(BowlersStore).loadBowlers();
+      component.sessionBowlerIds.set(['nico', 'partner']);
+      component.segments.set(['Game 1', 'Game 2']);
+    });
+
+    it('has one game per bowler, named after them', () => {
+      expect(component.gameVms().map((vm) => [vm.label, vm.bowlerId])).toEqual([
+        ['Nico', 'nico'],
+        ['Partner', 'partner'],
+      ]);
+      expect(component.scoreBars().map((bar) => bar.label)).toEqual(['Nico']);
+      expect(component.saveLabel()).toBe('Save all');
+    });
+
+    it("carries balls over from the bowler's own last game only", () => {
+      const frames = makeFrames();
+      frames[0] = makeFrame(0, [makeThrow(0, [], { ball: { name: 'IQ Tour', weight: '15' } })]);
+      component.games.update((games) => [makeGame({ frames }), ...games.slice(1)]);
+
+      expect(component.getCarryOverGames(1)).toEqual([]);
+    });
+
+    it('counts live stats for the bowler who has bowled', () => {
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, 1);
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, 1);
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, 1);
+
+      expect(component.gameVms().map((vm) => vm.statsEnabled)).toEqual([false, true]);
     });
   });
 });

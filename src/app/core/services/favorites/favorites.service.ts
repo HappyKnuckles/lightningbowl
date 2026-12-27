@@ -6,19 +6,22 @@ import { PatternService } from '../pattern/pattern.service';
 import { patternIdFromUrl, withPatternId } from '../../utils/pattern-utils/pattern-id.utils';
 import { toPatternSummary } from '../../utils/pattern-utils/known-pattern.utils';
 import { ballKey, SavedBall, toStoredBall } from '../../utils/ball-utils/stored-ball.utils';
+import { BowlersStore } from '../../stores/bowlers.store';
 import { FavoriteCollection } from './favorite-collection';
 
-/** The bowler's favorite patterns and balls, saved on the device. */
+/** The active bowler's favorite patterns and balls, saved on the device. */
 @Injectable({
   providedIn: 'root',
 })
 export class FavoritesService {
   readonly #patternService = inject(PatternService);
   readonly #ballService = inject(BallService);
+  readonly #bowlersStore = inject(BowlersStore);
 
   /** Favorite patterns, without their oil rows. */
   readonly patterns = new FavoriteCollection<PatternSummary>({
     storageKey: 'favoritePatterns',
+    owner: this.#bowlersStore,
     keyOf: (pattern) => pattern.id,
     // saved before the API sent ids, a favorite has only its url (the id comes from it) and its oil rows
     normalize: (pattern) => toPatternSummary(withPatternId(pattern as Partial<Pattern>)),
@@ -28,10 +31,17 @@ export class FavoritesService {
   /** Favorite balls, one per ball and weight. */
   readonly balls = new FavoriteCollection<Ball>({
     storageKey: 'favoriteBalls',
+    owner: this.#bowlersStore,
     keyOf: ballKey,
     normalize: (ball) => toStoredBall(ball as SavedBall),
     migrateLegacy: (keys) => this.#findBalls(keys),
   });
+
+  /** Drops a deleted bowler's favorites, or moves them to another bowler. */
+  removeBowler(bowlerId: string, reassignToBowlerId?: string): void {
+    this.patterns.removeOwner(bowlerId, reassignToBowlerId);
+    this.balls.removeOwner(bowlerId, reassignToBowlerId);
+  }
 
   /** Favorites saved as bare pattern urls. */
   async #findPatterns(urls: string[]): Promise<Pattern[]> {

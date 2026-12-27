@@ -26,12 +26,13 @@ import { ExcelService } from 'src/app/core/services/excel/excel.service';
 import { ImportDispatcherService } from 'src/app/core/services/import/import-dispatcher.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
+import { AppFacade } from 'src/app/core/stores/app.facade';
 import { BallsStore } from 'src/app/core/stores/balls.store';
+import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
 import { GameOcrImportComponent } from '../game-ocr-import/game-ocr-import.component';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
-import { UserService } from 'src/app/core/services/user/user.service';
 import { InputCustomEvent } from '@ionic/angular/lazy';
 
 /** Pages that own their toolbar start slot and therefore get no menu. */
@@ -75,7 +76,8 @@ export class SideMenuComponent {
   private alertController = inject(AlertController);
   private menuController = inject(MenuController);
   private router = inject(Router);
-  userService = inject(UserService);
+  private appFacade = inject(AppFacade);
+  bowlersStore = inject(BowlersStore);
 
   constructor() {
     addIcons({ cameraOutline, cloudUploadOutline, cloudDownloadOutline, personCircleOutline, bowlingBallOutline, handRightOutline });
@@ -89,11 +91,19 @@ export class SideMenuComponent {
       .subscribe(() => this.updateDisabledState());
   }
 
-  changeName(event: InputCustomEvent): void {
-    const username = event.detail.value;
-    if (username) {
-      this.userService.setUsername(username);
+  /** Renames the active bowler, unless another bowler has that name (the game filter goes by name). */
+  async changeName(event: InputCustomEvent): Promise<void> {
+    const name = event.detail.value?.trim();
+    const bowler = this.bowlersStore.activeBowler();
+    if (!name || !bowler || name === bowler.name) return;
+
+    const taken = this.bowlersStore.bowlers().some((other) => other !== bowler && other.name.toLowerCase() === name.toLowerCase());
+    if (taken) {
+      event.target.value = bowler.name;
+      this.toastService.showToast(TOAST_MESSAGES.bowlerNameTaken, 'bug', true);
+      return;
     }
+    await this.appFacade.renameBowler(bowler, name);
   }
 
   async scanScoreboard(): Promise<void> {

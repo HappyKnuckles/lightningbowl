@@ -171,7 +171,7 @@ export class BallsPage implements OnInit {
     filters: this.ballFilterService.filters(),
     search: this.searchTerm(),
     sort: this.currentSortOption(),
-    arsenal: this.ballFilterService.filters().inArsenal ? this.ballsStore.arsenal() : null,
+    arsenal: this.ballFilterService.filters().inArsenal ? this.ballsStore.activeArsenal() : null,
     favoritesFirst: this.favoritesFirst(),
     online: this.isOnline(),
   }));
@@ -446,7 +446,7 @@ export class BallsPage implements OnInit {
   }
 
   isInArsenal(ball: Ball): boolean {
-    return this.ballsStore.arsenal().some((b: Ball) => b.key === ball.key);
+    return this.ballsStore.activeArsenal().some((b: Ball) => b.key === ball.key);
   }
 
   isFilterActive(): boolean {
@@ -576,7 +576,7 @@ export class BallsPage implements OnInit {
       defaultFilters: this.ballFilterService.defaultFilters,
       search: this.searchTerm(),
       sort: this.currentSortOption(),
-      arsenalIds: this.ballsStore.arsenal().map((ball) => ball.ball_id),
+      arsenalIds: this.ballsStore.activeArsenal().map((ball) => ball.ball_id),
       favorites: this.favoritesFirst() ? untracked(() => this.favoritesService.balls.keys()) : [],
       page,
       size: BALL_PAGE_SIZE,

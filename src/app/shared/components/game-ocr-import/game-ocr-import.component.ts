@@ -12,7 +12,9 @@ import { GameDataTransformerService } from 'src/app/core/services/game-transform
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { HighScoreAlertService } from 'src/app/core/services/high-score-alert/high-score-alert.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
+import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
+import { filterGamesByBowlers } from 'src/app/core/utils/bowler-utils/bowler.utils';
 import { cloneFrames, createEmptyGame, recordThrow, removeThrow } from 'src/app/core/utils/game-utils/frame.utils';
 import { isGameValid, isValidFrameScore } from 'src/app/core/utils/game-utils/game-validation.utils';
 import { parseInputValue } from 'src/app/core/utils/game-utils/score-input.utils';
@@ -43,6 +45,7 @@ export class GameOcrImportComponent {
   private utilsService = inject(UtilsService);
   private toastService = inject(ToastService);
   private gamesStore = inject(GamesStore);
+  private bowlersStore = inject(BowlersStore);
 
   constructor() {
     addIcons({ chevronBack });
@@ -119,12 +122,16 @@ export class GameOcrImportComponent {
     }
 
     try {
-      const game = this.transformGameService.transformGameData({ ...this.gameData(), date: Date.now(), isPinMode: false });
+      const bowlerId = this.bowlersStore.activeBowlerId();
+      const game = this.transformGameService.transformGameData({ ...this.gameData(), date: Date.now(), isPinMode: false, bowlerId });
 
       await this.gamesStore.saveGamesToLocalStorage([game]);
       this.analyticsService.trackGameSaved({ score: game.totalScore });
 
-      await this.highScoreAlertService.checkAndDisplayHighScoreAlerts(game, this.gamesStore.games());
+      await this.highScoreAlertService.checkAndDisplayHighScoreAlerts(
+        game,
+        filterGamesByBowlers(this.gamesStore.games(), [bowlerId], this.bowlersStore.defaultBowlerId()),
+      );
 
       this.hapticService.vibrate(ImpactStyle.Medium);
       this.toastService.showToast(TOAST_MESSAGES.gameSaveSuccess, 'add');

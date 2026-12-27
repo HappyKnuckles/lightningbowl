@@ -56,6 +56,7 @@ export const DEFAULT_GAME_FILTERS: GameFilter = {
   maxScore: 300,
   isClean: false,
   isPerfect: false,
+  bowlers: [FILTER_ALL],
   leagues: [FILTER_ALL],
   balls: [FILTER_ALL],
   patterns: [FILTER_ALL],

@@ -51,7 +51,7 @@ export class BallFilterService implements FilterSource<BallFilter> {
           favorites: [],
           search: '',
           sort: { field: BallSortField.RELEVANCE, direction: SortDirection.DESC, label: '' },
-          arsenalIds: this.ballsStore.arsenal().map((ball) => ball.ball_id),
+          arsenalIds: this.ballsStore.activeArsenal().map((ball) => ball.ball_id),
           page: 0,
           size: 1,
         });
@@ -99,7 +99,7 @@ export class BallFilterService implements FilterSource<BallFilter> {
         filters.maxRg >= (ball.core_rg ?? NaN) &&
         filters.minDiff <= (ball.core_diff ?? NaN) &&
         filters.maxDiff >= (ball.core_diff ?? NaN) &&
-        (!filters.inArsenal || this.ballsStore.arsenal().some((arsenalBall) => arsenalBall.ball_id === ball.ball_id))
+        (!filters.inArsenal || this.ballsStore.activeArsenal().some((arsenalBall) => arsenalBall.ball_id === ball.ball_id))
       );
     });
     return filteredBalls;

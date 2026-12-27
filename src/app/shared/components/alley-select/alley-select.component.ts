@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Geolocation } from '@capacitor/geolocation';
-import { ModalController, SearchbarCustomEvent } from '@ionic/angular';
+import { ModalController, SearchbarCustomEvent } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -16,7 +16,7 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronBack, heart, heartOutline, locateOutline, searchOutline } from 'ionicons/icons';
 import { Alley } from 'src/app/core/models/alley.model';

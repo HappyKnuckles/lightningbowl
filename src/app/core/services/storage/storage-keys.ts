@@ -10,4 +10,12 @@ export const StorageKeys = {
   league: (leagueName: string): string => `${STORAGE_PREFIX.league}_${leagueName}`,
   arsenal: (ballId: string | number, coreWeight: string | number): string => `${STORAGE_PREFIX.arsenal}_${ballId}_${coreWeight}`,
   searchHistory: (context: string): string => `${STORAGE_PREFIX.searchHistory}_${context}`,
+  ballCache: 'ball_cache',
+  patternCache: 'pattern_cache',
+} as const;
+
+// Single-record keys.
+export const SETTINGS_KEYS = {
+  bowlerFit: 'bowler_fit',
+  layoutPresets: 'layout_presets',
 } as const;

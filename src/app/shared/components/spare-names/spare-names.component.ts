@@ -1,6 +1,5 @@
-import { NgIf } from '@angular/common';
 import { Component, computed, signal, Signal } from '@angular/core';
-import { IonButton } from '@ionic/angular/standalone';
+import { IonButton } from '@ionic/angular';
 
 enum SpareNames {
   BigFour = 'Big Four',
@@ -16,7 +15,7 @@ enum SpareNames {
 
 @Component({
   selector: 'app-spare-names',
-  imports: [IonButton, NgIf],
+  imports: [IonButton],
   templateUrl: './spare-names.component.html',
   styleUrl: './spare-names.component.scss',
 })

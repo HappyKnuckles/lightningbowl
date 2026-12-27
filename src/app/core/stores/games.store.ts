@@ -1,8 +1,10 @@
 import { Injectable, signal } from '@angular/core';
-import { Game } from 'src/app/core/models/game.model';
+import { Game, ThrowBall } from 'src/app/core/models/game.model';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { STORAGE_PREFIX, StorageKeys } from 'src/app/core/services/storage/storage-keys';
 import { StorageRepository } from 'src/app/core/services/storage/storage.repository';
+import { Ball } from 'src/app/core/models/ball.model';
+import { getBallTracking, migrateGameBalls } from '../utils/game-utils/game-ball.utils';
 import { sortGameHistoryByDate } from '../utils/sort-utils/sort.utils';
 
 @Injectable({ providedIn: 'root' })
@@ -20,6 +22,12 @@ export class GamesStore {
     try {
       const gameHistory = await this.storageRepository.loadByPrefix<Game>(STORAGE_PREFIX.game);
       let needsUpdate = false;
+
+      // Legacy migration: support games stored before ThrowBall was introduced
+      // (where throw.ball was a plain string)
+      interface LegacyThrow {
+        ball?: string | ThrowBall;
+      }
 
       gameHistory.forEach((game) => {
         const legacyGame = game as Game & { pattern?: string };
@@ -41,9 +49,30 @@ export class GamesStore {
           game.patterns.sort();
           needsUpdate = true;
         }
-        if (game.balls && Array.isArray(game.balls) && !this.isSorted(game.balls)) {
-          game.balls.sort();
-          needsUpdate = true;
+
+        // Migrate legacy string ball data to ThrowBall objects
+        (game.frames || []).forEach((frame) => {
+          (frame.throws || []).forEach((throwData) => {
+            const rawBall = (throwData as LegacyThrow).ball;
+            if (typeof rawBall === 'string') {
+              const trimmed = rawBall.trim();
+              if (trimmed.length === 0) {
+                delete throwData.ball;
+              } else {
+                throwData.ball = { name: trimmed };
+              }
+              needsUpdate = true;
+            }
+          });
+        });
+
+        // Tag how this game recorded its balls. Games that never had a ball picked per throw
+        // stay on game-level tracking. Their throws are deliberately left empty rather than
+        // backfilled, so per-throw stats never count balls the user did not actually record.
+        // The tag is derivable from the frames, so it is set in memory only and reaches storage
+        // with the game's next save, instead of rewriting the whole history on first load.
+        if (!game.ballTracking) {
+          game.ballTracking = getBallTracking(game);
         }
       });
 
@@ -62,6 +91,28 @@ export class GamesStore {
     } finally {
       this.loadingService.setLoading(false);
     }
+  }
+
+  /**
+   * Brings every ball the loaded games store to canonical `{ name, weight }` (see `migrateGameBalls`)
+   * and saves the games that changed. Needs the arsenal and known balls, so it runs once they are loaded.
+   */
+  async migrateBallWeights(
+    arsenal: Pick<Ball, 'ball_name' | 'core_weight'>[],
+    known: Pick<Ball, 'ball_name' | 'core_weight'>[] = arsenal,
+  ): Promise<void> {
+    const migrated = this.games()
+      .map((game) => [game, migrateGameBalls(game, arsenal, known)] as const)
+      .filter(([before, after]) => before !== after)
+      .map(([, after]) => after);
+    if (migrated.length === 0) return;
+    try {
+      await Promise.all(migrated.map((game) => this.storageRepository.set(StorageKeys.game(game.gameId), game)));
+    } catch (error) {
+      console.error('Error saving migrated ball weights:', error);
+    }
+    const byId = new Map(migrated.map((game) => [game.gameId, game]));
+    this.games.update((games) => games.map((game) => byId.get(game.gameId) ?? game));
   }
 
   async saveGameToLocalStorage(gameData: Game): Promise<void> {

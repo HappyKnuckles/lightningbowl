@@ -1,7 +1,7 @@
-import { DatePipe, NgIf } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AlertController, ModalController } from '@ionic/angular';
+import { AlertController, ModalController } from '@ionic/angular/lazy';
 import {
   IonBadge,
   IonButton,
@@ -23,10 +23,11 @@ import {
   IonTitle,
   IonToggle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   calendarOutline,
+  chevronBack,
   cloudDoneOutline,
   cloudOfflineOutline,
   cloudUploadOutline,
@@ -52,7 +53,6 @@ import { CloudSyncService } from 'src/app/core/services/cloud-sync/cloud-sync.se
     IonList,
     IonToolbar,
     IonFooter,
-    NgIf,
     DatePipe,
     FormsModule,
     IonCard,
@@ -121,6 +121,7 @@ export class CloudSyncSettingsComponent {
       folderOutline,
       calendarOutline,
       warningOutline,
+      chevronBack,
     });
   }
 

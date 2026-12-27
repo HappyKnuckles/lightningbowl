@@ -4,6 +4,7 @@ import { HighlightItemStats } from 'src/app/core/models/stats.model';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { byAvg, byGameCount } from 'src/app/core/utils/sort-utils/sort.utils';
 import { accumulateItemStats, pickTop } from 'src/app/core/utils/stat-utils/stat.utils';
+import { environment } from 'src/environments/environment';
 
 @Injectable({
   providedIn: 'root',
@@ -12,11 +13,11 @@ export class PatternStatsCalculatorService {
   constructor(private patternsStore: PatternsStore) {}
 
   private _calculateAllPatternStats(gameHistory: Game[]): Record<string, HighlightItemStats> {
-    const patternImages = this.patternsStore.patternImageMap();
+    const charts = this.patternsStore.patternImageMap();
     return accumulateItemStats(
       gameHistory,
       (game) => game.patterns ?? [],
-      (patternName) => patternImages[patternName] ?? '',
+      (patternName) => (charts[patternName] ? environment.imagesUrl + charts[patternName] : ''),
     );
   }
 

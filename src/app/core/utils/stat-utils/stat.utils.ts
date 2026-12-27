@@ -1,4 +1,3 @@
-import { environment } from 'src/environments/environment';
 import { Frame, Game } from '../../models/game.model';
 import { HighlightItemStats } from '../../models/stats.model';
 
@@ -121,7 +120,6 @@ export function buildHighlights(src: {
       allItems: src.allBalls,
       sortMode: 'gameCount' as const,
       emptyMessage: 'No Games with balls saved.',
-      imageUrlBase: undefined,
       roundImage: true,
     },
     {
@@ -130,7 +128,6 @@ export function buildHighlights(src: {
       allItems: src.allBalls,
       sortMode: 'avg' as const,
       emptyMessage: 'No Games with balls saved.',
-      imageUrlBase: undefined,
       roundImage: true,
     },
     {
@@ -139,7 +136,6 @@ export function buildHighlights(src: {
       allItems: src.allPatterns,
       sortMode: 'gameCount' as const,
       emptyMessage: 'No Games with patterns saved.',
-      imageUrlBase: environment.imagesUrl,
       roundImage: false,
     },
     {
@@ -148,7 +144,6 @@ export function buildHighlights(src: {
       allItems: src.allPatterns,
       sortMode: 'avg' as const,
       emptyMessage: 'No Games with patterns saved.',
-      imageUrlBase: environment.imagesUrl,
       roundImage: false,
     },
     {
@@ -157,7 +152,6 @@ export function buildHighlights(src: {
       allItems: src.allAlleys,
       sortMode: 'gameCount' as const,
       emptyMessage: 'No Games with alleys saved.',
-      imageUrlBase: undefined,
       roundImage: false,
     },
     {
@@ -166,8 +160,19 @@ export function buildHighlights(src: {
       allItems: src.allAlleys,
       sortMode: 'avg' as const,
       emptyMessage: 'No Games with alleys saved.',
-      imageUrlBase: undefined,
       roundImage: false,
     },
   ];
+}
+
+/**
+ * Shared colour ramp for a conversion/spare rate, so the same percentage reads the same
+ * colour on the spare table, the leave cards and the ball detail deck.
+ */
+export function getRateColor(rate: number): string {
+  if (rate > 95) return '#4faeff';
+  if (rate > 75) return '#008000';
+  if (rate > 50) return '#809300';
+  if (rate > 33) return '#ffa500';
+  return '#ff0000';
 }

@@ -1,5 +1,5 @@
 import { animate, state, style, transition, trigger } from '@angular/animations';
-import { DatePipe, DecimalPipe, NgFor, NgIf } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { ModalController, RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular';
+import { RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -23,6 +23,7 @@ import {
   IonIcon,
   IonLabel,
   IonMenuButton,
+  IonModal,
   IonRefresher,
   IonSegment,
   IonSegmentButton,
@@ -33,10 +34,10 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import Chart from 'chart.js/auto';
 import { addIcons } from 'ionicons';
-import { calendarNumber, calendarNumberOutline, filterOutline } from 'ionicons/icons';
+import { calendarNumber, calendarNumberOutline, filterOutline, trendingDownOutline, trendingUpOutline } from 'ionicons/icons';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { ChartGenerationService } from 'src/app/core/services/chart/chart-generation.service';
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
@@ -47,7 +48,7 @@ import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { UtilsService } from 'src/app/core/utils/utils.service';
-import { GameFilterComponent } from 'src/app/shared/components/game-filter/game-filter.component';
+import { GenericFilterComponent } from 'src/app/shared/components/generic-filter/generic-filter.component';
 import { GenericFilterActiveComponent } from 'src/app/shared/components/generic-filter-active/generic-filter-active.component';
 import { StatDisplayComponent } from 'src/app/shared/components/stat-display/stat-display.component';
 
@@ -66,6 +67,7 @@ import {
 import { Stats } from 'src/app/core/models/stats.model';
 import { byAvg, byGameCount, sortGameHistoryByDate } from 'src/app/core/utils/sort-utils/sort.utils';
 import { buildHighlights, pickTopFromList } from 'src/app/core/utils/stat-utils/stat.utils';
+import { BallStatsComponent } from 'src/app/shared/components/ball-stats/ball-stats.component';
 import { StatHighlightItemComponent } from 'src/app/shared/components/stat-highlight-item/stat-highlight-item.component';
 import { StatPinLeaveComponent } from 'src/app/shared/components/stat-pin-leave/stat-pin-leave.component';
 import { StatSpareComponent } from 'src/app/shared/components/stat-spare/stat-spare.component';
@@ -76,7 +78,7 @@ import { BowlingRefresherComponent } from '../../shared/components/bowling-refre
   selector: 'app-stats',
   templateUrl: 'stats.page.html',
   styleUrls: ['stats.page.scss'],
-  providers: [DecimalPipe, DatePipe, ModalController],
+  providers: [DecimalPipe, DatePipe],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   animations: [
     trigger('toolbarFade', [
@@ -124,17 +126,18 @@ import { BowlingRefresherComponent } from '../../shared/components/bowling-refre
     IonSelectOption,
     IonSelect,
     IonText,
-    NgIf,
-    NgFor,
     FormsModule,
     DatePipe,
     DecimalPipe,
     StatDisplayComponent,
     StatPinLeaveComponent,
     GenericFilterActiveComponent,
+    GenericFilterComponent,
+    IonModal,
     StatSpareComponent,
     BowlingRefresherComponent,
     StatHighlightItemComponent,
+    BallStatsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -187,6 +190,10 @@ export class StatsPage implements OnInit {
   sessionMostPlayedAlleyStats = computed(() => this.statsService.calculateMostPlayedAlleyStats(this.gamesForSelectedSession()));
   sessionAllAlleyStats = computed(() => this.statsService.calculateAllAlleyStats(this.gamesForSelectedSession()));
   sessionAllLeaves = computed(() => this.statsService.calculateAllLeaves(this.gamesForSelectedSession()));
+  sessionBallStats = computed(() => this.statsService.calculateBallStats(this.gamesForSelectedSession()));
+
+  /** Ball numbers move with the filter, so the card says which games it is describing. */
+  readonly ballScopeLabel = computed(() => (this.gameFilterService.activeFilterCount() > 0 ? 'Current filter' : 'All games'));
   readonly chartGames = computed(() => sortGameHistoryByDate([...this.gameFilterService.filteredGames()], true));
 
   readonly hasGames = computed(
@@ -280,7 +287,7 @@ export class StatsPage implements OnInit {
   chartViewMode: 'week' | 'game' | 'session' | 'monthly' | 'yearly' = 'week';
   averageChartViewMode: 'session' | 'weekly' | 'monthly' | 'yearly' = 'monthly';
   selectedSegment = 'Overall';
-  segments: string[] = ['Overall', 'Throws', 'Spares', 'Pins', 'Sessions'];
+  segments: string[] = ['Overall', 'Throws', 'Spares', 'Pins', 'Balls', 'Sessions'];
 
   // ViewChild signal queries — undefined when the @if block is not rendered
   readonly scoreChart = viewChild<ElementRef>('scoreChart');
@@ -308,12 +315,11 @@ export class StatsPage implements OnInit {
     public ballsStore: BallsStore,
     public gameFilterService: GameFilterService,
     private hapticService: HapticService,
-    private modalCtrl: ModalController,
     private utilsService: UtilsService,
     private chartService: ChartGenerationService,
     private toastService: ToastService,
   ) {
-    addIcons({ filterOutline, calendarNumberOutline, calendarNumber });
+    addIcons({ filterOutline, calendarNumberOutline, calendarNumber, trendingUpOutline, trendingDownOutline });
 
     effect(() => {
       if (this.gameFilterService.filteredGames().length > 0) {
@@ -331,21 +337,6 @@ export class StatsPage implements OnInit {
     } finally {
       this.loadingService.setLoading(false);
     }
-  }
-
-  async openFilterModal(): Promise<void> {
-    // TODO Think if using it like this so highlighted dates are only that match the current filter or not
-    const modal = await this.modalCtrl.create({
-      component: GameFilterComponent,
-      componentProps: {},
-    });
-
-    await modal.present();
-    /* modal.onDidDismiss().then(() => {
-      if (this.gameFilterService.filteredGames().length > 0) {
-        this.generateCharts(true);
-      }
-    });*/
   }
 
   async handleRefresh(event: RefresherCustomEvent): Promise<void> {

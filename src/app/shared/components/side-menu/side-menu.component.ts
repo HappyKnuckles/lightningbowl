@@ -14,13 +14,12 @@ import {
   IonMenu,
   IonSelect,
   IonSelectOption,
-  IonSpinner,
   IonTitle,
   IonToolbar,
   MenuController,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { bowlingBallOutline, cameraOutline, cloudDownloadOutline, cloudUploadOutline, personCircleOutline } from 'ionicons/icons';
+import { bowlingBallOutline, cameraOutline, cloudDownloadOutline, cloudUploadOutline, handRightOutline, personCircleOutline } from 'ionicons/icons';
 import { filter } from 'rxjs/operators';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { ExcelService } from 'src/app/core/services/excel/excel.service';
@@ -33,7 +32,7 @@ import { SettingsStore } from 'src/app/core/stores/settings.store';
 import { GameOcrImportComponent } from '../game-ocr-import/game-ocr-import.component';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { UserService } from 'src/app/core/services/user/user.service';
-import { InputCustomEvent } from '@ionic/angular';
+import { InputCustomEvent } from '@ionic/angular/lazy';
 
 /** Pages that own their toolbar start slot and therefore get no menu. */
 const MENULESS_ROUTES = ['/tabs/arsenal', '/tabs/balls'];
@@ -55,7 +54,6 @@ const MENULESS_ROUTES = ['/tabs/arsenal', '/tabs/balls'];
     IonLabel,
     IonSelect,
     IonSelectOption,
-    IonSpinner,
     GameOcrImportComponent,
     LeagueSelectorComponent,
   ],
@@ -80,7 +78,7 @@ export class SideMenuComponent {
   userService = inject(UserService);
 
   constructor() {
-    addIcons({ cameraOutline, cloudUploadOutline, cloudDownloadOutline, personCircleOutline, bowlingBallOutline });
+    addIcons({ cameraOutline, cloudUploadOutline, cloudDownloadOutline, personCircleOutline, bowlingBallOutline, handRightOutline });
 
     this.updateDisabledState();
     this.router.events
@@ -162,6 +160,14 @@ export class SideMenuComponent {
 
   savePinInputMode(pinMode: string): void {
     this.settingsStore.savePinInputMode(pinMode);
+  }
+
+  saveBallTracking(tracking: string): void {
+    this.settingsStore.saveBallTracking(tracking);
+  }
+
+  saveHandedness(handedness: string): void {
+    this.settingsStore.saveHandedness(handedness);
   }
 
   private updateDisabledState(): void {

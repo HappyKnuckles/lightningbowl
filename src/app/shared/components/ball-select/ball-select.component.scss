@@ -1,3 +1,10 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+}
+
 ion-header {
   height: 59px !important;
 
@@ -23,8 +30,8 @@ ion-footer {
 }
 
 ion-content {
+  // A short arsenal still gets a dialog of a reasonable size (343px with header and footer).
   min-height: calc(343px - 44px - 59px);
-  max-height: auto;
 
   h2 {
     font-size: .875rem;

@@ -4,11 +4,14 @@ import type { SqlJsStatic } from 'sql.js';
 import { vi } from 'vitest';
 import { Ball } from 'src/app/core/models/ball.model';
 import { Frame, Throw } from 'src/app/core/models/game.model';
-import { Pattern } from 'src/app/core/models/pattern.model';
+import { Pattern, PatternSummary } from 'src/app/core/models/pattern.model';
+import { BallService } from 'src/app/core/services/ball/ball.service';
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { GameScoreCalculatorService } from 'src/app/core/services/game-score-calculator/game-score-calculator.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
+import { NetworkService } from 'src/app/core/services/network/network.service';
+import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { makeBall, makePattern } from 'src/testing/fixtures';
@@ -45,13 +48,16 @@ describe('PinpalService', () => {
   let service: PinpalService;
   let gamesStore: SpyObj<GamesStore>;
   let ballsStore: SpyObj<BallsStore>;
+  let isOffline: boolean;
+  let ballService: SpyObj<BallService>;
+  let patternService: SpyObj<PatternService>;
   let gameFilterService: SpyObj<GameFilterService>;
   let toastService: SpyObj<ToastService>;
   let scoreCalculator: SpyObj<GameScoreCalculatorService>;
   let close: ReturnType<typeof vi.fn>;
 
   const allBalls = signal<Ball[]>([]);
-  const allPatterns = signal<Partial<Pattern>[]>([]);
+  const myPatterns = signal<Partial<Pattern>[]>([]);
 
   /** A file that carries the SQLite magic string, so the byte scan finds a database. */
   function pinpalFile(leadingBytes: number[] = []): File {
@@ -107,12 +113,22 @@ describe('PinpalService', () => {
 
   beforeEach(() => {
     allBalls.set([]);
-    allPatterns.set([]);
+    myPatterns.set([]);
 
     gamesStore = createSpyObj<GamesStore>(['saveGamesToLocalStorage']);
     gamesStore.saveGamesToLocalStorage.mockResolvedValue(undefined);
 
-    ballsStore = createSpyObj<BallsStore>(['saveBallToArsenal'], { allBalls });
+    // The app's known balls; the API search finds nothing unless a test says so.
+    ballsStore = createSpyObj<BallsStore>(['saveBallToArsenal', 'knownBalls', 'arsenal']);
+    ballsStore.knownBalls.mockImplementation(() => allBalls());
+    ballsStore.arsenal.mockReturnValue([]);
+    // the bowler skips the weight question unless a test picks something
+    isOffline = false;
+    patternService = createSpyObj<PatternService>(['findPatternsPage']);
+    patternService.findPatternsPage.mockResolvedValue({ items: [], hasMore: false });
+
+    ballService = createSpyObj<BallService>(['findBallsByText']);
+    ballService.findBallsByText.mockResolvedValue([]);
     ballsStore.saveBallToArsenal.mockResolvedValue([]);
 
     gameFilterService = createSpyObj<GameFilterService>(['setDefaultFilters']);
@@ -125,7 +141,17 @@ describe('PinpalService', () => {
       providers: [
         { provide: GamesStore, useValue: gamesStore },
         { provide: BallsStore, useValue: ballsStore },
-        { provide: PatternsStore, useValue: { allPatterns } },
+        { provide: BallService, useValue: ballService },
+        {
+          provide: NetworkService,
+          useValue: {
+            get isOffline() {
+              return isOffline;
+            },
+          },
+        },
+        { provide: PatternsStore, useValue: { myPatterns } },
+        { provide: PatternService, useValue: patternService },
         { provide: GameFilterService, useValue: gameFilterService },
         { provide: ToastService, useValue: toastService },
         { provide: GameScoreCalculatorService, useValue: scoreCalculator },
@@ -215,17 +241,111 @@ describe('PinpalService', () => {
       await expect(service.importFromFile(pinpalFile())).resolves.toBe(0);
     });
 
+    it('searches the ball API for imported names it does not know', async () => {
+      const ball = makeBall({ ball_id: 'b9', ball_name: 'Black Widow 3.0', core_weight: '15' });
+      ballService.findBallsByText.mockResolvedValue([ball]);
+      stubDatabase([{ pk: 1, ballName: 'Black Widow 3.0' }], { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) });
+
+      await service.importFromFile(pinpalFile());
+
+      expect(ballService.findBallsByText).toHaveBeenCalledWith('Black Widow 3.0', undefined, 10);
+      expect(ballsStore.saveBallToArsenal).toHaveBeenCalledWith(ball);
+    });
+
+    it("takes the arsenal's weight for a ball (the heaviest when it holds several)", async () => {
+      const light = makeBall({ ball_id: 'b9', ball_name: 'Black Widow 3.0', core_weight: '12' });
+      const middle = makeBall({ ball_id: 'b9', ball_name: 'Black Widow 3.0', core_weight: '14' });
+      ballService.findBallsByText.mockResolvedValue([light, middle]);
+      ballsStore.arsenal.mockReturnValue([light, middle]);
+      stubDatabase([{ pk: 1, ballName: 'Black Widow 3.0' }], { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) });
+
+      await service.importFromFile(pinpalFile());
+
+      expect(savedGames()[0].balls).toEqual([{ name: 'Black Widow 3.0', weight: '14' }]);
+      expect(ballsStore.saveBallToArsenal).not.toHaveBeenCalled();
+    });
+
+    it('takes 15 lbs for a ball the arsenal lacks, and adds that weight', async () => {
+      const light = makeBall({ ball_id: 'b9', ball_name: 'Black Widow 3.0', core_weight: '12' });
+      const heavy = makeBall({ ball_id: 'b9', ball_name: 'Black Widow 3.0', core_weight: '15' });
+      ballService.findBallsByText.mockResolvedValue([light, heavy]);
+      stubDatabase([{ pk: 1, ballName: 'Black Widow 3.0' }], { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) });
+
+      await service.importFromFile(pinpalFile());
+
+      expect(savedGames()[0].balls).toEqual([{ name: 'Black Widow 3.0', weight: '15' }]);
+      expect(ballsStore.saveBallToArsenal).toHaveBeenCalledExactlyOnceWith(heavy);
+    });
+
+    it('does not search offline, nor for names the app already knows', async () => {
+      allBalls.set([makeBall({ ball_id: 'b1', ball_name: 'Phaze II', core_weight: '15' })]);
+      stubDatabase(
+        [
+          { pk: 1, ballName: 'Phaze II' },
+          { pk: 2, ballName: 'Mystery Ball' },
+        ],
+        { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }), 2: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) },
+      );
+
+      isOffline = true;
+      await service.importFromFile(pinpalFile());
+      expect(ballService.findBallsByText).not.toHaveBeenCalled();
+
+      isOffline = false;
+      await service.importFromFile(pinpalFile());
+      expect(ballService.findBallsByText.mock.calls.map(([name]) => name)).toEqual(['Mystery Ball']);
+    });
+
+    it('runs at most four ball searches at a time', async () => {
+      let running = 0;
+      let most = 0;
+      ballService.findBallsByText.mockImplementation(async () => {
+        running++;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running--;
+        return [];
+      });
+      const rows = Array.from({ length: 10 }, (_, i) => ({ pk: i + 1, ballName: `Ball ${i}` }));
+      stubDatabase(rows, Object.fromEntries(rows.map((row) => [row.pk, frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } })])));
+
+      await service.importFromFile(pinpalFile());
+
+      expect(ballService.findBallsByText).toHaveBeenCalledTimes(10);
+      expect(most).toBe(4);
+    });
+
     it('matches balls and patterns against what the app knows and adds the ball to the arsenal', async () => {
       const ball = makeBall({ ball_id: 'b1', ball_name: 'Phaze II', core_weight: '15' });
       allBalls.set([ball]);
-      allPatterns.set([makePattern({ title: 'Shark 48' })]);
+      myPatterns.set([makePattern({ title: 'Shark 48' })]);
       stubDatabase([{ pk: 1, ballName: 'phaze ii', patternName: 'shark' }], { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) });
 
       await service.importFromFile(pinpalFile());
 
-      expect(savedGames()[0].balls).toEqual(['Phaze II']);
+      expect(savedGames()[0].balls).toEqual([{ name: 'Phaze II', weight: '15' }]);
       expect(savedGames()[0].patterns).toEqual(['Shark 48']);
       expect(ballsStore.saveBallToArsenal).toHaveBeenCalledWith(ball);
+    });
+
+    it('matches a pattern the bowler never played against the API search', async () => {
+      patternService.findPatternsPage.mockResolvedValue({ items: [makePattern({ title: 'Shark 48' }) as PatternSummary], hasMore: false });
+      stubDatabase([{ pk: 1, patternName: 'shark' }], { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) });
+
+      await service.importFromFile(pinpalFile());
+
+      expect(patternService.findPatternsPage).toHaveBeenCalledWith('shark', 0);
+      expect(savedGames()[0].patterns).toEqual(['Shark 48']);
+    });
+
+    it("doesn't search the API for a pattern the bowler already has", async () => {
+      myPatterns.set([makePattern({ title: 'Shark' })]);
+      stubDatabase([{ pk: 1, patternName: 'shark' }], { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) });
+
+      await service.importFromFile(pinpalFile());
+
+      expect(patternService.findPatternsPage).not.toHaveBeenCalled();
+      expect(savedGames()[0].patterns).toEqual(['Shark']);
     });
 
     it('keeps an unknown ball name and leaves the arsenal alone', async () => {
@@ -233,12 +353,13 @@ describe('PinpalService', () => {
 
       await service.importFromFile(pinpalFile());
 
-      expect(savedGames()[0].balls).toEqual(['Mystery Ball']);
+      expect(savedGames()[0].balls).toEqual([{ name: 'Mystery Ball', weight: '15' }]);
       expect(ballsStore.saveBallToArsenal).not.toHaveBeenCalled();
     });
 
     it('warns when a matched ball cannot be added to the arsenal', async () => {
-      allBalls.set([makeBall({ ball_name: 'Phaze II' })]);
+      const ball = makeBall({ ball_name: 'Phaze II', core_weight: '15' });
+      allBalls.set([ball]);
       ballsStore.saveBallToArsenal.mockRejectedValue(new Error('quota'));
       stubDatabase([{ pk: 1, ballName: 'Phaze II' }], { 1: frameRows({ 0: { frameNum: 0, pins: SEVEN_THEN_SPARE_MASK } }) });
 

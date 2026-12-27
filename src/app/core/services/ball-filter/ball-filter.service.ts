@@ -1,6 +1,6 @@
 import { computed, Injectable, Signal, signal } from '@angular/core';
 import { Ball } from 'src/app/core/models/ball.model';
-import { BallFilter, CoreType, CoverstockType, FilterSource, Market } from 'src/app/core/models/filter.model';
+import { BallFilter, CoreType, FilterSource, Market } from 'src/app/core/models/filter.model';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { BallSortField, SortDirection } from 'src/app/core/models/sort.model';
 import { BALL_FILTER_CONFIGS } from 'src/app/core/configs/filter/ball-filter.config';
@@ -90,7 +90,7 @@ export class BallFilterService implements FilterSource<BallFilter> {
         (filters.brands.length === 0 || filters.brands.includes(ball.brand_name ?? '')) &&
         (filters.cores.length === 0 || filters.cores.includes(ball.core_name ?? '')) &&
         (filters.coverstocks.length === 0 || filters.coverstocks.includes(ball.coverstock_name ?? '')) &&
-        (filters.coverstockTypes.length === 0 || filters.coverstockTypes.includes(ball.coverstock_type as CoverstockType)) &&
+        (filters.coverstockTypes.length === 0 || filters.coverstockTypes.includes(ball.coverstock_type ?? '')) &&
         (filters.market === Market.ALL || filters.market === ball.us_int) &&
         (filters.coreType === CoreType.ALL || filters.coreType === ball.core_type) &&
         (!filters.availability || ball.availability === 'Available') &&

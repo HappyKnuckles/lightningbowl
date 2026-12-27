@@ -1,9 +1,14 @@
-import { inject } from '@angular/core';
+import { computed, inject, Signal } from '@angular/core';
 import { BallService } from 'src/app/core/services/ball/ball.service';
-import { BallFilter, CoreType, CoverstockType, FilterConfig, FilterOption, Market } from '../../models/filter.model';
+import { BallFilter, CoreType, FilterConfig, FilterOption, Market } from '../../models/filter.model';
 import { createBrandTypeaheadConfig, createCoreTypeaheadConfig, createCoverstockTypeaheadConfig } from '../typeahead/ball.config';
 
 const options = (values: readonly string[]): FilterOption[] => values.map((value) => ({ label: value, value }));
+
+const coverstockTypeOptions = (): Signal<FilterOption[]> => {
+  const ballService = inject(BallService);
+  return computed(() => options(ballService.coverstockTypes()));
+};
 
 /** The ball filter: modal rows and active-filter chips, in this order. */
 export const BALL_FILTER_CONFIGS: FilterConfig<BallFilter>[] = [
@@ -24,7 +29,7 @@ export const BALL_FILTER_CONFIGS: FilterConfig<BallFilter>[] = [
     label: 'Coverstock Types',
     inputLabel: 'Coverstock types',
     type: 'array',
-    input: { kind: 'select', multiple: true, options: options(Object.values(CoverstockType)) },
+    input: { kind: 'select', multiple: true, options: coverstockTypeOptions },
   },
   {
     key: 'cores',

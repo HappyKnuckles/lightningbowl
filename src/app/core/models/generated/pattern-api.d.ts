@@ -47,7 +47,19 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: components["requestBodies"]["Body"];
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description If true, generates and uploads but DOES NOT update the DB.
+                         * @default false
+                         */
+                        dry_run?: boolean;
+                        /** @description Limit patterns processed (for testing). */
+                        limit?: number;
+                    };
+                };
+            };
             responses: {
                 /** @description Success */
                 200: {
@@ -106,7 +118,19 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: components["requestBodies"]["Body"];
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description If true, generates and uploads but DOES NOT update the DB.
+                         * @default false
+                         */
+                        dry_run?: boolean;
+                        /** @description Limit patterns processed (for testing). */
+                        limit?: number;
+                    };
+                };
+            };
             responses: {
                 /** @description Success */
                 200: {
@@ -292,10 +316,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: never;
-                header: {
-                    /** @description Authorization secret for triggering the scraper. */
-                    Authorization: string;
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -747,26 +768,7 @@ export interface components {
     };
     responses: never;
     parameters: never;
-    requestBodies: {
-        PatternInput: {
-            content: {
-                "application/json": components["schemas"]["PatternInput"];
-            };
-        };
-        Body: {
-            content: {
-                "application/json": {
-                    /**
-                     * @description If true, generates and uploads but DOES NOT update the DB.
-                     * @default false
-                     */
-                    dry_run?: boolean;
-                    /** @description Limit patterns processed (for testing). */
-                    limit?: number;
-                };
-            };
-        };
-    };
+    requestBodies: never;
     headers: never;
     pathItems: never;
 }
@@ -779,7 +781,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["PatternInput"];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatternInput"];
+            };
+        };
         responses: {
             /** @description Pattern added. */
             201: {
@@ -950,7 +956,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["PatternInput"];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatternInput"];
+            };
+        };
         responses: {
             /** @description The calculated pattern. */
             200: {
@@ -1211,7 +1221,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["PatternInput"];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatternInput"];
+            };
+        };
         responses: {
             /** @description The calculated pattern. */
             200: {
@@ -1315,7 +1329,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["PatternInput"];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatternInput"];
+            };
+        };
         responses: {
             /** @description The new pattern, with its oil rows. */
             201: {

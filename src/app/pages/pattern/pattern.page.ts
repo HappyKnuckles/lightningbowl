@@ -141,7 +141,7 @@ export class PatternPage implements OnInit {
 
   // Online: search, sort and paging run on the pattern API.
   private readonly serverHasMore = signal(false);
-  private nextPage = 1;
+  private nextPage = 0;
   /** Bumped on every new query so responses to outdated queries are dropped. */
   private queryVersion = 0;
   /** The query of the list on screen (without the page): more pages are loaded for it, not for a newer query. */
@@ -260,12 +260,12 @@ export class PatternPage implements OnInit {
     const query = this.listQueryNow();
     this.firstPageLoading = true;
     try {
-      const response = await this.patternService.searchPatterns({ ...query, page: 1 });
+      const response = await this.patternService.searchPatterns({ ...query, page: 0 });
       if (version !== this.queryVersion) return;
-      this.patterns.set(response.patterns);
+      this.patterns.set(response.content);
       this.listQuery = query;
-      this.nextPage = 2;
-      this.serverHasMore.set(response.patterns.length < response.total);
+      this.nextPage = 1;
+      this.serverHasMore.set(response.page.number + 1 < response.page.totalPages);
     } catch (error) {
       if (version !== this.queryVersion) return;
       console.error('Error fetching patterns:', error);
@@ -291,9 +291,9 @@ export class PatternPage implements OnInit {
     try {
       const response = await this.patternService.searchPatterns({ ...this.listQuery, page });
       if (version !== this.queryVersion) return;
-      this.patterns.update((patterns) => [...patterns, ...response.patterns]);
+      this.patterns.update((patterns) => [...patterns, ...response.content]);
       this.nextPage = page + 1;
-      this.serverHasMore.set(response.patterns.length > 0 && this.patterns().length < response.total);
+      this.serverHasMore.set(response.page.number + 1 < response.page.totalPages);
     } catch (error) {
       console.error('Error fetching patterns:', error);
       this.toastService.showToast(TOAST_MESSAGES.patternLoadError, 'bug', true);
@@ -347,7 +347,7 @@ export class PatternPage implements OnInit {
       search: this.searchTerm(),
       sortField: field,
       sortDirection: direction,
-      favorites: this.favoritesFirst() ? [...untracked(() => this.favoritesService.favoritePatterns()).keys()] : [],
+      favorites: this.favoritesFirst() ? untracked(() => this.favoritesService.patterns.keys()) : [],
     };
   }
 
@@ -396,7 +396,7 @@ export class PatternPage implements OnInit {
 
   toggleFavorite(event: Event, pattern: PatternSummary): void {
     event.stopPropagation();
-    const isFavorited = this.favoritesService.toggleFavorite(pattern);
+    const isFavorited = this.favoritesService.patterns.toggle(pattern);
 
     if (isFavorited) {
       this.toastService.showToast(`Added ${pattern.title} to favorites`, 'heart');

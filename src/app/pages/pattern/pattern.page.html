@@ -119,7 +119,7 @@
               <span>{{ pattern.title }}</span>
               <ion-button fill="clear" size="default" (click)="toggleFavorite($event, pattern)" style="margin: 0; height: auto; min-height: auto">
                 <ion-icon
-                  [name]="favoritesService.isFavorite(pattern.id) ? 'heart' : 'heart-outline'"
+                  [name]="favoritesService.patterns.has(pattern) ? 'heart' : 'heart-outline'"
                   slot="icon-only"
                   style="color: var(--ion-color-primary); font-size: 24px">
                 </ion-icon>

@@ -1,3 +1,4 @@
+import { Ball } from 'src/app/core/models/ball.model';
 import { Game } from 'src/app/core/models/game.model';
 import { getThrowBallKey } from './game-ball.utils';
 
@@ -46,6 +47,11 @@ export function rankByUsage<T>(items: readonly T[], usage: Map<string, UsageStat
     }
     return (usageB?.lastUsed ?? 0) - (usageA?.lastUsed ?? 0);
   });
+}
+
+/** The arsenal sorted by how often each ball was thrown, most used first. */
+export function rankArsenalByUsage(arsenal: readonly Ball[], games: readonly Game[]): Ball[] {
+  return rankByUsage(arsenal, countBallUsage(games), (ball) => getThrowBallKey({ name: ball.ball_name, weight: ball.core_weight }));
 }
 
 function bump(usage: Map<string, UsageStats>, key: string, date: number): void {

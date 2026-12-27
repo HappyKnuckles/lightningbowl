@@ -72,6 +72,30 @@ describe('GenericFilterComponent', () => {
     expect(element.querySelector('.custom-field')).not.toBeNull();
   });
 
+  it('sums up a typeahead row: "All" for no restriction, "None" for the none value', () => {
+    const leagueRow = (leagues: string[]) => {
+      source.filters.set({ ...defaults, leagues });
+      const field = component.fields()[0];
+      return field.kind === 'typeahead' ? field.summary : undefined;
+    };
+    const items = signal([{ name: 'A', value: 'A' }]);
+    const config = { title: 'Leagues', identifierKey: 'value', valueKey: 'value', displayFields: [], searchKeys: [], searchMode: 'local' } as never;
+    fixture.componentRef.setInput('configs', [
+      {
+        key: 'leagues',
+        label: 'Leagues',
+        type: 'array',
+        input: { kind: 'typeahead', items: () => items, config: () => config, emptyValue: ['all'] },
+      },
+    ] satisfies FilterConfig<TestFilter>[]);
+
+    expect(leagueRow(['all'])).toBe('All');
+    expect(leagueRow(['', 'A'])).toBe('None, A');
+
+    component.updateFilter('leagues', []);
+    expect(component.draft().leagues).toEqual(['all']);
+  });
+
   it('writes edits to the draft, replacing an empty selection, and leaves the source alone', () => {
     component.updateFilter('onlyClean', true);
     component.updateFilter('leagues', []);

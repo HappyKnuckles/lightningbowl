@@ -157,12 +157,7 @@
     The details live in a sheet. keepContentsMounted keeps the league selector around while
     it's closed too: New Game keeps them in step across a series.
   -->
-  <ion-modal
-    class="details-modal"
-    #detailsModal
-    [keepContentsMounted]="true"
-    [initialBreakpoint]="1"
-    [breakpoints]="[0, 1]">
+  <ion-modal class="details-modal" #detailsModal [keepContentsMounted]="true" [initialBreakpoint]="1" [breakpoints]="[0, 1]">
     <ng-template>
       <div class="details-sheet">
         <ion-toolbar>
@@ -194,9 +189,14 @@
                 <ion-label>Balls</ion-label>
                 <span class="ion-text-right">{{ ballsText() || "None" }}</span>
               </ion-item>
-              <ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal class="ball-modal">
+              <ion-modal #modal [presentingElement]="presentingElement">
                 <ng-template>
-                  <app-ball-select (ballSelect)="onBallSelect($event, modal)" [selectedBalls]="currentGame().balls || []"></app-ball-select>
+                  <app-generic-typeahead
+                    [items]="ballPicker().items"
+                    [config]="arsenalTypeaheadConfig"
+                    [prevSelectedItems]="ballPicker().selected"
+                    (selectedObjectsChange)="onArsenalBallsPicked($event, modal)">
+                  </app-generic-typeahead>
                 </ng-template>
               </ion-modal>
             } @else {

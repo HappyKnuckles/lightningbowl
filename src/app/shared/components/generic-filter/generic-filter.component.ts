@@ -36,6 +36,7 @@ import { ModalController } from '@ionic/angular/lazy';
 import { addIcons } from 'ionicons';
 import { chevronExpandOutline } from 'ionicons/icons';
 import { debounceTime, from, switchMap } from 'rxjs';
+import { FILTER_ALL, FILTER_NONE } from 'src/app/core/constants/app.constants';
 import { FilterConfig, FilterDraft, FilterKey, FilterOption, FilterSource, FilterValue } from 'src/app/core/models/filter.model';
 import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
@@ -46,6 +47,12 @@ interface RangeEnd {
   key: string;
   placeholder: string;
   value: FilterValue;
+}
+
+/** A typeahead row's selection as text; "all" and an empty list are no restriction, the "none" value reads "None". */
+function typeaheadSummary(selected: string[]): string {
+  if (selected.length === 0 || selected.includes(FILTER_ALL)) return 'All';
+  return selected.map((value) => (value === FILTER_NONE ? 'None' : value)).join(', ');
 }
 
 /** One row of the modal, with everything the template shows already worked out. */
@@ -196,7 +203,7 @@ export class GenericFilterComponent<F extends object> implements FilterDraft<F>,
               items: resolved[index].items?.() ?? [],
               config: resolved[index].config!,
               selected,
-              summary: selected.length ? selected.join(', ') : 'All',
+              summary: typeaheadSummary(selected),
             },
           ];
         }
@@ -237,7 +244,8 @@ export class GenericFilterComponent<F extends object> implements FilterDraft<F>,
 
   updateFilter(key: string, value: FilterValue): void {
     const config = this.configs().find((entry) => entry.type !== 'range' && entry.key === key);
-    const emptyValue = config?.input?.kind === 'select' ? config.input.emptyValue : undefined;
+    const input = config?.input;
+    const emptyValue = input?.kind === 'select' || input?.kind === 'typeahead' ? input.emptyValue : undefined;
     const normalized = emptyValue !== undefined && Array.isArray(value) && value.length === 0 ? emptyValue : value;
     this.draft.update((filters) => ({ ...filters, [key as FilterKey<F>]: normalized }));
   }

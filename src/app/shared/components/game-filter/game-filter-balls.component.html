@@ -8,8 +8,12 @@
   <ion-label>Balls</ion-label>
   <span class="ion-text-right">{{ summary() }}</span>
 </ion-item>
-<ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal trigger="ball-filter" class="ball-modal">
+<ion-modal trigger="ball-filter" [presentingElement]="presentingElement">
   <ng-template>
-    <app-ball-select [selectedBalls]="selectedBalls()" (ballSelect)="select($event); modal.dismiss()"></app-ball-select>
+    <app-generic-typeahead
+      [items]="picker().items"
+      [config]="typeaheadConfig"
+      [prevSelectedItems]="picker().selected"
+      (selectedObjectsChange)="select($event)"></app-generic-typeahead>
   </ng-template>
 </ion-modal>

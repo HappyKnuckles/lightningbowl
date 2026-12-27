@@ -68,14 +68,13 @@ import { LongPressDirective } from 'src/app/core/directives/long-press/long-pres
 import { Ball } from 'src/app/core/models/ball.model';
 import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
 import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
-import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
-import { BallSelectComponent } from '../ball-select/ball-select.component';
 import { GameReadonlyComponent } from '../game-readonly/game-readonly.component';
 import { GameComponent } from '../game/game.component';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
 import { GameCardTemplateDirective } from './game-card-template.directive';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
+import { rankArsenalByUsage } from 'src/app/core/utils/game-utils/usage.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
@@ -164,7 +163,6 @@ const ROW_BALL_THUMBS = 3;
     GameComponent,
     GameReadonlyComponent,
     GenericTypeaheadComponent,
-    BallSelectComponent,
     LeagueSelectorComponent,
   ],
 })
@@ -207,7 +205,7 @@ export class GameListComponent implements OnInit {
   sortedGames = computed(() => [...this.games()].sort((a, b) => b.date - a.date));
   /** The ball typeahead's list and selection per game id. */
   ballPickers = computed(() => {
-    const arsenal = this.ballsStore.arsenal();
+    const arsenal = rankArsenalByUsage(this.ballsStore.arsenal(), this.gamesStore.games());
     const known = this.ballsStore.knownBalls();
     return Object.fromEntries(this.games().map((game) => [game.gameId, ballPickerFor(game.balls, arsenal, known)]));
   });
@@ -363,10 +361,8 @@ export class GameListComponent implements OnInit {
   // Config
   patternTypeaheadConfig: TypeaheadConfig<Partial<Pattern>> = this.typeaheadConfigService.partialPattern;
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
+  arsenalTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.arsenalBall;
   ballPlaceholder = BALL_PLACEHOLDER_IMAGE;
-
-  enterAnimation = alertEnterAnimation;
-  leaveAnimation = alertLeaveAnimation;
 
   constructor() {
     addIcons({
@@ -598,6 +594,14 @@ export class GameListComponent implements OnInit {
       modal,
     );
     if (applied) this.saveBallToArsenal(selected);
+  }
+
+  onArsenalBallsPicked(selected: Ball[], game: Game, modal: IonModal): Promise<boolean> {
+    return this.onBallSelect(
+      selected.map((b) => ({ name: b.ball_name, weight: b.core_weight })),
+      game,
+      modal,
+    );
   }
 
   async onBallSelect(selectedBalls: ThrowBall[], game: Game, modal: IonModal): Promise<boolean> {

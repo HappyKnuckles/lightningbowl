@@ -56,9 +56,8 @@ import {
   getThrowBallKey,
   resolveBallTracking,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { rankArsenalByUsage } from 'src/app/core/utils/game-utils/usage.utils';
 import { createEmptyGame, getThrowValue } from 'src/app/core/utils/game-utils/frame.utils';
-import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
-import { BallSelectComponent } from '../ball-select/ball-select.component';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { PinDeckComponent } from '../pin-deck/pin-deck.component';
@@ -111,7 +110,6 @@ interface FrameView {
     IonModal,
     GenericTypeaheadComponent,
     IonLabel,
-    BallSelectComponent,
     PinInputComponent,
     PinDeckComponent,
     IonToolbar,
@@ -281,7 +279,9 @@ export class GameComponent implements OnInit {
   });
   patternsText = computed(() => (this.currentGame().patterns ?? []).join(', '));
   /** The ball typeahead's list and selection for this game. */
-  ballPicker = computed(() => ballPickerFor(this.currentGame().balls, this.ballsStore.arsenal(), this.ballsStore.knownBalls()));
+  ballPicker = computed(() =>
+    ballPickerFor(this.currentGame().balls, rankArsenalByUsage(this.ballsStore.arsenal(), this.gamesStore.games()), this.ballsStore.knownBalls()),
+  );
 
   /** Ball for the throw the pin input is currently on. */
   currentThrowBall = computed<ThrowBall | undefined>(() =>
@@ -309,12 +309,11 @@ export class GameComponent implements OnInit {
   });
 
   // --- Local UI State ---
-  enterAnimation = alertEnterAnimation;
-  leaveAnimation = alertLeaveAnimation;
   ballPlaceholder = BALL_PLACEHOLDER_IMAGE;
   presentingElement!: HTMLElement | null;
   patternTypeaheadConfig: TypeaheadConfig<Partial<Pattern>> = this.typeaheadConfigService.partialPattern;
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
+  arsenalTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.arsenalBall;
 
   private keyboardToolbar = inject(KeyboardToolbarService);
   readonly toolbarState = this.keyboardToolbar.state;
@@ -433,6 +432,12 @@ export class GameComponent implements OnInit {
   }
   onPatternChanged(patterns: string[]) {
     this.patternChanged.emit(patterns.length > 2 ? patterns.slice(-2) : patterns);
+  }
+  onArsenalBallsPicked(selected: Ball[], modal: IonModal): Promise<void> {
+    return this.onBallSelect(
+      selected.map((ball) => ({ name: ball.ball_name, weight: ball.core_weight })),
+      modal,
+    );
   }
   async onBallSelect(selectedBalls: ThrowBall[], modal: IonModal) {
     modal.dismiss();

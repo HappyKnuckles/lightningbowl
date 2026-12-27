@@ -18,7 +18,7 @@ import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { ThrowBall } from 'src/app/core/models/game.model';
 import { sameGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
-import { countBallUsage, rankByUsage } from 'src/app/core/utils/game-utils/usage.utils';
+import { rankArsenalByUsage } from 'src/app/core/utils/game-utils/usage.utils';
 
 @Component({
   selector: 'app-ball-select',
@@ -50,10 +50,7 @@ export class BallSelectComponent implements OnInit {
   ballSelect = output<ThrowBall[]>();
 
   /** Arsenal sorted by how often each ball was thrown, most used first. */
-  rankedArsenal = computed(() => {
-    const usage = countBallUsage(this.#gamesStore.games());
-    return rankByUsage(this.ballsStore.arsenal(), usage, (ball) => ball.ball_name + ball.core_weight);
-  });
+  rankedArsenal = computed(() => rankArsenalByUsage(this.ballsStore.arsenal(), this.#gamesStore.games()));
 
   #tempSelectedBalls = signal<ThrowBall[]>([]);
 

@@ -237,8 +237,9 @@ test.describe('add game — details', () => {
     const checkboxes = picker.locator('ion-item ion-checkbox');
     await checkboxes.first().waitFor({ state: 'visible' });
     for (let i = 0; i < 5; i++) await checkboxes.nth(i).click();
-    await picker.locator('ion-button', { hasText: 'OK' }).click();
-    await settle(app.page, 400);
+    await picker.locator('ion-button', { hasText: 'Save' }).click();
+    // Escape goes to the topmost modal, so wait until the picker has animated out.
+    await expect(app.page.locator('ion-modal.show-modal')).toHaveCount(1);
     await app.page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
 

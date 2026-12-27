@@ -82,9 +82,9 @@ export type FilterInput =
       placeholder?: string;
       emptyValue?: FilterValue;
     }
-  /** A row that opens the generic typeahead in a modal, for long lists. */
+  /** A row that opens the generic typeahead in a modal, for long lists; `emptyValue` works as for a select. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any item type; the typeahead only hands back keys
-  | { kind: 'typeahead'; items: () => Signal<unknown[]>; config: () => TypeaheadConfig<any> }
+  | { kind: 'typeahead'; items: () => Signal<unknown[]>; config: () => TypeaheadConfig<any>; emptyValue?: FilterValue }
   /** Two number inputs for a range; clearing one goes back to its default. */
   | { kind: 'range'; inputmode?: 'decimal' | 'numeric'; maxlength?: number }
   /** A field too special for config; the component edits the filter service itself. */

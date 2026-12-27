@@ -1,6 +1,7 @@
 import { Ball, Brand, Core, Coverstock } from 'src/app/core/models/ball.model';
 import { TypeaheadConfig } from '../../models/typeahead-config.model';
 import { ballImageUrl } from '../../utils/ball-utils/ball-image.utils';
+import { formatThrowBall } from '../../utils/game-utils/game-ball.utils';
 
 export function createBrandTypeaheadConfig(): TypeaheadConfig<Brand> {
   return {
@@ -56,6 +57,31 @@ export function createCoverstockTypeaheadConfig(): TypeaheadConfig<Coverstock> {
     identifierKey: 'id',
     valueKey: 'coverstock_name',
     searchMode: 'local',
+  };
+}
+
+/** Picks from the arsenal, each ball as "Phaze 15lbs", so two weights of one ball can be told apart. */
+export function createArsenalBallTypeaheadConfig(): TypeaheadConfig<Ball> {
+  return {
+    title: 'Balls',
+    searchPlaceholder: 'Search for a ball',
+    loadingText: 'Loading more balls...',
+    noDataText: 'No balls found!',
+    displayFields: [
+      { key: 'brand_name', isSecondary: true },
+      { key: 'ball_name', isPrimary: true },
+    ],
+    searchKeys: [
+      { name: 'ball_name', weight: 1 },
+      { name: 'brand_name', weight: 0.7 },
+    ],
+    identifierKey: 'key',
+    valueKey: 'key',
+    searchMode: 'local',
+    showImages: true,
+    imageUrlGenerator: (ball: Ball) => ballImageUrl(ball),
+    customDisplayFormatter: (ball: Ball, fieldKey: string) =>
+      fieldKey === 'ball_name' ? formatThrowBall({ name: ball.ball_name, weight: ball.core_weight }) : (ball.brand_name ?? ''),
   };
 }
 

@@ -232,14 +232,14 @@
                   <span class="ion-text-right">{{ balls.text }}</span>
                 </ion-item>
                 @if (ballsStore.arsenal().length > 0) {
-                  <ion-modal
-                    #modal
-                    class="ball-modal"
-                    [enterAnimation]="enterAnimation"
-                    [leaveAnimation]="leaveAnimation"
-                    trigger="ball-selector-{{ game.gameId }}">
+                  <ion-modal #modal [presentingElement]="presentingElement" trigger="ball-selector-{{ game.gameId }}">
                     <ng-template>
-                      <app-ball-select [selectedBalls]="game.balls || []" (ballSelect)="onBallSelect($event, game, modal)"></app-ball-select>
+                      <app-generic-typeahead
+                        [config]="arsenalTypeaheadConfig"
+                        [items]="ballPickers()[game.gameId].items"
+                        [prevSelectedItems]="ballPickers()[game.gameId].selected"
+                        (selectedObjectsChange)="onArsenalBallsPicked($event, game, modal)">
+                      </app-generic-typeahead>
                     </ng-template>
                   </ion-modal>
                 } @else {

@@ -130,6 +130,33 @@ export function countThrowBalls(frames: Frame[]): number {
   return frames.reduce((count, frame) => count + (frame.throws ?? []).filter((t) => t.ball?.name).length, 0);
 }
 
+/** How many recorded throws each ball (by `getThrowBallKey`) was thrown on. */
+export function countThrowsByBall(frames: Frame[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const frame of frames) {
+    for (const t of frame.throws ?? []) {
+      if (!t.ball?.name) continue;
+      const key = getThrowBallKey(t.ball);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/** "IQ Tour 15lbs · 34 throws" per ball, most used first. Balls that `labelOf` names the same count as one. */
+export function throwBallSummary(frames: Frame[], labelOf: (ball: ThrowBall) => string = formatThrowBall): string {
+  const counts = countThrowsByBall(frames);
+  const throwsByLabel = new Map<string, number>();
+  for (const ball of getThrowBalls(frames)) {
+    const label = labelOf(ball);
+    throwsByLabel.set(label, (throwsByLabel.get(label) ?? 0) + (counts.get(getThrowBallKey(ball)) ?? 0));
+  }
+  return [...throwsByLabel.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([label, throws]) => `${label} · ${throws} throws`)
+    .join('\n');
+}
+
 /**
  * All unique ball keys of a game, read from wherever its tracking mode keeps them: the throws in
  * `throw` tracking, `game.balls` in `game` tracking. Throws can still carry balls on a game that

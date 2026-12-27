@@ -50,28 +50,6 @@ export class AppFacade {
     return this.#initPromise;
   }
 
-  private async runInit(): Promise<void> {
-    try {
-      await this.storageRepository.create();
-
-      if (navigator.storage && navigator.storage.persist) {
-        const isPersisted = await navigator.storage.persisted();
-        if (!isPersisted) {
-          const requested = await navigator.storage.persist();
-          if (!requested) {
-            console.warn('Persistent storage request was denied or not granted.');
-          }
-        }
-      } else {
-        console.warn('Persistent Storage API is not supported by this browser.');
-      }
-
-      await this.loadInitialData();
-    } catch (error) {
-      console.error('Error during AppFacade init:', error);
-    }
-  }
-
   async loadInitialData(): Promise<void> {
     try {
       this.settingsStore.loadPinInputMode();
@@ -89,6 +67,7 @@ export class AppFacade {
         this.ballService.getBrands(),
         this.ballService.getCores(),
         this.ballService.getCoverstocks(),
+        this.ballService.getCoverstockTypes(),
       ]);
       // Make the balls named in games available offline (fetches only unknown names).
       // Then migrate again, so games take the catalog spelling of balls resolved just now.
@@ -145,6 +124,28 @@ export class AppFacade {
     } catch (error) {
       console.error('Error deleting all data:', error);
       throw error;
+    }
+  }
+
+  private async runInit(): Promise<void> {
+    try {
+      await this.storageRepository.create();
+
+      if (navigator.storage && navigator.storage.persist) {
+        const isPersisted = await navigator.storage.persisted();
+        if (!isPersisted) {
+          const requested = await navigator.storage.persist();
+          if (!requested) {
+            console.warn('Persistent storage request was denied or not granted.');
+          }
+        }
+      } else {
+        console.warn('Persistent Storage API is not supported by this browser.');
+      }
+
+      await this.loadInitialData();
+    } catch (error) {
+      console.error('Error during AppFacade init:', error);
     }
   }
 }

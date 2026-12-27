@@ -3,7 +3,7 @@ import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, ElementRef, Signal
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AlertController, RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular';
+import { AlertController, RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -33,7 +33,7 @@ import {
   IonToolbar,
   ActionSheetController,
   ModalController,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import Chart from 'chart.js/auto';
 import { addIcons } from 'ionicons';
 import {

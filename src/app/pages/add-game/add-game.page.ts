@@ -1,31 +1,29 @@
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, HostListener, OnInit, QueryList, signal, untracked, ViewChildren } from '@angular/core';
 import { ImpactStyle } from '@capacitor/haptics';
-import { ModalController, SegmentCustomEvent, Platform } from '@ionic/angular';
+import { ModalController, SegmentCustomEvent, Platform } from '@ionic/angular/lazy';
 import {
   ActionSheetController,
   AlertController,
   IonAlert,
   IonButton,
   IonButtons,
-  IonCol,
   IonContent,
-  IonGrid,
+  IonFooter,
   IonHeader,
   IonIcon,
   IonLabel,
   IonMenuButton,
   IonModal,
-  IonRow,
   IonSegment,
   IonSegmentButton,
   IonSegmentContent,
   IonSegmentView,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { defineCustomElements } from '@teamhive/lottie-player/loader';
 import { addIcons } from 'ionicons';
-import { chevronDown, chevronUp } from 'ionicons/icons';
+import { chevronBack, chevronDown, chevronUp, trashOutline } from 'ionicons/icons';
 import { LIVE_SERIES_STAT_DEFINTIONS } from 'src/app/core/configs/stat-definitions/stat-definitions';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Frame, Game, GameDraft, PinModeState, ThrowBall } from 'src/app/core/models/game.model';
@@ -39,9 +37,17 @@ import { GameDataTransformerService } from 'src/app/core/services/game-transform
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { HighScoreAlertService } from 'src/app/core/services/high-score-alert/high-score-alert.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
+import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
-import { clearThrowBalls, getThrowBallForPosition, hasThrowLevelBalls, setThrowBall } from 'src/app/core/utils/game-utils/ball.utils';
+import {
+  clearThrowBalls,
+  getThrowBallForPosition,
+  hasThrowLevelBalls,
+  keepArsenalThrowBalls,
+  resolveBallTracking,
+  setThrowBall,
+} from 'src/app/core/utils/game-utils/game-ball.utils';
 import { cloneFrames, createEmptyGame, recordThrow, removeThrow, toCompletedFramesGame } from 'src/app/core/utils/game-utils/frame.utils';
 import {
   canRecordSpare,
@@ -58,9 +64,9 @@ import { GameComponent } from 'src/app/shared/components/game/game.component';
 import { PinInputComponent, ThrowConfirmedEvent } from 'src/app/shared/components/pin-input/pin-input.component';
 import { StatDisplayComponent } from 'src/app/shared/components/stat-display/stat-display.component';
 import { StatPinLeaveComponent } from 'src/app/shared/components/stat-pin-leave/stat-pin-leave.component';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface GameVm {
-  ballSelectorId: string;
   canSpare: boolean;
   canStrike: boolean;
   canUndo: boolean;
@@ -69,12 +75,11 @@ interface GameVm {
   game: Game;
   inputLocked: boolean;
   isGameComplete: boolean;
-  maxScore: number;
-  patternModalId: string;
   pinsLeftStanding: number[];
   segment: string;
   selectedBall: ThrowBall | undefined;
   showBallSelector: boolean;
+  carryOverGames: Frame[][];
 }
 
 const enum SeriesMode {
@@ -100,9 +105,7 @@ defineCustomElements(window);
     IonTitle,
     IonAlert,
     IonContent,
-    IonGrid,
-    IonRow,
-    IonCol,
+    IonFooter,
     IonModal,
     IonButtons,
     IonMenuButton,
@@ -159,13 +162,32 @@ export class AddGamePage implements OnInit {
   );
 
   // computed state
-  seriesMaxscore = computed(() => {
-    return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0);
-  });
-
   seriesCurrentScore = computed(() => {
     return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.totalScores()[idx], 0);
   });
+
+  /** The most the series can still reach. */
+  seriesMaxscore = computed(() => this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0));
+  /**
+   * The bars above Clear and Save: the open game, plus the series when there is one. Each runs to a
+   * perfect score (300 per game); `reachable` is the most it can still get, and `max` repeats it as a
+   * number until the game or series is finished (then it equals the score).
+   */
+  scoreBars = computed(() => {
+    const index = this.activeSegmentIndex();
+    const bar = (label: string, score: number, reachable: number, full: number) => ({
+      label,
+      score,
+      reachable,
+      full,
+      max: reachable === score ? null : reachable,
+    });
+    const gameScore = this.totalScores()[index] ?? 0;
+    const game = bar(this.selectedMode() === SeriesMode.Single ? 'Game' : `Game ${index + 1}`, gameScore, this.maxScores()[index] ?? gameScore, 300);
+    if (this.selectedMode() === SeriesMode.Single) return [game];
+    return [game, bar('Series', this.seriesCurrentScore(), this.seriesMaxscore(), 300 * this.getActiveTrackIndexes().length)];
+  });
+  saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : 'Save series'));
 
   // View Children & DOM References
   @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
@@ -183,15 +205,24 @@ export class AddGamePage implements OnInit {
   });
 
   /**
+   * Most recently saved game bowled with a ball per throw, limited to balls still in the arsenal.
+   * Seeds the carry-over of a new session, so the next game starts on the balls the last one ended on.
+   */
+  readonly #lastSavedThrowGameFrames = computed<Frame[] | undefined>(() => {
+    let latest: Game | undefined;
+    for (const game of this.gamesStore.games()) {
+      if (hasThrowLevelBalls(game.frames ?? []) && (!latest || game.date > latest.date)) latest = game;
+    }
+    return latest ? keepArsenalThrowBalls(latest.frames, this.ballsStore.arsenal()) : undefined;
+  });
+
+  /**
    * Everything one game's card and the deck read.
    */
   readonly gameVms = computed<GameVm[]>(() =>
     this.segments().map((segment, index) => ({
       segment,
       game: this.games()[index],
-      maxScore: this.maxScores()[index],
-      patternModalId: index.toString(),
-      ballSelectorId: 'modal-ball-selector' + index,
       pinsLeftStanding: this.getPinsLeftStanding(index),
       currentFrameIndex: this.getCurrentFrameIndex(index),
       currentThrowIndex: this.getCurrentThrowIndex(index),
@@ -202,29 +233,41 @@ export class AddGamePage implements OnInit {
       inputLocked: this.isPinPadLocked(index),
       showBallSelector: this.isThrowTracking(index),
       selectedBall: this.getCurrentThrowBall(index),
+      carryOverGames: this.getCarryOverGames(index),
     })),
   );
 
   /** The game the deck's sheet is bowling, i.e. the one the segment view shows. */
   readonly pinSheetVm = computed(() => this.gameVms()[this.activeSegmentIndex()]);
 
+  /** The throw the sheet is entering: game, frame and throw. */
+  readonly #pinSheetThrowKey = computed(() => {
+    const vm = this.pinSheetVm();
+    return `${this.activeSegmentIndex()}:${vm.currentFrameIndex}:${vm.currentThrowIndex}`;
+  });
+
+  /**
+   * Pins tapped on the sheet but not confirmed yet, with the throw they belong to. Kept here
+   * because putting the sheet away destroys the deck, and with it the selection.
+   */
+  readonly #pinSheetDraft = signal<{ key: string; pins: number[] } | undefined>(undefined);
+
   /**
    * Mobile installed presents the deck as a bottom sheet over the score grid.
    */
   readonly sheetPinInput = this.platform.is('mobile');
+
+  /** The draft for the throw on the sheet; a draft left on another throw doesn't carry over. */
+  readonly pinSheetSelection = computed(() => {
+    const draft = this.#pinSheetDraft();
+    return draft?.key === this.#pinSheetThrowKey() ? draft.pins : [];
+  });
 
   /**
    * Whether the deck's sheet is up. Raised by tapping a score cell, and put away
    * once the game is complete or the user taps outside it.
    */
   readonly pinSheetOpen = signal(false);
-
-  /**
-   * Whether "Game Details" is open, shared by every game in the series. The games sit
-   * side by side in one segment view, so if only one game had it open, that game would
-   * stretch the others and push the content below them down (#687).
-   */
-  readonly detailsOpen = signal(false);
 
   constructor(
     private actionSheetCtrl: ActionSheetController,
@@ -236,6 +279,7 @@ export class AddGamePage implements OnInit {
     private utilsService: UtilsService,
     private highScroreAlertService: HighScoreAlertService,
     private gamesStore: GamesStore,
+    private ballsStore: BallsStore,
     private analyticsService: AnalyticsService,
     private gameDraftService: GameDraftService,
     private gameStatsService: GameStatsService,
@@ -245,6 +289,8 @@ export class AddGamePage implements OnInit {
     addIcons({
       chevronDown,
       chevronUp,
+      chevronBack,
+      trashOutline,
     });
     effect(() => {
       const games = this.games();
@@ -275,7 +321,7 @@ export class AddGamePage implements OnInit {
   async ngOnInit(): Promise<void> {
     this.loadPinInputMode();
     await this.checkAndRestoreDraft();
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
     this.focusCurrentThrowCell();
   }
 
@@ -342,23 +388,34 @@ export class AddGamePage implements OnInit {
 
   /**
    * Per-throw picking needs the pin pad, so the sheet only offers it in pin input mode.
-   * Mirrors `GameComponent.ballTracking`: a game carrying ball data keeps its own mode, an
-   * untouched one follows the user's default — `getBallTracking` would call that one 'game'
-   * and silently drop the picker from a fresh game's sheet.
+   * Same rule as `GameComponent.ballTracking` (`resolveBallTracking`): a game carrying ball data
+   * keeps its own mode, one without follows the user's default — `getBallTracking` would call
+   * that one 'game' and silently drop the picker from a fresh game's sheet.
    */
   isThrowTracking(gameIndex: number): boolean {
     const game = this.games()[gameIndex];
     if (!game || !this.isPinInputMode()) return false;
-    if (game.ballTracking) return game.ballTracking === 'throw';
-    if (hasThrowLevelBalls(game.frames ?? [])) return true;
-    if ((game.balls ?? []).length > 0) return false;
-    return this.settingsStore.ballTracking() === 'throw';
+    return resolveBallTracking(game, this.settingsStore.ballTracking()) === 'throw';
+  }
+
+  /** Games a game's ball carry-over continues from, oldest first: the last saved game, then the earlier games of this series. */
+  getCarryOverGames(gameIndex: number): Frame[][] {
+    const lastSaved = this.#lastSavedThrowGameFrames();
+    const earlierInSeries = this.games()
+      .slice(0, gameIndex)
+      .map((game) => game.frames ?? []);
+    return lastSaved ? [lastSaved, ...earlierInSeries] : earlierInSeries;
   }
 
   /** Ball for the throw the sheet's pad is currently on. */
   getCurrentThrowBall(gameIndex: number): ThrowBall | undefined {
     const frames = this.games()[gameIndex]?.frames ?? [];
-    return getThrowBallForPosition(frames, this.getCurrentFrameIndex(gameIndex), this.getCurrentThrowIndex(gameIndex));
+    return getThrowBallForPosition(
+      frames,
+      this.getCurrentFrameIndex(gameIndex),
+      this.getCurrentThrowIndex(gameIndex),
+      this.getCarryOverGames(gameIndex),
+    );
   }
 
   /** Ball picked on the sheet's pad, applied to the throw the pad is currently on. */
@@ -366,11 +423,21 @@ export class AddGamePage implements OnInit {
     this.onThrowBallChange({ frameIndex: this.getCurrentFrameIndex(gameIndex), throwIndex: this.getCurrentThrowIndex(gameIndex), ball }, gameIndex);
   }
 
+  onPinSheetSelectionChange(pins: number[]): void {
+    this.#pinSheetDraft.set({ key: this.#pinSheetThrowKey(), pins });
+  }
+
   onPinThrowConfirmed(event: ThrowConfirmedEvent, gameIndex: number): void {
     const state = this.pinModeState()[gameIndex];
     const game = this.games()[gameIndex];
 
-    const result = processPinThrow(game.frames, state.currentFrameIndex, state.currentThrowIndex, event.pinsKnockedDown);
+    const result = processPinThrow(
+      game.frames,
+      state.currentFrameIndex,
+      state.currentThrowIndex,
+      event.pinsKnockedDown,
+      this.getCarryOverGames(gameIndex),
+    );
 
     this.pinModeState.update((states) => {
       const newStates = [...states];
@@ -395,7 +462,7 @@ export class AddGamePage implements OnInit {
 
     const target = event.target as HTMLElement;
 
-    if (target.closest('app-pin-input') || target.closest('.score-cell')) return;
+    if (target.closest('app-pin-input') || target.closest('.score-throw, .score-throw-rack')) return;
 
     this.pinSheetOpen.set(false);
   }
@@ -480,8 +547,6 @@ export class AddGamePage implements OnInit {
       this.gameComponents.forEach((game, i) => {
         if (trackIndexes.includes(i)) {
           game.leagueSelector.selectedLeague.set(league as string);
-          game.checkbox.checked = isPractice;
-          game.checkbox.disabled = !isPractice;
         }
       });
     }
@@ -491,14 +556,15 @@ export class AddGamePage implements OnInit {
   onNoteChange(note: string, index = 0) {
     this.updateSingleGameProperty('note', note, index);
   }
-  onBallsChange(balls: string[], index = 0) {
+  onBallsChange(balls: ThrowBall[], index = 0) {
     this.games.update((games) =>
       games.map((g, i) => {
         if (i !== index) return g;
         // One selection for the game replaces any per-throw balls; the game component confirmed it.
+        // Picking nothing adds no ball data, so it leaves the game to follow the default mode.
         const frames = cloneFrames(g.frames);
         clearThrowBalls(frames);
-        return { ...g, frames, balls, ballTracking: 'game' as const };
+        return { ...g, frames, balls, ballTracking: balls.length > 0 ? ('game' as const) : undefined };
       }),
     );
   }
@@ -512,9 +578,6 @@ export class AddGamePage implements OnInit {
         return { ...g, frames, ballTracking: 'throw' as const };
       }),
     );
-  }
-  onIsPracticeChange(isPractice: boolean, index = 0) {
-    this.updateSingleGameProperty('isPractice', isPractice, index);
   }
   onLeagueChange(league: string) {
     this.updateSeriesProperty('league', league);
@@ -620,6 +683,25 @@ export class AddGamePage implements OnInit {
     await actionSheet.present();
   }
 
+  /** A single game clears straight away; a series asks whether to clear the game on screen or all of them. */
+  async onClearClick(): Promise<void> {
+    if (this.selectedMode() === SeriesMode.Single) {
+      this.clearFrames();
+      return;
+    }
+
+    const index = this.activeSegmentIndex();
+    const actionSheet = await this.actionSheetCtrl.create({
+      header: 'Clear scores',
+      buttons: [
+        { text: `Clear game ${index + 1}`, handler: () => this.clearFrames(index) },
+        { text: 'Clear all games', role: 'destructive', handler: () => this.clearFrames() },
+        { text: 'Cancel', role: 'cancel' },
+      ],
+    });
+    await actionSheet.present();
+  }
+
   // SAVE & RESET LOGIC
   isGameValid(game: Game): boolean {
     return isGameValid(game);
@@ -669,7 +751,6 @@ export class AddGamePage implements OnInit {
         setTimeout(() => (this.is300 = false), 4000);
       }
       this.initializeGames();
-      this.gameComponents.forEach((grid) => (grid.checkbox.disabled = false));
       this.pinModeState.set(
         Array.from({ length: 19 }, () => ({
           currentFrameIndex: 0,
@@ -815,10 +896,6 @@ export class AddGamePage implements OnInit {
         if (activeIndexes.includes(i)) {
           if (component.leagueSelector) {
             component.leagueSelector.selectedLeague.set(sourceGame.league || '');
-          }
-          if (component.checkbox) {
-            component.checkbox.checked = sourceGame.isPractice;
-            component.checkbox.disabled = !sourceGame.isPractice;
           }
         }
       });

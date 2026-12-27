@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ModalController } from '@ionic/angular/standalone';
+import { ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import { Game } from 'src/app/core/models/game.model';

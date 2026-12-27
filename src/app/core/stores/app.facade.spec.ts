@@ -1,11 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
-import { BallFilterService } from 'src/app/core/services/ball-filter/ball-filter.service';
 import { BallService } from 'src/app/core/services/ball/ball.service';
 import { StorageRepository } from 'src/app/core/services/storage/storage.repository';
 import { Game } from 'src/app/core/models/game.model';
-import { makeGame } from 'src/testing/fixtures';
+import { makeBall, makeGame } from 'src/testing/fixtures';
 import { createSpyObj, SpyObj } from 'src/testing/spy-obj';
 import { AppFacade } from './app.facade';
 import { BallsStore } from './balls.store';
@@ -36,7 +35,6 @@ describe('AppFacade', () => {
         { provide: SettingsStore, useValue: settingsStore },
         { provide: BallService, useValue: ballService },
         { provide: AnalyticsService, useValue: analyticsService },
-        { provide: BallFilterService, useValue: { filters: () => ({ weight: '15' }) } },
       ],
     });
     facade = TestBed.inject(AppFacade);
@@ -47,18 +45,37 @@ describe('AppFacade', () => {
     storageRepository.create.mockResolvedValue(undefined);
     storageRepository.clear.mockResolvedValue(undefined);
 
-    gamesStore = createSpyObj<GamesStore>(['loadGameHistory', 'games', 'saveGamesToLocalStorage', 'updateGamesInMemory', 'clearGames']);
+    gamesStore = createSpyObj<GamesStore>([
+      'loadGameHistory',
+      'games',
+      'saveGamesToLocalStorage',
+      'updateGamesInMemory',
+      'clearGames',
+      'migrateBallWeights',
+    ]);
     gamesStore.loadGameHistory.mockResolvedValue([]);
+    gamesStore.migrateBallWeights.mockResolvedValue(undefined);
     gamesStore.games.mockReturnValue([]);
     gamesStore.saveGamesToLocalStorage.mockResolvedValue(undefined);
 
-    ballsStore = createSpyObj<BallsStore>(['loadAllBalls', 'loadArsenal', 'clearArsenal']);
-    ballsStore.loadAllBalls.mockResolvedValue(undefined);
+    ballsStore = createSpyObj<BallsStore>([
+      'loadBallCache',
+      'resolveBallNames',
+      'refreshSavedBalls',
+      'loadArsenal',
+      'clearArsenal',
+      'arsenal',
+      'knownBalls',
+    ]);
+    ballsStore.arsenal.mockReturnValue([]);
+    ballsStore.knownBalls.mockReturnValue([]);
+    ballsStore.loadBallCache.mockResolvedValue(undefined);
+    ballsStore.resolveBallNames.mockResolvedValue(undefined);
+    ballsStore.refreshSavedBalls.mockResolvedValue(undefined);
     ballsStore.loadArsenal.mockResolvedValue(undefined);
 
-    patternsStore = createSpyObj<PatternsStore>(['loadAllPatterns', 'loadPatternImageMap']);
-    patternsStore.loadAllPatterns.mockResolvedValue(undefined);
-    patternsStore.loadPatternImageMap.mockResolvedValue(undefined);
+    patternsStore = createSpyObj<PatternsStore>(['loadPatternCache']);
+    patternsStore.loadPatternCache.mockResolvedValue(undefined);
 
     leaguesStore = createSpyObj<LeaguesStore>([
       'loadLeagues',
@@ -76,10 +93,11 @@ describe('AppFacade', () => {
 
     settingsStore = createSpyObj<SettingsStore>(['loadPinInputMode', 'loadBallTracking', 'loadHandedness', 'loadFit', 'loadLayoutPresets']);
 
-    ballService = createSpyObj<BallService>(['getBrands', 'getCores', 'getCoverstocks']);
+    ballService = createSpyObj<BallService>(['getBrands', 'getCores', 'getCoverstocks', 'getCoverstockTypes']);
     ballService.getBrands.mockResolvedValue([]);
     ballService.getCores.mockResolvedValue([]);
     ballService.getCoverstocks.mockResolvedValue([]);
+    ballService.getCoverstockTypes.mockResolvedValue([]);
 
     analyticsService = createSpyObj<AnalyticsService>(['trackLeagueEdited']);
 
@@ -94,7 +112,7 @@ describe('AppFacade', () => {
   });
 
   describe('init', () => {
-    it('creates storage and loads every store with the filtered ball weight', async () => {
+    it('creates storage and loads every store', async () => {
       await facade.init();
 
       expect(storageRepository.create).toHaveBeenCalled();
@@ -103,10 +121,11 @@ describe('AppFacade', () => {
       expect(settingsStore.loadHandedness).toHaveBeenCalled();
       expect(settingsStore.loadFit).toHaveBeenCalled();
       expect(settingsStore.loadLayoutPresets).toHaveBeenCalled();
-      expect(ballsStore.loadAllBalls).toHaveBeenCalledWith(undefined, 15);
+      expect(ballsStore.loadBallCache).toHaveBeenCalled();
+      expect(ballsStore.resolveBallNames).toHaveBeenCalledWith([]);
       expect(gamesStore.loadGameHistory).toHaveBeenCalled();
       expect(leaguesStore.loadLeagues).toHaveBeenCalled();
-      expect(patternsStore.loadAllPatterns).toHaveBeenCalled();
+      expect(patternsStore.loadPatternCache).toHaveBeenCalled();
       expect(ballsStore.loadArsenal).toHaveBeenCalled();
     });
 
@@ -135,6 +154,18 @@ describe('AppFacade', () => {
       gamesStore.loadGameHistory.mockRejectedValue(new Error('storage down'));
 
       await expect(facade.init()).resolves.toBeUndefined();
+      expect(gamesStore.migrateBallWeights).not.toHaveBeenCalled();
+    });
+
+    it("migrates the games' balls against the loaded arsenal and known balls", async () => {
+      const arsenal = [makeBall({ ball_name: 'Phaze', core_weight: '14' })];
+      const known = [...arsenal, makeBall({ ball_name: 'Zen', core_weight: '15' })];
+      ballsStore.arsenal.mockReturnValue(arsenal);
+      ballsStore.knownBalls.mockReturnValue(known);
+
+      await facade.init();
+
+      expect(gamesStore.migrateBallWeights).toHaveBeenCalledWith(arsenal, known);
     });
   });
 
@@ -143,15 +174,15 @@ describe('AppFacade', () => {
       const games = [makeGame({ league: 'Monday' })];
       gamesStore.games.mockReturnValue(games);
 
-      await facade.loadInitialData(15);
+      await facade.loadInitialData();
 
       expect(leaguesStore.migrateLeagues).toHaveBeenCalledWith(games);
     });
 
     it('rethrows when a store fails to load', async () => {
-      patternsStore.loadAllPatterns.mockRejectedValue(new Error('api down'));
+      patternsStore.loadPatternCache.mockRejectedValue(new Error('api down'));
 
-      await expect(facade.loadInitialData(15)).rejects.toThrow('api down');
+      await expect(facade.loadInitialData()).rejects.toThrow('api down');
     });
   });
 

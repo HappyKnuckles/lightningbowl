@@ -128,8 +128,8 @@ describe('GameFilterService.filterGames', () => {
     });
 
     it('matches games containing a selected ball', () => {
-      const phaze = makeGame({ balls: ['Phaze II'] });
-      const other = makeGame({ balls: ['Zen Master'] });
+      const phaze = makeGame({ balls: [{ name: 'Phaze II', weight: '15' }] });
+      const other = makeGame({ balls: [{ name: 'Zen Master', weight: '15' }] });
 
       const result = service.filterGames([phaze, other], { ...baseFilters(), balls: ['Phaze II'] });
 
@@ -139,10 +139,10 @@ describe('GameFilterService.filterGames', () => {
     it('matches a ball across the formats Game.balls has been stored in', () => {
       // The picker emits "Name{weight}" keys; games saved before weights were tracked hold
       // plain names, and imported ones hold the display string. All three are the same ball.
-      const key = makeGame({ balls: ['Phaze II15'] });
-      const plain = makeGame({ balls: ['Phaze II'] });
-      const display = makeGame({ balls: ['Phaze II 15lbs'] });
-      const other = makeGame({ balls: ['Zen Master'] });
+      const key = makeGame({ balls: [{ name: 'Phaze II', weight: '15' }] });
+      const plain = makeGame({ balls: [{ name: 'Phaze II', weight: '15' }] });
+      const display = makeGame({ balls: [{ name: 'Phaze II', weight: '15' }] });
+      const other = makeGame({ balls: [{ name: 'Zen Master', weight: '15' }] });
 
       const result = service.filterGames([key, plain, display, other], { ...baseFilters(), balls: ['Phaze II15'] });
 
@@ -228,5 +228,53 @@ describe('GameFilterService league filters', () => {
     expect(service.filters()).toMatchObject({ minScore: 0, patterns: ['all'], leagues: [''] });
     expect(JSON.parse(localStorage.getItem('game-filter')!).leagues).toEqual(['']);
     localStorage.removeItem('game-filter');
+  });
+});
+
+describe('GameFilterService saved filters', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  afterEach(() => {
+    localStorage.removeItem('game-filter');
+    localStorage.removeItem('first-game');
+  });
+
+  function load(saved: Partial<GameFilter>, firstGame = Date.UTC(2025, 2, 20)): GameFilterService {
+    localStorage.setItem('first-game', String(firstGame));
+    localStorage.setItem('game-filter', JSON.stringify(saved));
+    TestBed.configureTestingModule({});
+    return TestBed.inject(GameFilterService);
+  }
+
+  it('moves "all time" bounds saved on an earlier day to the current defaults, so no filter shows as active', () => {
+    const service = load({
+      timeRange: TimeRange.ALL,
+      startDate: new Date(Date.UTC(2025, 2, 15)).toISOString(),
+      endDate: new Date(Date.now() + 2 * DAY).toISOString(),
+    });
+    expect(service.filters().startDate).toBe(service.defaultFilters.startDate);
+    expect(service.filters().endDate).toBe(service.defaultFilters.endDate);
+    expect(service.activeFilterCount()).toBe(0);
+  });
+
+  it('keeps a start or end picked inside the history', () => {
+    const start = new Date(Date.UTC(2025, 5, 1)).toISOString();
+    const end = new Date(Date.UTC(2025, 8, 1)).toISOString();
+    const service = load({ timeRange: TimeRange.ALL, startDate: start, endDate: end });
+    expect(service.filters().startDate).toBe(start);
+    expect(service.filters().endDate).toBe(end);
+    expect(service.activeFilterCount()).toBe(1);
+  });
+
+  it('keeps the start of a preset time range', () => {
+    const start = new Date(Date.now() - 7 * DAY).toISOString();
+    const service = load({ timeRange: TimeRange.WEEK, startDate: start, endDate: new Date(Date.now() + DAY).toISOString() });
+    expect(service.filters().startDate).toBe(start);
+  });
+
+  it('fills fields missing from an older saved filter with the defaults', () => {
+    const service = load({ timeRange: TimeRange.ALL, isClean: true });
+    expect(service.filters().patterns).toEqual(['all']);
+    expect(service.filters().isClean).toBe(true);
   });
 });

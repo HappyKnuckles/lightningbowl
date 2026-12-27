@@ -1,20 +1,18 @@
 import { Component, ElementRef, ViewChild, computed, inject, input } from '@angular/core';
-import { IonCol, IonGrid, IonIcon, IonRow } from '@ionic/angular/standalone';
-import { addIcons } from 'ionicons';
-import { bowlingBallOutline } from 'ionicons/icons';
+import { IonCol, IonGrid, IonRow } from '@ionic/angular';
 import { PinDeckComponent } from '../pin-deck/pin-deck.component';
 import { Game, ThrowBall } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
-import { findBallInArsenal, formatThrowBall, getThrowBallKey } from 'src/app/core/utils/game-utils/ball.utils';
+import { findBall, formatThrowBall, getThrowBallKey } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { getThrowValue } from 'src/app/core/utils/game-utils/frame.utils';
 import { formatThrowDisplay } from 'src/app/core/utils/game-utils/score-input.utils';
+import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 
 interface ReadonlyThrowVm {
   display: string;
   isSplit: boolean;
   pinShow: boolean;
   pinPins: number[];
-  hasBall: boolean;
   ballThumb: string | undefined;
   ballLabel: string;
 }
@@ -32,7 +30,7 @@ interface ReadonlyFrameVm {
   selector: 'app-game-readonly',
   templateUrl: './game-readonly.component.html',
   styleUrls: ['./game-readonly.component.scss'],
-  imports: [IonGrid, IonRow, IonCol, IonIcon, PinDeckComponent],
+  imports: [IonGrid, IonRow, IonCol, PinDeckComponent],
 })
 export class GameReadonlyComponent {
   readonly game = input.required<Game>();
@@ -41,10 +39,6 @@ export class GameReadonlyComponent {
   private ballsStore = inject(BallsStore);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   @ViewChild('captureRoot') private captureRoot?: ElementRef<HTMLElement>;
-
-  constructor() {
-    addIcons({ bowlingBallOutline });
-  }
 
   /** Element the share service should rasterize. */
   get captureElement(): HTMLElement {
@@ -71,13 +65,13 @@ export class GameReadonlyComponent {
 
     const showBalls = this.showBalls();
 
-    // Arsenal matching is fuzzy (name formats vary), so resolve each distinct ball once.
+    // Resolve each distinct ball once.
     const thumbCache = new Map<string, string | undefined>();
     const resolveThumb = (ball: ThrowBall): string | undefined => {
       const key = getThrowBallKey(ball);
       if (!thumbCache.has(key)) {
-        const arsenalBall = findBallInArsenal(ball, arsenal);
-        thumbCache.set(key, arsenalBall?.thumbnail_image ? this.ballsStore.url + arsenalBall.thumbnail_image : undefined);
+        const arsenalBall = findBall(ball, arsenal);
+        thumbCache.set(key, arsenalBall?.thumbnail_image ? ballImageUrl(arsenalBall) : undefined);
       }
       return thumbCache.get(key);
     };
@@ -98,7 +92,6 @@ export class GameReadonlyComponent {
           isSplit: frame?.throws?.[throwIndex]?.isSplit ?? false,
           pinShow,
           pinPins: frame?.throws?.[throwIndex]?.pinsLeftStanding ?? [],
-          hasBall: !!ball,
           ballThumb: ball ? resolveThumb(ball) : undefined,
           ballLabel: formatThrowBall(ball),
         };

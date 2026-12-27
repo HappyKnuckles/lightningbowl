@@ -1,7 +1,7 @@
 import { PINS } from 'src/app/core/constants/app.constants';
 import { Frame, Throw } from 'src/app/core/models/game.model';
 
-import { setThrowBall } from './ball.utils';
+import { setThrowBall } from './game-ball.utils';
 import {
   applyPinModeUndo,
   calculateNextPosition,
@@ -17,7 +17,9 @@ import {
   isSolidLeave,
   isSplit,
   isWashout,
+  pinsKnockedDownByThrow,
   processPinThrow,
+  getThrowOutcome,
 } from './pin.utils';
 
 /** Ten empty frames, the shape pin mode starts from. */
@@ -148,6 +150,49 @@ describe('pin.utils', () => {
     });
   });
 
+  describe('pinsKnockedDownByThrow', () => {
+    it('is the tapped pins in hit mode', () => {
+      expect(pinsKnockedDownByThrow([4, 6, 7, 8, 9, 10], [9, 4], true)).toEqual([9, 4]);
+    });
+
+    it('is the standing pins not tapped in leave mode', () => {
+      expect(pinsKnockedDownByThrow([4, 6, 7, 8, 9, 10], [6, 7, 8, 10], false)).toEqual([4, 9]);
+    });
+  });
+
+  describe('getThrowOutcome', () => {
+    it('lists the leave in number order with how many pins go down', () => {
+      expect(getThrowOutcome([4, 6, 7, 8, 9, 10], [9, 4])).toEqual({
+        result: 'leave',
+        leaveLabel: '6 · 7 · 8 · 10',
+        down: 2,
+        split: false,
+        standing: 4,
+      });
+    });
+
+    it('flags a split on a full rack', () => {
+      expect(getThrowOutcome(PINS, [1, 2, 3, 4, 5, 6, 8, 9])).toEqual({ result: 'leave', leaveLabel: '7 · 10', down: 8, split: true, standing: 2 });
+    });
+
+    it('never flags a split on the second ball', () => {
+      expect(getThrowOutcome([4, 7, 10], [4]).split).toBe(false);
+    });
+
+    it('calls a full rack knocked down a strike and a cleared leave a spare', () => {
+      expect(getThrowOutcome(PINS, PINS).result).toBe('strike');
+      expect(getThrowOutcome([7, 10], [7, 10]).result).toBe('spare');
+    });
+
+    it('calls a ball that knocks nothing down a miss', () => {
+      expect(getThrowOutcome([7, 10], []).result).toBe('miss');
+    });
+
+    it('counts a leave too long to list', () => {
+      expect(getThrowOutcome(PINS, [1])).toMatchObject({ result: 'leave', leaveLabel: '', standing: 9, down: 1 });
+    });
+  });
+
   describe('isSplit', () => {
     it('detects a gap between occupied columns', () => {
       expect(isSplit([7, 10])).toBe(true);
@@ -251,6 +296,15 @@ describe('pin.utils', () => {
 
       expect(result.updatedFrames[0].throws[0].ball).toEqual({ name: 'Storm IQ Tour', weight: '15' });
       expect(result.updatedFrames[0].pendingBall).toBeUndefined();
+    });
+
+    it('stamps the first throw of a new game with the ball the previous game ended on', () => {
+      const previousGame = emptyFrames();
+      previousGame[9].throws = [{ value: 10, throwIndex: 1, ball: { name: 'Phaze II', weight: '15' } }];
+
+      const result = processPinThrow(emptyFrames(), 0, 0, [1, 2, 3, 5, 8, 9], [previousGame]);
+
+      expect(result.updatedFrames[0].throws[0].ball).toEqual({ name: 'Phaze II', weight: '15' });
     });
 
     it('leaves a ball already stamped on the throw alone when it is re-recorded', () => {

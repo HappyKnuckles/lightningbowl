@@ -128,7 +128,7 @@
   <!-- League and pattern on the left, the ball on the right; tapping it opens all the details in a sheet. -->
   @let line = detailsLine();
   <ion-item class="details-line" button [detail]="false" lines="none" (click)="detailsModal.present()">
-    <ion-label>
+    <ion-label class="ion-text-wrap">
       <span class="details-title">{{ line.league }}</span>
       <span class="details-pattern" [class.empty]="!line.pattern">{{ line.pattern ?? "No pattern" }}</span>
     </ion-label>
@@ -136,13 +136,19 @@
       @if (line.hasNote) {
         <ion-icon class="details-note" name="document-text-outline" aria-label="Has a note"></ion-icon>
       }
-      <ion-icon class="details-ball-icon" name="bowling-ball-outline" aria-hidden="true"></ion-icon>
-      <span class="details-ball" [class.empty]="!line.ball">
-        {{ line.ball ?? "Add ball" }}
-        @if (line.moreBalls) {
-          <span class="details-more">+{{ line.moreBalls }}</span>
-        }
-      </span>
+      @if (line.balls.length) {
+        <span class="details-balls" role="img" [attr.aria-label]="line.ballsLabel">
+          @for (ball of line.balls; track ball.label) {
+            <img [src]="ball.src" alt="" (error)="$any($event.target).src = ballPlaceholder" />
+          }
+          @if (line.moreBalls) {
+            <span class="details-more">+{{ line.moreBalls }}</span>
+          }
+        </span>
+      } @else {
+        <ion-icon class="details-ball-icon" name="bowling-ball-outline" aria-hidden="true"></ion-icon>
+        <span class="details-ball empty">Add ball</span>
+      }
       <ion-icon class="details-chevron" name="chevron-forward" aria-hidden="true"></ion-icon>
     </div>
   </ion-item>

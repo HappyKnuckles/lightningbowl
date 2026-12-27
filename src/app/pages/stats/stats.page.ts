@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { ModalController, RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
+import { RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -23,6 +23,7 @@ import {
   IonIcon,
   IonLabel,
   IonMenuButton,
+  IonModal,
   IonRefresher,
   IonSegment,
   IonSegmentButton,
@@ -47,7 +48,7 @@ import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { UtilsService } from 'src/app/core/utils/utils.service';
-import { GameFilterComponent } from 'src/app/shared/components/game-filter/game-filter.component';
+import { GenericFilterComponent } from 'src/app/shared/components/generic-filter/generic-filter.component';
 import { GenericFilterActiveComponent } from 'src/app/shared/components/generic-filter-active/generic-filter-active.component';
 import { StatDisplayComponent } from 'src/app/shared/components/stat-display/stat-display.component';
 
@@ -77,7 +78,7 @@ import { BowlingRefresherComponent } from '../../shared/components/bowling-refre
   selector: 'app-stats',
   templateUrl: 'stats.page.html',
   styleUrls: ['stats.page.scss'],
-  providers: [DecimalPipe, DatePipe, ModalController],
+  providers: [DecimalPipe, DatePipe],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   animations: [
     trigger('toolbarFade', [
@@ -131,6 +132,8 @@ import { BowlingRefresherComponent } from '../../shared/components/bowling-refre
     StatDisplayComponent,
     StatPinLeaveComponent,
     GenericFilterActiveComponent,
+    GenericFilterComponent,
+    IonModal,
     StatSpareComponent,
     BowlingRefresherComponent,
     StatHighlightItemComponent,
@@ -303,7 +306,6 @@ export class StatsPage implements OnInit {
     public ballsStore: BallsStore,
     public gameFilterService: GameFilterService,
     private hapticService: HapticService,
-    private modalCtrl: ModalController,
     private utilsService: UtilsService,
     private chartService: ChartGenerationService,
     private toastService: ToastService,
@@ -326,21 +328,6 @@ export class StatsPage implements OnInit {
     } finally {
       this.loadingService.setLoading(false);
     }
-  }
-
-  async openFilterModal(): Promise<void> {
-    // TODO Think if using it like this so highlighted dates are only that match the current filter or not
-    const modal = await this.modalCtrl.create({
-      component: GameFilterComponent,
-      componentProps: {},
-    });
-
-    await modal.present();
-    /* modal.onDidDismiss().then(() => {
-      if (this.gameFilterService.filteredGames().length > 0) {
-        this.generateCharts(true);
-      }
-    });*/
   }
 
   async handleRefresh(event: RefresherCustomEvent): Promise<void> {

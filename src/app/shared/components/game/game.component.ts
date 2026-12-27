@@ -52,6 +52,7 @@ import {
   formatThrowBall,
   getGameBallLabels,
   getThrowBallForPosition,
+  getUniqueGameBalls,
   getThrowBallKey,
   resolveBallTracking,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
@@ -63,7 +64,7 @@ import { LeagueSelectorComponent } from '../league-selector/league-selector.comp
 import { PinDeckComponent } from '../pin-deck/pin-deck.component';
 import { PinInputComponent, ThrowConfirmedEvent } from '../pin-input/pin-input.component';
 import { formatThrowDisplay } from 'src/app/core/utils/game-utils/score-input.utils';
-import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
+import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
@@ -77,6 +78,9 @@ interface ThrowCellView {
   ballThumb: string | undefined;
   ballLabel: string;
 }
+
+/** Ball thumbnails stacked on the details line before the rest collapse into "+N". */
+const DETAILS_BALL_THUMBS = 5;
 
 interface FrameView {
   frameIndex: number;
@@ -285,16 +289,21 @@ export class GameComponent implements OnInit {
   );
 
   /**
-   * The details selector under the grid.
+   * The details selector under the grid: league and pattern, and the game's balls as a stack of
+   * up to five thumbnails, the most thrown first, with a count of the rest.
    */
   detailsLine = computed(() => {
     const game = this.currentGame();
-    const balls = this.isThrowTracking() ? this.throwBallSummary().balls.map((ball) => ball.label) : getGameBallLabels(game);
+    const throws = new Map(this.throwBallSummary().balls.map((ball) => [ball.label, ball.throws]));
+    const known = this.ballsStore.knownBalls();
+    const balls = getUniqueGameBalls(game).map((ball) => ({ label: formatThrowBall(ball), src: ballImageUrl(findBall(ball, known)) }));
+    if (this.isThrowTracking()) balls.sort((a, b) => (throws.get(b.label) ?? 0) - (throws.get(a.label) ?? 0));
     return {
       league: game.league || 'Practice',
       pattern: this.patternsText() || null,
-      ball: balls[0] ?? null,
-      moreBalls: Math.max(balls.length - 1, 0),
+      balls: balls.slice(0, DETAILS_BALL_THUMBS),
+      ballsLabel: balls.map((ball) => ball.label).join(', '),
+      moreBalls: Math.max(balls.length - DETAILS_BALL_THUMBS, 0),
       hasNote: !!game.note?.trim(),
     };
   });
@@ -302,6 +311,7 @@ export class GameComponent implements OnInit {
   // --- Local UI State ---
   enterAnimation = alertEnterAnimation;
   leaveAnimation = alertLeaveAnimation;
+  ballPlaceholder = BALL_PLACEHOLDER_IMAGE;
   presentingElement!: HTMLElement | null;
   patternTypeaheadConfig: TypeaheadConfig<Partial<Pattern>> = this.typeaheadConfigService.partialPattern;
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;

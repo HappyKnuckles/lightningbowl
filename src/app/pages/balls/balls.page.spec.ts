@@ -22,7 +22,7 @@ import { createSpyObj, SpyObj } from '../../../testing/spy-obj';
 describe('BallsPage', () => {
   let component: BallsPage;
   let fixture: ComponentFixture<BallsPage>;
-  let favoritesService: SpyObj<FavoritesService>;
+  let favoritesService: { balls: { toggle: ReturnType<typeof vi.fn>; has: ReturnType<typeof vi.fn>; keys: () => string[] } };
   let knownBalls: ReturnType<typeof signal<Ball[]>>;
   let online: ReturnType<typeof signal<boolean>>;
   let ballService: SpyObj<BallService>;
@@ -56,7 +56,7 @@ describe('BallsPage', () => {
       filteredBalls: vi.fn().mockReturnValue([]),
       activeFilterCount: vi.fn().mockReturnValue(0),
     };
-    const favoritesServiceSpy = createSpyObj(['toggleBallFavorite', 'isBallFavorite']);
+    const favoritesServiceSpy = { balls: { toggle: vi.fn(), has: vi.fn(() => false), keys: () => [] as string[] } };
     const toastServiceSpy = createSpyObj(['showToast']);
     const ballServiceSpy = createSpyObj<BallService>(['searchBalls', 'getBallsByCore', 'getBallsByCoverstock', 'getBallsByMovementPattern']);
     ballServiceSpy.searchBalls.mockResolvedValue(page([]));
@@ -94,7 +94,7 @@ describe('BallsPage', () => {
 
     fixture = TestBed.createComponent(BallsPage);
     component = fixture.componentInstance;
-    favoritesService = TestBed.inject(FavoritesService) as SpyObj<FavoritesService>;
+    favoritesService = TestBed.inject(FavoritesService) as unknown as typeof favoritesService;
     ballService = TestBed.inject(BallService) as SpyObj<BallService>;
   });
 
@@ -105,12 +105,12 @@ describe('BallsPage', () => {
   it('should toggle favorite and show appropriate toast', () => {
     const mockBall = ball('Test Ball');
     const mockEvent = { stopPropagation: vi.fn() } as unknown as Event;
-    favoritesService.toggleBallFavorite.mockReturnValue(true);
+    favoritesService.balls.toggle.mockReturnValue(true);
 
     component.toggleFavorite(mockEvent, mockBall);
 
     expect(mockEvent.stopPropagation).toHaveBeenCalled();
-    expect(favoritesService.toggleBallFavorite).toHaveBeenCalledWith(mockBall);
+    expect(favoritesService.balls.toggle).toHaveBeenCalledWith(mockBall);
   });
 
   it('keeps the search enabled online, where the API searches', () => {
@@ -201,45 +201,6 @@ describe('BallsPage', () => {
     ballService.searchBalls.mockResolvedValueOnce(page([ball('Y')], 1, 3));
     await component.loadMore(infiniteEvent());
     expect(component.displayedBalls().map((b) => b.ball_id)).toEqual(['X', 'Y']);
-  });
-
-  it('waits for the filter modal to close before reloading the list, then reloads once', async () => {
-    let close!: () => void;
-    const modal = {
-      present: vi.fn().mockResolvedValue(undefined),
-      onWillDismiss: () => new Promise<void>((resolve) => (close = resolve)),
-      onDidDismiss: () => new Promise<void>(() => undefined),
-    };
-    // the page provides its own ModalController
-    vi.spyOn(component['modalCtrl'], 'create').mockResolvedValue(modal as never);
-
-    await component.openFilterModal();
-    // every slider step in the modal is a new query
-    component.onQueryChange(true);
-    component.onQueryChange(true);
-    component.onQueryChange(true);
-    expect(ballService.searchBalls).not.toHaveBeenCalled();
-
-    close();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(ballService.searchBalls).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not reload after the filter modal when the filters did not change', async () => {
-    let close!: () => void;
-    const modal = {
-      present: vi.fn().mockResolvedValue(undefined),
-      onWillDismiss: () => new Promise<void>((resolve) => (close = resolve)),
-      onDidDismiss: () => new Promise<void>(() => undefined),
-    };
-    // the page provides its own ModalController
-    vi.spyOn(component['modalCtrl'], 'create').mockResolvedValue(modal as never);
-
-    await component.openFilterModal();
-    close();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(ballService.searchBalls).not.toHaveBeenCalled();
   });
 
   it('still reloads the list on pull-to-refresh when refreshing the cached balls fails', async () => {

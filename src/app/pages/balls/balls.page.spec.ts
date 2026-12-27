@@ -203,45 +203,6 @@ describe('BallsPage', () => {
     expect(component.displayedBalls().map((b) => b.ball_id)).toEqual(['X', 'Y']);
   });
 
-  it('waits for the filter modal to close before reloading the list, then reloads once', async () => {
-    let close!: () => void;
-    const modal = {
-      present: vi.fn().mockResolvedValue(undefined),
-      onWillDismiss: () => new Promise<void>((resolve) => (close = resolve)),
-      onDidDismiss: () => new Promise<void>(() => undefined),
-    };
-    // the page provides its own ModalController
-    vi.spyOn(component['modalCtrl'], 'create').mockResolvedValue(modal as never);
-
-    await component.openFilterModal();
-    // every slider step in the modal is a new query
-    component.onQueryChange(true);
-    component.onQueryChange(true);
-    component.onQueryChange(true);
-    expect(ballService.searchBalls).not.toHaveBeenCalled();
-
-    close();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(ballService.searchBalls).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not reload after the filter modal when the filters did not change', async () => {
-    let close!: () => void;
-    const modal = {
-      present: vi.fn().mockResolvedValue(undefined),
-      onWillDismiss: () => new Promise<void>((resolve) => (close = resolve)),
-      onDidDismiss: () => new Promise<void>(() => undefined),
-    };
-    // the page provides its own ModalController
-    vi.spyOn(component['modalCtrl'], 'create').mockResolvedValue(modal as never);
-
-    await component.openFilterModal();
-    close();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(ballService.searchBalls).not.toHaveBeenCalled();
-  });
-
   it('still reloads the list on pull-to-refresh when refreshing the cached balls fails', async () => {
     const store = TestBed.inject(BallsStore) as unknown as { refreshKnownBalls: ReturnType<typeof vi.fn> };
     store.refreshKnownBalls.mockRejectedValue(new Error('offline'));

@@ -5,6 +5,7 @@ import { AlertController, ModalController } from '@ionic/angular/lazy';
 import { of } from 'rxjs';
 import { Ball, BallPage } from 'src/app/core/models/ball.model';
 import { BallSortField, BallSortOption, SortDirection } from 'src/app/core/models/sort.model';
+import { ArsenalPickerService } from 'src/app/core/services/arsenal-picker/arsenal-picker.service';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { BallFilterService } from 'src/app/core/services/ball-filter/ball-filter.service';
 import { BallService } from 'src/app/core/services/ball/ball.service';
@@ -33,6 +34,7 @@ describe('BallsPage', () => {
   let toastService: SpyObj<ToastService>;
   let alertRole: string;
   let alertCreate: ReturnType<typeof vi.fn>;
+  let chooseForNewBalls: ReturnType<typeof vi.fn>;
 
   const ball = (name: string): Ball => ({ ball_id: name, ball_name: name, core_weight: '15' }) as Ball;
   const page = (content: Ball[], number = 0, totalPages = 1): BallPage => ({
@@ -49,6 +51,7 @@ describe('BallsPage', () => {
     arsenal = signal<Ball[]>([]);
     addBallsToArsenal = vi.fn().mockImplementation((balls: Ball[]) => Promise.resolve({ added: balls, failed: [] }));
     alertRole = 'cancel';
+    chooseForNewBalls = vi.fn().mockResolvedValue(['a1']);
     alertCreate = vi
       .fn()
       .mockImplementation(() => Promise.resolve({ present: () => Promise.resolve(), onDidDismiss: () => Promise.resolve({ role: alertRole }) }));
@@ -102,6 +105,7 @@ describe('BallsPage', () => {
         { provide: ActivatedRoute, useValue: { queryParams: of({}) } },
         ModalController,
         { provide: AlertController, useValue: { create: alertCreate } },
+        { provide: ArsenalPickerService, useValue: { chooseForNewBalls } },
       ],
     }).compileComponents();
 
@@ -126,7 +130,7 @@ describe('BallsPage', () => {
       await component.saveBallToArsenal(phaze);
 
       expect(alertCreate).not.toHaveBeenCalled();
-      expect(addBallsToArsenal).toHaveBeenCalledWith([phaze], { allowTwin: false });
+      expect(addBallsToArsenal).toHaveBeenCalledWith([phaze], { allowTwin: false, arsenalIds: ['a1'] });
       expect(toastService.showToast).toHaveBeenCalledWith('Phaze II added to Arsenal.', 'add');
     });
 
@@ -138,7 +142,15 @@ describe('BallsPage', () => {
 
       alertRole = 'confirm';
       await component.saveBallToArsenal(phaze);
-      expect(addBallsToArsenal).toHaveBeenCalledWith([phaze], { allowTwin: true });
+      expect(addBallsToArsenal).toHaveBeenCalledWith([phaze], { allowTwin: true, arsenalIds: ['a1'] });
+    });
+
+    it('adds nothing when the bowler picks no arsenal', async () => {
+      chooseForNewBalls.mockResolvedValue(null);
+
+      await component.saveBallToArsenal(phaze);
+
+      expect(addBallsToArsenal).not.toHaveBeenCalled();
     });
 
     it('tells the user when the ball could not be saved', async () => {

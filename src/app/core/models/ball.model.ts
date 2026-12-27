@@ -15,12 +15,22 @@ export interface Ball extends ApiBall {
   nickname?: string;
   /** Free text about this arsenal ball: surface changes, what it's for, how it reacts. */
   note?: string;
-  surface?: string;
   /**
    * When the ball was retired (ms since epoch); absent for a ball in use. A retired ball stays in the
    * arsenal with its games and stats, but is no longer offered when picking balls.
    */
   retiredAt?: number;
+}
+
+/**
+ * A named group of arsenal balls, e.g. "League" or "Tournament". A ball is owned once and can be in
+ * several arsenals; every arsenal ball is in at least one.
+ */
+export interface Arsenal {
+  id: string;
+  name: string;
+  /** `Ball.arsenalId`s of its balls. */
+  ballIds: string[];
 }
 
 /**

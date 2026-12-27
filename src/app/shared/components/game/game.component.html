@@ -131,6 +131,9 @@
     <ion-label class="ion-text-wrap">
       <span class="details-title">{{ line.league }}</span>
       <span class="details-pattern" [class.empty]="!line.pattern">{{ line.pattern ?? "No pattern" }}</span>
+      @if (line.alley) {
+        <span class="details-alley">{{ line.alley }}</span>
+      }
     </ion-label>
     <div slot="end" class="details-end">
       @if (line.hasNote) {
@@ -171,6 +174,10 @@
         <ion-list lines="full">
           <!-- TODO make this reset on save-->
           <app-league-selector [isAddPage]="true" (leagueChanged)="onLeagueChanged($event)" #leagueSelector></app-league-selector>
+          <ion-item class="alley-selector" button detail="true" detailIcon="chevron-expand-outline" (click)="openAlleySelect()">
+            <ion-label>Alley</ion-label>
+            <span class="ion-text-right">{{ alleyText() || "None" }}</span>
+          </ion-item>
           @if (isThrowTracking()) {
             @let summary = throwBallSummary();
             <ion-item class="ball-selector" lines="full">

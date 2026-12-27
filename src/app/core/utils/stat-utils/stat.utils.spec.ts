@@ -32,6 +32,7 @@ describe('stat.utils', () => {
         gameCount: 0,
         cleanGameCount: 0,
         strikeRate: 0,
+        cleanRate: 0,
       });
     });
   });
@@ -56,20 +57,37 @@ describe('stat.utils', () => {
       mostPlayedPattern: highlight({ name: 'Most played pattern' }),
       bestPattern: highlight({ name: 'Best pattern' }),
       allPatterns: [highlight({ name: 'Pattern' })],
+      mostPlayedAlley: highlight({ name: 'Most played alley' }),
+      bestAlley: highlight({ name: 'Best alley' }),
+      allAlleys: [highlight({ name: 'Alley' })],
     };
 
-    it('builds the four highlight cards in ball-then-pattern order', () => {
+    it('builds the highlight cards in ball-then-pattern-then-alley order', () => {
       const highlights = buildHighlights(src);
 
-      expect(highlights.map((h) => h.title)).toEqual(['Most used ball', 'Best ball', 'Most played pattern', 'Best pattern']);
-      expect(highlights.map((h) => h.item.name)).toEqual(['Most played ball', 'Best ball', 'Most played pattern', 'Best pattern']);
+      expect(highlights.map((h) => h.title)).toEqual([
+        'Most used ball',
+        'Best ball',
+        'Most played pattern',
+        'Best pattern',
+        'Most played alley',
+        'Best alley',
+      ]);
+      expect(highlights.map((h) => h.item.name)).toEqual([
+        'Most played ball',
+        'Best ball',
+        'Most played pattern',
+        'Best pattern',
+        'Most played alley',
+        'Best alley',
+      ]);
     });
 
     it('sorts usage cards by game count and quality cards by average', () => {
-      expect(buildHighlights(src).map((h) => h.sortMode)).toEqual(['gameCount', 'avg', 'gameCount', 'avg']);
+      expect(buildHighlights(src).map((h) => h.sortMode)).toEqual(['gameCount', 'avg', 'gameCount', 'avg', 'gameCount', 'avg']);
     });
 
-    it('renders balls round and patterns square', () => {
+    it('renders balls round, patterns and alleys square', () => {
       const highlights = buildHighlights(src);
 
       expect(highlights.slice(0, 2).every((h) => h.roundImage)).toBe(true);
@@ -81,8 +99,10 @@ describe('stat.utils', () => {
 
       expect(highlights[0].emptyMessage).toBe('No Games with balls saved.');
       expect(highlights[2].emptyMessage).toBe('No Games with patterns saved.');
+      expect(highlights[4].emptyMessage).toBe('No Games with alleys saved.');
       expect(highlights[1].allItems).toBe(src.allBalls);
       expect(highlights[3].allItems).toBe(src.allPatterns);
+      expect(highlights[5].allItems).toBe(src.allAlleys);
     });
   });
 

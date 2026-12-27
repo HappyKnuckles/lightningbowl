@@ -24,6 +24,14 @@ const patternOptions = () => {
   return computed(() => withAllAndNone([...new Set(games().flatMap((game) => game.patterns ?? []))].filter(Boolean)));
 };
 
+const alleyOptions = () => {
+  const games = inject(GamesStore).games;
+  return computed(() => {
+    const names = games().flatMap((game) => (game.alley ? [game.alley] : []));
+    return withAllAndNone([...new Set(names)].sort((a, b) => a.localeCompare(b)));
+  });
+};
+
 /** The game filter (stats and history): modal rows and active-filter chips, in this order. */
 export const GAME_FILTER_CONFIGS: FilterConfig<GameFilter>[] = [
   {
@@ -81,5 +89,11 @@ export const GAME_FILTER_CONFIGS: FilterConfig<GameFilter>[] = [
     label: 'Patterns',
     type: 'array',
     input: { kind: 'select', multiple: true, options: patternOptions, emptyValue: [FILTER_ALL] },
+  },
+  {
+    key: 'alleys',
+    label: 'Alleys',
+    type: 'array',
+    input: { kind: 'select', multiple: true, options: alleyOptions, emptyValue: [FILTER_ALL] },
   },
 ];

@@ -112,7 +112,7 @@ describe('GameComponent', () => {
 
   describe('details line', () => {
     it('reads practice without a league and leaves the rest empty while nothing is set', () => {
-      expect(component.detailsLine()).toEqual({ league: 'Practice', pattern: null, balls: [], ballsLabel: '', moreBalls: 0, hasNote: false });
+      expect(component.detailsLine()).toEqual({ league: 'Practice', pattern: null, balls: [], ballsLabel: '', moreBalls: 0, alley: null, hasNote: false });
     });
 
     it('shows league, pattern, the balls as thumbnails, and whether there is a note', () => {
@@ -138,6 +138,7 @@ describe('GameComponent', () => {
         ],
         ballsLabel: 'Phaze II, Hyroad',
         moreBalls: 0,
+        alley: null,
         hasNote: true,
       });
     });

@@ -75,7 +75,8 @@ export class GameFilterService implements FilterSource<GameFilter> {
         (!filters.isClean || game.isClean) &&
         (filters.leagues.includes(FILTER_ALL) || filters.leagues.length === 0 || filters.leagues.includes(game.league || FILTER_NONE)) &&
         matchesMultiSelect(filters.patterns, game.patterns ?? []) &&
-        matchesMultiSelect(selectedBalls, getGameBalls(game))
+        matchesMultiSelect(selectedBalls, getGameBalls(game)) &&
+        matchesMultiSelect(filters.alleys, game.alley ? [game.alley] : [])
       );
     });
   }
@@ -95,6 +96,7 @@ export class GameFilterService implements FilterSource<GameFilter> {
       has_leagues: filters.leagues.length > 0,
       has_balls: filters.balls.length > 0,
       has_patterns: filters.patterns.length > 0,
+      has_alleys: filters.alleys.length > 0,
       has_date_range: !!filters.startDate || !!filters.endDate,
       has_score_range: filters.minScore > 0 || filters.maxScore < 300,
       exclude_practice: filters.excludePractice,

@@ -27,9 +27,9 @@ export const UNMAKEABLE_SPLITS: number[][] = [
   [4, 6, 7, 9, 10],
 ];
 
-/** Multi-select value meaning "no restriction" (games filter: leagues, balls, patterns). */
+/** Multi-select value meaning "no restriction" (games filter: leagues, balls, patterns, alleys). */
 export const FILTER_ALL = 'all';
-/** Multi-select value meaning "games without one" (no league, no ball, no pattern). */
+/** Multi-select value meaning "games without one" (no league, no ball, no pattern, no alley). */
 export const FILTER_NONE = '';
 
 export const DEFAULT_BALL_FILTERS: BallFilter = {
@@ -59,6 +59,7 @@ export const DEFAULT_GAME_FILTERS: GameFilter = {
   leagues: [FILTER_ALL],
   balls: [FILTER_ALL],
   patterns: [FILTER_ALL],
+  alleys: [FILTER_ALL],
   timeRange: TimeRange.ALL,
   startDate: new Date(Date.now() - FIFTY_YEARS_MS).toISOString(),
   endDate: new Date(Date.now() + FIFTY_YEARS_MS).toISOString(),

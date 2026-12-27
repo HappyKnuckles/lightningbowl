@@ -48,6 +48,12 @@
                         <span>{{ lead.patterns.join(", ") }}</span>
                       </p>
                     }
+                    @if (lead.alley) {
+                      <p class="series-meta">
+                        <ion-icon name="location-outline"></ion-icon>
+                        <span>{{ lead.alley }}</span>
+                      </p>
+                    }
                   </div>
                   <div class="series-score">
                     <div class="series-games">{{ row.count }}-Series</div>
@@ -95,6 +101,17 @@
                     </app-generic-typeahead>
                   </ng-template>
                 </ion-modal>
+                <ion-item
+                  class="alley-selector"
+                  detail="true"
+                  detailIcon="chevron-expand-outline"
+                  lines="none"
+                  button
+                  (click)="openSeriesAlleySelect()">
+                  <ion-icon name="location-outline" slot="start"></ion-icon>
+                  <ion-label>Alley</ion-label>
+                  <span class="ion-text-right">{{ draft.alley || "None" }}</span>
+                </ion-item>
                 <div class="action-row">
                   <ion-button class="left-button" size="small" (click)="cancelSeriesEdit()">Cancel</ion-button>
                   <ion-button class="right-button" size="small" (click)="saveSeriesEdit(row)">Save</ion-button>
@@ -163,6 +180,12 @@
               <p class="score">
                 <ion-icon src="assets/svg/lane.svg"></ion-icon>
                 <span>{{ meta }}</span>
+              </p>
+            }
+            @if (game.alley) {
+              <p class="score">
+                <ion-icon name="location-outline"></ion-icon>
+                <span>{{ game.alley }}</span>
               </p>
             }
           </ion-label>
@@ -256,6 +279,11 @@
                 }
               }
               @if (!inSeries) {
+                <ion-item button class="alley-selector" detail="true" detailIcon="chevron-expand-outline" (click)="openAlleySelect(game)">
+                  <ion-icon name="location-outline" slot="start"></ion-icon>
+                  <ion-label>Alley</ion-label>
+                  <span class="ion-text-right">{{ game.alley || "None" }}</span>
+                </ion-item>
                 <ion-item
                   button
                   class="pattern-selector"

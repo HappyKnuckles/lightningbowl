@@ -25,6 +25,13 @@ export interface EditFocus {
 
 export type ThrowInputResult = 'invalid' | 'recorded' | 'removed';
 
+/** Fields shared by every game of a series. Omitted keys stay untouched. */
+export interface SeriesFields {
+  league?: string;
+  patterns?: string[];
+  alley?: string;
+}
+
 @Injectable()
 export class GameEditService {
   private gamesStore = inject(GamesStore);
@@ -113,13 +120,14 @@ export class GameEditService {
     }
   }
 
-  /** League and patterns are shared by a series: which of them this edit changes, for a game in one. */
-  changedSeriesFields(game: Game): ('league' | 'patterns')[] {
+  /** League, patterns and alley are shared by a series: which of them this edit changes, for a game in one. */
+  changedSeriesFields(game: Game): (keyof SeriesFields)[] {
     const original = this.originalGameState[game.gameId];
     if (!game.isSeries || !original) return [];
-    const changed: ('league' | 'patterns')[] = [];
+    const changed: (keyof SeriesFields)[] = [];
     if ((original.league ?? '') !== (game.league ?? '')) changed.push('league');
     if (JSON.stringify(original.patterns) !== JSON.stringify(game.patterns)) changed.push('patterns');
+    if ((original.alley ?? '') !== (game.alley ?? '')) changed.push('alley');
     return changed;
   }
 
@@ -256,10 +264,11 @@ export class GameEditService {
     return canUndoLastThrow(editedGame.frames, focus.frameIndex, focus.throwIndex);
   }
 
-  // Applies league/patterns to every game of a series and persists immediately
-  async saveSeriesFields(game: Game, league?: string, patterns?: string[]): Promise<void> {
+  // Applies league/patterns/alley to every game of a series and persists immediately
+  async saveSeriesFields(game: Game, fields: SeriesFields): Promise<void> {
     if (!game.isSeries) return;
 
+    const { league, patterns, alley } = fields;
     try {
       const members = this.gamesStore
         .games()
@@ -268,6 +277,7 @@ export class GameEditService {
           ...g,
           ...(league !== undefined && { league, isPractice: !league }),
           ...(patterns !== undefined && { patterns }),
+          ...(alley !== undefined && { alley }),
         }));
 
       await this.gamesStore.saveGamesToLocalStorage(members);
@@ -316,6 +326,7 @@ export class GameEditService {
         ...g,
         league: updatedGame.league,
         patterns: updatedGame.patterns,
+        alley: updatedGame.alley,
         isPractice: !updatedGame.league,
       }));
 

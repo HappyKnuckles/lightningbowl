@@ -6,6 +6,7 @@ import { getGameBallLabels } from '../../utils/game-utils/game-ball.utils';
 
 export interface GameDetails {
   league?: string;
+  alley?: string;
   patterns?: string[];
   balls?: string[];
   date: string;
@@ -137,6 +138,7 @@ export class HighScoreAlertService {
     const balls = getGameBallLabels(game);
     return {
       league: game.league || undefined,
+      alley: game.alley || undefined,
       patterns: game.patterns && game.patterns.length > 0 ? game.patterns : undefined,
       balls: balls.length > 0 ? balls : undefined,
       date: new Date(game.date).toLocaleDateString(),
@@ -231,6 +233,9 @@ export class HighScoreAlertService {
       // GameDetails
       if (details.league) {
         htmlParts.push(`<p style="margin: 3px 0; font-size: 0.9em;"><strong>League:</strong> ${details.league}</p>`);
+      }
+      if (details.alley) {
+        htmlParts.push(`<p style="margin: 3px 0; font-size: 0.9em;"><strong>Alley:</strong> ${details.alley}</p>`);
       }
       if (details.patterns && details.patterns.length > 0) {
         htmlParts.push(`<p style="margin: 3px 0; font-size: 0.9em;"><strong>Patterns:</strong> ${details.patterns.join(', ')}</p>`);

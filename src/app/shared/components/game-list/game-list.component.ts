@@ -34,6 +34,7 @@ import {
   filterOutline,
   gridOutline,
   layersOutline,
+  locationOutline,
   shareOutline,
   trashOutline,
   trophyOutline,
@@ -69,6 +70,7 @@ import { Ball } from 'src/app/core/models/ball.model';
 import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
 import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
 import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
+import { AlleySelectComponent } from '../alley-select/alley-select.component';
 import { BallSelectComponent } from '../ball-select/ball-select.component';
 import { GameReadonlyComponent } from '../game-readonly/game-readonly.component';
 import { GameComponent } from '../game/game.component';
@@ -352,9 +354,9 @@ export class GameListComponent implements OnInit {
   public loadedCount = signal(0);
   public presentingElement?: HTMLElement;
 
-  // Series header editing: league and patterns stay a draft until Save. Changing them in the store right
+  // Series header editing: league, patterns and alley stay a draft until Save. Changing them in the store right
   // away would move the series out of a league's list or a filtered history while it's being edited.
-  seriesDraft = signal<{ rowId: string; league: string; patterns: string[] } | null>(null);
+  seriesDraft = signal<{ rowId: string; league: string; patterns: string[]; alley: string } | null>(null);
   editingSeriesId = computed(() => this.seriesDraft()?.rowId ?? null);
 
   // Accordion open state per game before editing started, restored when editing ends
@@ -381,6 +383,7 @@ export class GameListComponent implements OnInit {
       cloudDownloadOutline,
       filterOutline,
       layersOutline,
+      locationOutline,
       chevronExpandOutline,
     });
   }
@@ -624,7 +627,7 @@ export class GameListComponent implements OnInit {
       return;
     }
     const lead = row.games[0];
-    this.seriesDraft.set({ rowId: row.id, league: lead.league ?? '', patterns: [...lead.patterns] });
+    this.seriesDraft.set({ rowId: row.id, league: lead.league ?? '', patterns: [...lead.patterns], alley: lead.alley ?? '' });
   }
 
   cancelSeriesEdit(): void {
@@ -634,7 +637,7 @@ export class GameListComponent implements OnInit {
   async saveSeriesEdit(row: SeriesRow): Promise<void> {
     const draft = this.seriesDraft();
     if (draft?.rowId !== row.id) return;
-    await this.editService.saveSeriesFields(row.games[0], draft.league, draft.patterns);
+    await this.editService.saveSeriesFields(row.games[0], { league: draft.league, patterns: draft.patterns, alley: draft.alley });
     this.seriesDraft.set(null);
   }
 
@@ -646,10 +649,35 @@ export class GameListComponent implements OnInit {
     this.seriesDraft.update((draft) => draft && { ...draft, patterns });
   }
 
+  async openSeriesAlleySelect(): Promise<void> {
+    const alley = await this.presentAlleySelect(this.seriesDraft()?.alley ?? '');
+    if (alley !== null) this.seriesDraft.update((draft) => draft && { ...draft, alley });
+  }
+
   // LEAGUE
   // Only on the game being edited: Save writes it, to the rest of its series too.
   onEditLeagueChanged(game: Game, league: string): void {
     game.league = league;
+  }
+
+  // ALLEY
+  async openAlleySelect(game: Game): Promise<void> {
+    const alley = await this.presentAlleySelect(game.alley ?? '');
+    if (alley !== null) {
+      game.alley = alley;
+    }
+  }
+
+  /** Presents the picker full screen and returns the picked name, or null when cancelled. */
+  private async presentAlleySelect(selectedAlley: string): Promise<string | null> {
+    const modal = await this.modalCtrl.create({
+      component: AlleySelectComponent,
+      componentProps: { selectedAlley },
+    });
+    await modal.present();
+
+    const { data, role } = await modal.onWillDismiss<string>();
+    return role === 'select' ? (data ?? '') : null;
   }
 
   // HELPERS
@@ -674,8 +702,8 @@ export class GameListComponent implements OnInit {
   }
 
   /**
-   * A series game shown on its own (when a filter hides the rest of its series) can have its league or
-   * patterns changed, and those belong to the whole series. Asks first, so the other games aren't
+   * A series game shown on its own (when a filter hides the rest of its series) can have its league,
+   * patterns or alley changed, and those belong to the whole series. Asks first, so the other games aren't
    * changed unnoticed.
    */
   private async confirmSeriesChange(game: Game): Promise<boolean> {

@@ -85,6 +85,7 @@ ion-item-divider {
     .content {
       ion-item.ball-selector,
       ion-item.pattern-selector,
+      ion-item.alley-selector,
       ion-item.note,
       ::ng-deep app-league-selector ion-item {
         --min-height: 40px;
@@ -200,7 +201,8 @@ ion-item-divider {
 }
 
 .ball-selector,
-.pattern-selector {
+.pattern-selector,
+.alley-selector {
   &::part(detail-icon) {
     opacity: 1;
     color: var(--ion-color-step-650, var(--ion-text-color-step-350, #595959));

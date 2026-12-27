@@ -177,7 +177,7 @@ describe('GameListComponent', () => {
       component.onSeriesLeagueChanged('City Classic');
       component.onSeriesPatternsChanged(['Cheetah']);
 
-      expect(component.seriesDraft()).toEqual({ rowId: 'series-g1', league: 'City Classic', patterns: ['Cheetah'] });
+      expect(component.seriesDraft()).toEqual({ rowId: 'series-g1', league: 'City Classic', patterns: ['Cheetah'], alley: '' });
       expect(mockGamesStore.updateGamesInMemory).not.toHaveBeenCalled();
       expect(row.games.map((g) => g.league)).toEqual(['Monday Night League', 'Monday Night League', 'Monday Night League']);
     });
@@ -190,7 +190,7 @@ describe('GameListComponent', () => {
 
       await component.saveSeriesEdit(row);
 
-      expect(save).toHaveBeenCalledWith(row.games[0], 'City Classic', ['Badger']);
+      expect(save).toHaveBeenCalledWith(row.games[0], { league: 'City Classic', patterns: ['Badger'], alley: '' });
       expect(component.editingSeriesId()).toBeNull();
     });
 

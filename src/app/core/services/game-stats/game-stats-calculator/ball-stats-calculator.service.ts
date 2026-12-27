@@ -194,6 +194,7 @@ export class BallStatsCalculatorService {
           lowestGame: stats.lowestGame === 301 ? 0 : stats.lowestGame,
           gameCount: stats.gameCount,
           cleanGameCount: stats.cleanGames,
+          cleanRate: stats.gameCount > 0 ? Math.round((stats.cleanGames / stats.gameCount) * 100) : 0,
           strikeRate: strikeRate,
         },
       });

@@ -36,7 +36,8 @@
 }
 
 .ball-selector,
-.pattern-selector {
+.pattern-selector,
+.alley-selector {
   &::part(detail-icon) {
     opacity: 1;
     color: var(--ion-color-step-650, var(--ion-text-color-step-350, #595959));
@@ -73,7 +74,8 @@
   }
 
   .details-title,
-  .details-pattern {
+  .details-pattern,
+  .details-alley {
     display: block;
     overflow-wrap: anywhere;
   }
@@ -82,7 +84,8 @@
     font-size: 1rem;
   }
 
-  .details-pattern {
+  .details-pattern,
+  .details-alley {
     margin-top: 4px;
     color: var(--ion-color-medium);
     font-size: 0.75rem;

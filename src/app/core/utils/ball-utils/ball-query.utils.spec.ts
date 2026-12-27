@@ -1,4 +1,4 @@
-import { BallFilter, CoreType, CoverstockType, Market } from 'src/app/core/models/filter.model';
+import { BallFilter, CoreType, Market } from 'src/app/core/models/filter.model';
 import { BallSortField, BallSortOption, SortDirection } from 'src/app/core/models/sort.model';
 
 import { BallQueryInput, buildBallQueryParams } from './ball-query.utils';
@@ -47,7 +47,7 @@ describe('buildBallQueryParams', () => {
         brands: ['Storm', 'Hammer'],
         cores: ['Velocity'],
         coverstocks: ['TX-16'],
-        coverstockTypes: [CoverstockType.SOLID_REACTIVE],
+        coverstockTypes: ['Solid Reactive'],
         market: Market.INT,
         coreType: CoreType.ASYMMETRIC,
         availability: true,

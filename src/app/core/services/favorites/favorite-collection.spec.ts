@@ -63,7 +63,7 @@ describe('FavoriteCollection', () => {
 
     expect(favorites.all().map((item) => item.name)).toEqual(['B', 'A']);
     expect(favorites.keys()).toEqual(['b', 'a']);
-    expect(favorites.items().get('a')).toEqual({ id: 'a', name: 'A' });
+    expect(favorites.favorites().get('a')).toEqual({ id: 'a', name: 'A' });
   });
 
   it('writes items saved in an older shape back once in the current one', () => {

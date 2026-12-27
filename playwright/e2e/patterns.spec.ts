@@ -23,13 +23,13 @@ test.describe('pattern library (mocked API)', () => {
 
   test("opens a pattern with its oil data, which the list doesn't load", async ({ app }) => {
     const details: string[] = [];
-    app.page.on('request', (r) => /\/api\/patterns\/[^?]+$/.test(r.url()) && details.push(r.url()));
+    app.page.on('request', (r) => /\/api\/v2\/patterns\/[^?]+$/.test(r.url()) && details.push(r.url()));
     await app.boot('/tabs/pattern', { mockApi: 'patterns' });
 
     await new PatternPage(app.page).openFirstPattern();
 
     await expect(app.page.locator('ion-modal.show-modal app-pattern-info')).toBeVisible();
     expect(details).toHaveLength(1);
-    expect(new URL(details[0]).pathname).toBe('/api/patterns/kegel-main-street');
+    expect(new URL(details[0]).pathname).toBe('/api/v2/patterns/kegel-main-street');
   });
 });

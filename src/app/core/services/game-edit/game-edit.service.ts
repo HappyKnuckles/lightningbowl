@@ -2,7 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { ImpactStyle } from '@capacitor/haptics';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { GamesStore } from 'src/app/core/stores/games.store';
-import { Frame, Game } from '../../models/game.model';
+import { Frame, Game, ThrowBall } from '../../models/game.model';
+import {
+  clearThrowBalls as clearThrowBallsInFrames,
+  countThrowBalls,
+  setThrowBall as setThrowBallInFrames,
+} from '../../utils/game-utils/game-ball.utils';
 import { calculateIsClean, cloneFrames, recordThrow, removeThrow } from '../../utils/game-utils/frame.utils';
 import { canUndoLastThrow, isGameValid, isValidFrameScore } from '../../utils/game-utils/game-validation.utils';
 import { applyPinModeUndo, getAvailablePins, isCellAccessible, processPinThrow } from '../../utils/game-utils/pin.utils';
@@ -70,10 +75,6 @@ export class GameEditService {
     delete this.editedGameStates[game.gameId];
     delete this.editedFocusMap[game.gameId];
 
-    if (game.isSeries) {
-      this.propagateSeriesFields(game, game.league, game.patterns);
-    }
-
     this.isEditModeMap[game.gameId] = false;
     this.hapticService.vibrate(ImpactStyle.Light);
   }
@@ -89,11 +90,7 @@ export class GameEditService {
         return false;
       }
 
-      const original = this.originalGameState[game.gameId];
-      const leagueChanged = original && original.league !== updatedGame.league;
-      const patternsChanged = original && JSON.stringify(original.patterns) !== JSON.stringify(updatedGame.patterns);
-
-      if (updatedGame.isSeries && (leagueChanged || patternsChanged)) {
+      if (this.changedSeriesFields(game).length > 0) {
         await this.saveWithSeriesPropagation(updatedGame);
       } else {
         await this.gamesStore.saveGameToLocalStorage(updatedGame);
@@ -114,6 +111,16 @@ export class GameEditService {
       console.error('Error saving game edit:', error);
       return false;
     }
+  }
+
+  /** League and patterns are shared by a series: which of them this edit changes, for a game in one. */
+  changedSeriesFields(game: Game): ('league' | 'patterns')[] {
+    const original = this.originalGameState[game.gameId];
+    if (!game.isSeries || !original) return [];
+    const changed: ('league' | 'patterns')[] = [];
+    if ((original.league ?? '') !== (game.league ?? '')) changed.push('league');
+    if (JSON.stringify(original.patterns) !== JSON.stringify(game.patterns)) changed.push('patterns');
+    return changed;
   }
 
   // SCORE MODE
@@ -146,6 +153,40 @@ export class GameEditService {
   }
 
   // PIN MODE
+  setThrowBall(game: Game, frameIndex: number, throwIndex: number, ball: ThrowBall | undefined): void {
+    const editedGame = this.editedGameStates[game.gameId];
+    const target = editedGame ?? game;
+
+    const frames = cloneFrames(target.frames);
+    if (!frames[frameIndex]) return;
+
+    setThrowBallInFrames(frames, frameIndex, throwIndex, ball);
+
+    if (editedGame) {
+      this.editedGameStates[game.gameId] = { ...editedGame, frames };
+    } else {
+      Object.assign(game, { frames });
+    }
+  }
+
+  /** Recorded throws carrying a ball, read from the edit in progress when there is one. */
+  countThrowBalls(game: Game): number {
+    return countThrowBalls((this.editedGameStates[game.gameId] ?? game).frames);
+  }
+
+  /** Strip the per-throw balls, in the edit in progress when there is one. */
+  clearThrowBalls(game: Game): void {
+    const editedGame = this.editedGameStates[game.gameId];
+    const frames = cloneFrames((editedGame ?? game).frames);
+    clearThrowBallsInFrames(frames);
+
+    if (editedGame) {
+      this.editedGameStates[game.gameId] = { ...editedGame, frames };
+    } else {
+      Object.assign(game, { frames });
+    }
+  }
+
   selectCell(game: Game, frameIndex: number, throwIndex: number): void {
     if (!this.isEditModeMap[game.gameId] || !game.isPinMode) return;
 
@@ -237,24 +278,6 @@ export class GameEditService {
       this.toastService.showToast(TOAST_MESSAGES.gameUpdateError, 'bug', true);
       console.error('Error saving series edit:', error);
     }
-  }
-
-  // SERIES PROPAGATION (in-memory only)
-  propagateSeriesFields(game: Game, league?: string, patterns?: string[]): void {
-    if (!game.isSeries) return;
-
-    this.gamesStore.updateGamesInMemory((games) =>
-      games.map((g) => {
-        if (g.seriesId === game.seriesId) {
-          return {
-            ...g,
-            ...(league !== undefined && { league }),
-            ...(patterns !== undefined && { patterns }),
-          };
-        }
-        return g;
-      }),
-    );
   }
 
   // PRIVATE HELPERS

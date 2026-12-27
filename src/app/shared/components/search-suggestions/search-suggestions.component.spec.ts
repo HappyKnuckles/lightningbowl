@@ -3,18 +3,19 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { SearchHistoryService } from 'src/app/core/services/search-history/search-history.service';
 import { SearchSuggestionsComponent } from './search-suggestions.component';
+import { createSpyObj, SpyObj } from '../../../../testing/spy-obj';
 
 describe('SearchSuggestionsComponent', () => {
   let component: SearchSuggestionsComponent;
   let fixture: ComponentFixture<SearchSuggestionsComponent>;
   let historySignal: ReturnType<typeof signal<string[]>>;
-  let searchHistoryService: jasmine.SpyObj<SearchHistoryService>;
+  let searchHistoryService: SpyObj<SearchHistoryService>;
 
   beforeEach(async () => {
     historySignal = signal<string[]>([]);
-    searchHistoryService = jasmine.createSpyObj('SearchHistoryService', ['history', 'addSearch', 'removeSearch']);
-    searchHistoryService.history.and.callFake(() => historySignal.asReadonly());
-    searchHistoryService.removeSearch.and.resolveTo();
+    searchHistoryService = createSpyObj(['history', 'addSearch', 'removeSearch']);
+    searchHistoryService.history.mockImplementation(() => historySignal.asReadonly());
+    searchHistoryService.removeSearch.mockResolvedValue(undefined);
 
     await TestBed.configureTestingModule({
       imports: [SearchSuggestionsComponent],
@@ -35,7 +36,7 @@ describe('SearchSuggestionsComponent', () => {
     historySignal.set(['zen']);
     fixture.detectChanges();
 
-    expect(component.isVisible()).toBeFalse();
+    expect(component.isVisible()).toBe(false);
     expect(fixture.debugElement.query(By.css('.suggestion-panel'))).toBeNull();
   });
 
@@ -76,7 +77,7 @@ describe('SearchSuggestionsComponent', () => {
     fixture.detectChanges();
 
     expect(component.displayedSuggestions()).toEqual([]);
-    expect(component.isVisible()).toBeFalse();
+    expect(component.isVisible()).toBe(false);
   });
 
   it('renders the Recent and Suggestions sections when both have entries', () => {
@@ -90,18 +91,28 @@ describe('SearchSuggestionsComponent', () => {
     expect(labels).toEqual(['Recent', 'Suggestions']);
   });
 
-  it('emits the picked term on pointerdown and prevents the searchbar blur', () => {
+  it('emits the picked term on click', () => {
     historySignal.set(['zen']);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
 
     const selected: string[] = [];
     component.suggestionSelected.subscribe((term) => selected.push(term));
-    const event = new Event('pointerdown', { cancelable: true });
-    fixture.debugElement.query(By.css('ion-item')).triggerEventHandler('pointerdown', event);
+    const event = new Event('click', { cancelable: true });
+    fixture.debugElement.query(By.css('ion-item')).triggerEventHandler('click', event);
 
     expect(selected).toEqual(['zen']);
-    expect(event.defaultPrevented).toBeTrue();
+  });
+
+  it('cancels mousedown on the panel so the searchbar keeps focus', () => {
+    historySignal.set(['zen']);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    fixture.nativeElement.querySelector('ion-item').dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it('removes a history entry without selecting it', () => {
@@ -111,8 +122,8 @@ describe('SearchSuggestionsComponent', () => {
 
     const selected: string[] = [];
     component.suggestionSelected.subscribe((term) => selected.push(term));
-    const event = new Event('pointerdown', { cancelable: true });
-    fixture.debugElement.query(By.css('.remove-button')).triggerEventHandler('pointerdown', event);
+    const event = new Event('click', { cancelable: true });
+    fixture.debugElement.query(By.css('.remove-button')).triggerEventHandler('click', event);
 
     expect(searchHistoryService.removeSearch).toHaveBeenCalledWith('balls', 'zen');
     expect(selected).toEqual([]);

@@ -14,13 +14,12 @@ import {
   IonMenu,
   IonSelect,
   IonSelectOption,
-  IonSpinner,
   IonTitle,
   IonToolbar,
   MenuController,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { bowlingBallOutline, cameraOutline, cloudDownloadOutline, cloudUploadOutline, personCircleOutline } from 'ionicons/icons';
+import { bowlingBallOutline, cameraOutline, cloudDownloadOutline, cloudUploadOutline, handRightOutline, personCircleOutline } from 'ionicons/icons';
 import { filter } from 'rxjs/operators';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { ExcelService } from 'src/app/core/services/excel/excel.service';
@@ -33,7 +32,7 @@ import { SettingsStore } from 'src/app/core/stores/settings.store';
 import { GameOcrImportComponent } from '../game-ocr-import/game-ocr-import.component';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { UserService } from 'src/app/core/services/user/user.service';
-import { InputCustomEvent } from '@ionic/angular';
+import { InputCustomEvent } from '@ionic/angular/lazy';
 
 /** Pages that own their toolbar start slot and therefore get no menu. */
 const MENULESS_ROUTES = ['/tabs/arsenal', '/tabs/balls'];
@@ -55,7 +54,6 @@ const MENULESS_ROUTES = ['/tabs/arsenal', '/tabs/balls'];
     IonLabel,
     IonSelect,
     IonSelectOption,
-    IonSpinner,
     GameOcrImportComponent,
     LeagueSelectorComponent,
   ],
@@ -80,7 +78,7 @@ export class SideMenuComponent {
   userService = inject(UserService);
 
   constructor() {
-    addIcons({ cameraOutline, cloudUploadOutline, cloudDownloadOutline, personCircleOutline, bowlingBallOutline });
+    addIcons({ cameraOutline, cloudUploadOutline, cloudDownloadOutline, personCircleOutline, bowlingBallOutline, handRightOutline });
 
     this.updateDisabledState();
     this.router.events
@@ -99,35 +97,15 @@ export class SideMenuComponent {
   }
 
   async scanScoreboard(): Promise<void> {
-    await this.menuController.close();
-    await this.ocrImport.open();
+    const opened = await this.ocrImport.open();
+    if (opened) {
+      await this.menuController.close();
+    }
   }
 
   async openFileInput(): Promise<void> {
-    await this.menuController.close();
-
     if (this.gamesStore.games().length === 0) {
-      const importInfoAlert = await this.alertController.create({
-        header: 'Info',
-        message: 'You can import files from PinPal or our custom Excel file.',
-        buttons: [
-          {
-            text: 'Continue',
-            role: 'confirm',
-            handler: () => {
-              this.fileImport.nativeElement.click();
-            },
-          },
-          {
-            text: 'Download .XLSX template',
-            role: 'cancel',
-            handler: () => {
-              this.exportToExcel();
-            },
-          },
-        ],
-      });
-      await importInfoAlert.present();
+      await this.presentImportInfoAlert();
       return;
     }
 
@@ -136,9 +114,11 @@ export class SideMenuComponent {
 
   async handleFileUpload(): Promise<void> {
     try {
-      this.loadingService.setLoading(true);
       const input = this.fileImport.nativeElement;
       if (!input.files || input.files.length === 0) return;
+
+      await this.menuController.close();
+      this.loadingService.setLoading(true);
       const file = input.files[0];
       const importResult = await this.importDispatcherService.importFromFile(file);
 
@@ -157,14 +137,20 @@ export class SideMenuComponent {
   }
 
   async exportToExcel(): Promise<void> {
-    await this.menuController.close();
+    void this.menuController.close();
 
     try {
-      const gotPermission = await this.excelService.exportToExcel();
-      if (gotPermission) {
-        this.toastService.showToast(TOAST_MESSAGES.excelFileDownloadSuccess, 'checkmark-outline');
-      } else {
-        await this.showPermissionDeniedAlert();
+      const result = await this.excelService.exportToExcel();
+      switch (result) {
+        case 'success':
+          this.toastService.showToast(TOAST_MESSAGES.excelFileDownloadSuccess, 'checkmark-outline');
+          break;
+        case 'permission-denied':
+          await this.showPermissionDeniedAlert();
+          break;
+        case 'cancelled':
+          // User dismissed the share sheet without saving/sending it anywhere — nothing to report.
+          break;
       }
     } catch (error) {
       this.toastService.showToast(TOAST_MESSAGES.excelFileDownloadError, 'bug', true);
@@ -176,9 +162,41 @@ export class SideMenuComponent {
     this.settingsStore.savePinInputMode(pinMode);
   }
 
+  saveBallTracking(tracking: string): void {
+    this.settingsStore.saveBallTracking(tracking);
+  }
+
+  saveHandedness(handedness: string): void {
+    this.settingsStore.saveHandedness(handedness);
+  }
+
   private updateDisabledState(): void {
     const path = this.router.url.split('?')[0];
     this.isDisabled.set(MENULESS_ROUTES.includes(path));
+  }
+
+  private async presentImportInfoAlert(): Promise<void> {
+    const importInfoAlert = await this.alertController.create({
+      header: 'Info',
+      message: 'You can import files from PinPal or our custom Excel file.',
+      buttons: [
+        {
+          text: 'Continue',
+          role: 'confirm',
+          handler: () => {
+            this.fileImport.nativeElement.click();
+          },
+        },
+        {
+          text: 'Download .XLSX template',
+          role: 'cancel',
+          handler: () => {
+            this.exportToExcel();
+          },
+        },
+      ],
+    });
+    await importInfoAlert.present();
   }
 
   private async showPermissionDeniedAlert(): Promise<void> {

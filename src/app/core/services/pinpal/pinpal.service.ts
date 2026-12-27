@@ -1,15 +1,22 @@
 import { Injectable } from '@angular/core';
 import initSqlJs, { Database, SqlJsStatic, SqlValue } from 'sql.js';
 import { Ball } from 'src/app/core/models/ball.model';
+import { BallService } from 'src/app/core/services/ball/ball.service';
+import { NetworkService } from 'src/app/core/services/network/network.service';
+import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { GameScoreCalculatorService } from 'src/app/core/services/game-score-calculator/game-score-calculator.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { Frame, Game, Throw } from '../../models/game.model';
+import { sameGameBall, toGameBall, toThrowBall } from '../../utils/game-utils/game-ball.utils';
 import { calculateIsClean, createEmptyFrames } from '../../utils/game-utils/frame.utils';
 import { sortGameHistoryByDate } from '../../utils/sort-utils/sort.utils';
 import { ToastService } from '../toast/toast.service';
+import { ballKey } from 'src/app/core/utils/ball-utils/stored-ball.utils';
+import { patternTitleKey } from 'src/app/core/utils/pattern-utils/known-pattern.utils';
+import { mapWithConcurrency } from 'src/app/core/utils/async-utils/concurrency.utils';
 
 interface GameRow {
   pk: number;
@@ -30,11 +37,16 @@ interface RawFrameRow {
 })
 export class PinpalService {
   private static readonly SQLITE_HEADER = 'SQLite format 3';
+  private static readonly SEARCH_CONCURRENCY = 4;
+  private static readonly PATTERN_CANDIDATES = 10;
   private sqlInstance: SqlJsStatic | null = null;
 
   constructor(
     private ballsStore: BallsStore,
+    private ballService: BallService,
+    private networkService: NetworkService,
     private patternsStore: PatternsStore,
+    private patternService: PatternService,
     private gamesStore: GamesStore,
     private scoreCalculator: GameScoreCalculatorService,
     private gameFilterService: GameFilterService,
@@ -53,12 +65,11 @@ export class PinpalService {
       const gameRows = this.queryGames(db);
       const timestamp = Date.now();
 
-      // Namen für Matching laden
-      const availableBalls = this.ballsStore.allBalls();
-      const availableBallNames = availableBalls.map((b) => b.ball_name);
-      const availableBallsByName = new Map(availableBalls.map((ball) => [ball.ball_name.toLowerCase(), ball]));
-      const availablePatternNames = this.patternsStore.allPatterns().map((p) => p.title || '');
-      const ballsToAddToArsenal = new Map<string, Ball>();
+      // Ball candidates for name matching: known balls plus API search results
+      // for every distinct ball name in the import.
+      const availableBalls = await this.findBallCandidates(gameRows.map((row) => row.ballName));
+      const availableBallNames = [...new Set(availableBalls.map((b) => b.ball_name))];
+      const availablePatternNames = await this.findPatternCandidates(gameRows.map((row) => row.patternName));
 
       const games: Game[] = [];
       for (let i = 0; i < gameRows.length; i++) {
@@ -77,13 +88,6 @@ export class PinpalService {
 
         const matchedBall = this.findBestMatch(row.ballName, availableBallNames);
         const matchedPattern = this.findBestMatch(row.patternName, availablePatternNames);
-        const matchedBallObject = matchedBall ? availableBallsByName.get(matchedBall.toLowerCase()) : undefined;
-
-        if (matchedBallObject) {
-          const ballKey = `${matchedBallObject.ball_id}_${matchedBallObject.core_weight}`;
-          ballsToAddToArsenal.set(ballKey, matchedBallObject);
-        }
-
         games.push({
           gameId: `${timestamp}_${i}_${Math.random().toString(36).slice(2, 9)}`,
           date: this.parseDate(row.weekDate),
@@ -96,14 +100,18 @@ export class PinpalService {
           isPinMode: isPinMode,
           league: row.leagueName ?? '',
           patterns: matchedPattern ? [matchedPattern] : [],
-          balls: matchedBall ? [matchedBall] : [],
+          // PinPal stores no weights: the arsenal's weight for the ball, else the default
+          balls: matchedBall ? [toGameBall(matchedBall, this.ballsStore.arsenal(), this.ballsStore.knownBalls())] : [],
           note: row.notes ?? '',
         });
       }
 
       const sortedGames = sortGameHistoryByDate(games);
       await this.gamesStore.saveGamesToLocalStorage(sortedGames);
-      const arsenalSaveResults = await Promise.allSettled([...ballsToAddToArsenal.values()].map((ball) => this.ballsStore.saveBallToArsenal(ball)));
+      const used = games.flatMap((game) => game.balls ?? []);
+      const owned = (ball: Ball) => this.ballsStore.arsenal().some((b) => sameGameBall(toThrowBall(b), toThrowBall(ball)));
+      const toAdd = availableBalls.filter((ball) => used.some((stored) => sameGameBall(stored, toThrowBall(ball))) && !owned(ball));
+      const arsenalSaveResults = await Promise.allSettled(toAdd.map((ball) => this.ballsStore.saveBallToArsenal(ball)));
       const failedArsenalSaves = arsenalSaveResults.filter((result) => result.status === 'rejected');
       if (failedArsenalSaves.length > 0) {
         this.toastService.showToast("Import finished, but some balls couldn't be added to the arsenal.", 'bug-outline');
@@ -260,8 +268,49 @@ export class PinpalService {
   }
 
   /**
-   * Fuzzy Matching Logik
+   * Known balls plus the top API matches for each name the known balls don't have exactly. Offline
+   * only the known balls; online at most a few searches at a time, however many names there are.
    */
+  private async findBallCandidates(names: (string | null)[]): Promise<Ball[]> {
+    const known = this.ballsStore.knownBalls();
+    const knownNames = new Set(known.map((ball) => ball.ball_name.toLowerCase()));
+    const unique = [...new Set(names.map((name) => name?.trim()).filter((name): name is string => !!name))];
+    const unknown = unique.filter((name) => !knownNames.has(name.toLowerCase()));
+    if (unknown.length === 0 || this.networkService.isOffline) return known;
+
+    const found = (
+      await mapWithConcurrency(unknown, PinpalService.SEARCH_CONCURRENCY, async (name) => {
+        try {
+          return await this.ballService.findBallsByText(name, undefined, 10);
+        } catch (error) {
+          console.warn(`PinPal import: ball search for "${name}" failed`, error);
+          return [];
+        }
+      })
+    ).flat();
+
+    const seen = new Set(known.map(ballKey));
+    return [...known, ...found.filter((b) => !seen.has(ballKey(b)))];
+  }
+
+  /** Pattern titles to match imported names against: the bowler's patterns plus API search results for every other name. */
+  private async findPatternCandidates(names: (string | null)[]): Promise<string[]> {
+    const known = this.patternsStore.myPatterns().map((pattern) => pattern.title ?? '');
+    const knownTitles = new Set(known.map(patternTitleKey));
+    const unique = [...new Set(names.map((name) => name?.trim()).filter((name): name is string => !!name))];
+    const unknown = unique.filter((name) => !knownTitles.has(patternTitleKey(name)));
+    if (unknown.length === 0 || this.networkService.isOffline) return known;
+
+    // findPatternsPage never throws: a failed search just finds nothing
+    const found = (
+      await mapWithConcurrency(unknown, PinpalService.SEARCH_CONCURRENCY, async (name) => {
+        const { items } = await this.patternService.findPatternsPage(name, 0);
+        return items.slice(0, PinpalService.PATTERN_CANDIDATES).map((pattern) => pattern.title);
+      })
+    ).flat();
+    return [...new Set([...known, ...found])];
+  }
+
   private findBestMatch(input: string | null, available: string[]): string | null {
     if (!input) return null;
     const sanitized = input.trim().toLowerCase();

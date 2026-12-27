@@ -1,5 +1,6 @@
-import { ArsenalBall, Ball } from 'src/app/core/models/ball.model';
+import { Ball } from 'src/app/core/models/ball.model';
 import { Game } from 'src/app/core/models/game.model';
+import { getThrowBallKey } from './game-ball.utils';
 
 export interface UsageStats {
   count: number;
@@ -12,8 +13,8 @@ export interface UsageStats {
 export function countBallUsage(games: readonly Game[]): Map<string, UsageStats> {
   const usage = new Map<string, UsageStats>();
   for (const game of games) {
-    for (const key of game.balls ?? []) {
-      bump(usage, key, game.date);
+    for (const ball of game.balls ?? []) {
+      bump(usage, getThrowBallKey(ball), game.date);
     }
   }
   return usage;
@@ -48,20 +49,9 @@ export function rankByUsage<T>(items: readonly T[], usage: Map<string, UsageStat
   });
 }
 
-/**
- * Arsenal sorted by how often each ball was thrown, most used first, labelled for selection lists.
- * Games reference balls by name only, so a ball owned at several weights collapses to one entry.
- */
-export function rankArsenalForSelection(arsenal: readonly Ball[], games: readonly Game[]): ArsenalBall[] {
-  const usage = countBallUsage(games);
-  const seen = new Set<string>();
-  return rankByUsage(arsenal, usage, (ball) => ball.ball_name + ball.core_weight)
-    .filter((ball) => {
-      if (seen.has(ball.ball_name)) return false;
-      seen.add(ball.ball_name);
-      return true;
-    })
-    .map((ball) => ({ ...ball, ball_label: `${ball.ball_name} ${ball.core_weight}lbs` }));
+/** The arsenal sorted by how often each ball was thrown, most used first. */
+export function rankArsenalByUsage(arsenal: readonly Ball[], games: readonly Game[]): Ball[] {
+  return rankByUsage(arsenal, countBallUsage(games), (ball) => getThrowBallKey({ name: ball.ball_name, weight: ball.core_weight }));
 }
 
 function bump(usage: Map<string, UsageStats>, key: string, date: number): void {

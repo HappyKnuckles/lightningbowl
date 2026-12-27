@@ -1,0 +1,19 @@
+<ion-item
+  id="ball-filter"
+  class="ball-selector"
+  button
+  detail="true"
+  detailIcon="chevron-expand-outline"
+  [disabled]="ballsStore.arsenal().length === 0">
+  <ion-label>Balls</ion-label>
+  <span class="ion-text-right">{{ summary() }}</span>
+</ion-item>
+<ion-modal trigger="ball-filter" [presentingElement]="presentingElement">
+  <ng-template>
+    <app-generic-typeahead
+      [items]="picker().items"
+      [config]="typeaheadConfig"
+      [prevSelectedItems]="picker().selected"
+      (selectedObjectsChange)="select($event)"></app-generic-typeahead>
+  </ng-template>
+</ion-modal>

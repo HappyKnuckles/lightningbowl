@@ -14,13 +14,12 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { InputCustomEvent } from '@ionic/angular';
+import { InputCustomEvent } from '@ionic/angular/lazy';
 import {
-  IonAccordion,
-  IonAccordionGroup,
-  IonCheckbox,
+  AlertController,
   IonCol,
   IonGrid,
+  IonIcon,
   IonInput,
   IonItem,
   IonLabel,
@@ -28,12 +27,14 @@ import {
   IonModal,
   IonRow,
   IonTextarea,
-} from '@ionic/angular/standalone';
+  IonTitle,
+  IonToolbar,
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronExpandOutline } from 'ionicons/icons';
+import { bowlingBallOutline, chevronExpandOutline, chevronForward, documentTextOutline } from 'ionicons/icons';
 import { PINS } from 'src/app/core/constants/app.constants';
-import { ArsenalBall, Ball } from 'src/app/core/models/ball.model';
-import { Game } from 'src/app/core/models/game.model';
+import { Ball } from 'src/app/core/models/ball.model';
+import { BallTracking, Frame, Game, ThrowBall } from 'src/app/core/models/game.model';
 import { Pattern } from 'src/app/core/models/pattern.model';
 import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
@@ -45,13 +46,26 @@ import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
-import { countPatternUsage, rankArsenalForSelection, rankByUsage } from 'src/app/core/utils/game-utils/usage.utils';
+import {
+  countThrowBalls,
+  findBall,
+  formatThrowBall,
+  getGameBallLabels,
+  getThrowBallForPosition,
+  getUniqueGameBalls,
+  getThrowBallKey,
+  resolveBallTracking,
+} from 'src/app/core/utils/game-utils/game-ball.utils';
+import { rankArsenalByUsage } from 'src/app/core/utils/game-utils/usage.utils';
 import { createEmptyGame, getThrowValue } from 'src/app/core/utils/game-utils/frame.utils';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { PinDeckComponent } from '../pin-deck/pin-deck.component';
 import { PinInputComponent, ThrowConfirmedEvent } from '../pin-input/pin-input.component';
 import { formatThrowDisplay } from 'src/app/core/utils/game-utils/score-input.utils';
+import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
+import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface ThrowCellView {
   value: number | undefined;
@@ -60,7 +74,12 @@ interface ThrowCellView {
   pinsStanding: number[];
   showPinDeck: boolean;
   disabled: boolean;
+  ballThumb: string | undefined;
+  ballLabel: string;
 }
+
+/** Ball thumbnails stacked on the details line before the rest collapse into "+N". */
+const DETAILS_BALL_THUMBS = 5;
 
 interface FrameView {
   frameIndex: number;
@@ -79,12 +98,12 @@ interface FrameView {
   providers: [KeyboardToolbarService],
   imports: [
     IonList,
-    IonCheckbox,
     IonItem,
     IonTextarea,
     IonGrid,
     IonRow,
     IonCol,
+    IonIcon,
     IonInput,
     FormsModule,
     LeagueSelectorComponent,
@@ -93,21 +112,21 @@ interface FrameView {
     IonLabel,
     PinInputComponent,
     PinDeckComponent,
-    IonAccordion,
-    IonAccordionGroup,
+    IonToolbar,
+    IonTitle,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class GameComponent implements OnInit {
   // --- Inputs ---
-  ballSelectorId = input<string>();
   showMetadata = input<boolean>(true);
-  patternModalId = input.required<string>();
   game = input.required<Game>();
-  maxScore = input<number | undefined>(undefined);
   strikeDisabled = input<boolean>(true);
   spareDisabled = input<boolean>(true);
   isPinInputMode = input<boolean>(false);
+
+  hidePinInput = input<boolean>(false);
+  highlightCurrentThrow = input<boolean>(true);
 
   // Pin Input Mode
   pinsLeftStanding = input<number[]>(PINS);
@@ -117,14 +136,16 @@ export class GameComponent implements OnInit {
   canSpare = input<boolean>(false);
   canUndo = input<boolean>(false);
   isGameComplete = input<boolean>(false);
+  /** Earlier games (oldest first) the ball carry-over continues from, see `getCarryOverThrowBall`. */
+  carryOverGames = input<Frame[][]>([]);
 
   // --- Outputs ---
   throwInput = output<{ frameIndex: number; throwIndex: number; value: string }>();
   leagueChanged = output<string>();
-  isPracticeChanged = output<boolean>();
   patternChanged = output<string[]>();
   noteChanged = output<string>();
-  ballsChanged = output<string[]>();
+  ballsChanged = output<ThrowBall[]>();
+  throwBallChanged = output<{ frameIndex: number; throwIndex: number; ball: ThrowBall | undefined }>();
   toolbarStateChanged = output<{ show: boolean; offset: number }>();
   inputFocused = output<{ frameIndex: number; throwIndex: number }>();
 
@@ -140,7 +161,6 @@ export class GameComponent implements OnInit {
   // --- View Children ---
   @ViewChildren(IonInput) inputs!: QueryList<IonInput>;
   @ViewChild('leagueSelector') leagueSelector!: LeagueSelectorComponent;
-  @ViewChild('checkbox') checkbox!: IonCheckbox;
 
   // --- Computed State ---
   currentGame: Signal<Game> = computed(() => this.game() || createEmptyGame());
@@ -148,6 +168,24 @@ export class GameComponent implements OnInit {
   frameVms: Signal<FrameView[]> = computed(() => {
     const frames = this.game()?.frames ?? [];
     const frameScores = this.game()?.frameScores ?? [];
+    const arsenal = this.ballsStore.arsenal();
+
+    // A throw's own recorded ball is shown as-is — no carry-over guessing for display, so a
+    // throw the user explicitly left without a ball renders empty rather than borrowing a
+    // neighbor's. Every recorded ball gets its indicator here: while a game is being entered
+    // the thumbnail is the confirmation that the pick landed on the throw, so it has to appear
+    // from the first throw on, even for a game bowled with one ball. The saved view thins them
+    // out again (see GameReadonlyComponent).
+    // Resolve each distinct ball once.
+    const thumbCache = new Map<string, string | undefined>();
+    const resolveThumb = (ball: ThrowBall): string | undefined => {
+      const key = getThrowBallKey(ball);
+      if (!thumbCache.has(key)) {
+        const arsenalBall = findBall(ball, arsenal);
+        thumbCache.set(key, arsenalBall?.thumbnail_image ? ballImageUrl(arsenalBall) : undefined);
+      }
+      return thumbCache.get(key);
+    };
 
     return Array.from({ length: 10 }, (_, frameIndex): FrameView => {
       const frame = frames[frameIndex];
@@ -157,6 +195,8 @@ export class GameComponent implements OnInit {
 
       const throws = Array.from({ length: isTenth ? 3 : 2 }, (_, throwIndex): ThrowCellView => {
         const value = getThrowValue(frame, throwIndex);
+        const storedBall = frame?.throws?.[throwIndex]?.ball;
+        const ball = storedBall?.name ? storedBall : undefined;
         return {
           value,
           display: formatThrowDisplay(frame, throwIndex, isTenth),
@@ -164,6 +204,8 @@ export class GameComponent implements OnInit {
           pinsStanding: frame?.throws?.[throwIndex]?.pinsLeftStanding ?? [],
           showPinDeck: value !== undefined && (throwIndex !== 1 || isTenth || first !== 10),
           disabled: (throwIndex === 1 && !isTenth && first === 10) || (throwIndex === 2 && first !== 10 && (first ?? 0) + (second ?? 0) !== 10),
+          ballThumb: ball ? resolveThumb(ball) : undefined,
+          ballLabel: formatThrowBall(ball),
         };
       });
 
@@ -183,27 +225,96 @@ export class GameComponent implements OnInit {
     });
   });
 
-  ballsText = computed(() => (this.currentGame().balls ?? []).join(', '));
-  patternsText = computed(() => (this.currentGame().patterns ?? []).join(', '));
+  ballsText = computed(() => getGameBallLabels(this.currentGame()).join(', '));
 
-  /** Patterns sorted by how often they were played, most used first. */
-  rankedPatterns = computed(() => {
-    const usage = countPatternUsage(this.gamesStore.games());
-    return rankByUsage(this.patternsStore.allPatterns(), usage, (pattern) => pattern.title ?? '');
+  /**
+   * Which ball UI this game gets. A game that already carries ball data keeps its own mode;
+   * an untouched one follows the user's default. Per-throw picking lives on the pin pad,
+   * so it is only offered while pin input is on.
+   */
+  ballTracking = computed<BallTracking>(() => resolveBallTracking(this.currentGame(), this.settingsStore.ballTracking()));
+
+  /** Per-throw picking needs the pin pad; everything else falls back to the game-level selection. */
+  isThrowTracking = computed(() => this.ballTracking() === 'throw' && this.isPinInputMode());
+
+  /**
+   * The pad locks only while a finished game's cursor rests on its very last throw, where a
+   * stray confirm would silently overwrite the score just bowled. Tapping any earlier cell
+   * moves the cursor off that spot and reopens the pad, which is how a finished game gets
+   * corrected — pins and ball alike.
+   */
+  isPinPadLocked = computed(() => {
+    if (!this.isGameComplete()) return false;
+
+    const frames = this.game()?.frames ?? [];
+    for (let frameIndex = frames.length - 1; frameIndex >= 0; frameIndex--) {
+      const throwCount = frames[frameIndex]?.throws?.length ?? 0;
+      if (throwCount > 0) {
+        return this.currentFrameIndex() === frameIndex && this.currentThrowIndex() === throwCount - 1;
+      }
+    }
+    return true;
   });
 
-  /** Arsenal sorted by how often each ball was thrown, most used first. */
-  arsenalOptions = computed(() => rankArsenalForSelection(this.ballsStore.arsenal(), this.gamesStore.games()));
+  /** Read-only summary of the balls used per throw: "IQ Tour · 34 throws". */
+  throwBallSummary = computed(() => {
+    const counts = new Map<string, { label: string; throws: number }>();
+    let untracked = 0;
+    for (const frame of this.currentGame().frames ?? []) {
+      for (const t of frame.throws ?? []) {
+        if (!t.ball?.name) {
+          untracked++;
+          continue;
+        }
+        const label = formatThrowBall(t.ball);
+        const entry = counts.get(label) ?? { label, throws: 0 };
+        entry.throws++;
+        counts.set(label, entry);
+      }
+    }
+    return {
+      balls: [...counts.values()].sort((a, b) => b.throws - a.throws),
+      untracked,
+    };
+  });
+  patternsText = computed(() => (this.currentGame().patterns ?? []).join(', '));
+  /** The ball typeahead's list and selection for this game. */
+  ballPicker = computed(() =>
+    ballPickerFor(this.currentGame().balls, rankArsenalByUsage(this.ballsStore.arsenal(), this.gamesStore.games()), this.ballsStore.knownBalls()),
+  );
+
+  /** Ball for the throw the pin input is currently on. */
+  currentThrowBall = computed<ThrowBall | undefined>(() =>
+    getThrowBallForPosition(this.game()?.frames ?? [], this.currentFrameIndex(), this.currentThrowIndex(), this.carryOverGames()),
+  );
+
+  /**
+   * The details selector under the grid: league and pattern, and the game's balls as a stack of
+   * up to five thumbnails, the most thrown first, with a count of the rest.
+   */
+  detailsLine = computed(() => {
+    const game = this.currentGame();
+    const throws = new Map(this.throwBallSummary().balls.map((ball) => [ball.label, ball.throws]));
+    const known = this.ballsStore.knownBalls();
+    const balls = getUniqueGameBalls(game).map((ball) => ({ label: formatThrowBall(ball), src: ballImageUrl(findBall(ball, known)) }));
+    if (this.isThrowTracking()) balls.sort((a, b) => (throws.get(b.label) ?? 0) - (throws.get(a.label) ?? 0));
+    return {
+      league: game.league || 'Practice',
+      pattern: this.patternsText() || null,
+      balls: balls.slice(0, DETAILS_BALL_THUMBS),
+      ballsLabel: balls.map((ball) => ball.label).join(', '),
+      moreBalls: Math.max(balls.length - DETAILS_BALL_THUMBS, 0),
+      hasNote: !!game.note?.trim(),
+    };
+  });
 
   // --- Local UI State ---
+  ballPlaceholder = BALL_PLACEHOLDER_IMAGE;
   presentingElement!: HTMLElement | null;
   patternTypeaheadConfig: TypeaheadConfig<Partial<Pattern>> = this.typeaheadConfigService.partialPattern;
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
-  arsenalTypeaheadConfig: TypeaheadConfig<ArsenalBall> = this.typeaheadConfigService.arsenalBall;
+  arsenalTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.arsenalBall;
 
-  showButtonToolbar = false;
-  keyboardOffset = 0;
-  isLandScapeMode = false;
   private keyboardToolbar = inject(KeyboardToolbarService);
   readonly toolbarState = this.keyboardToolbar.state;
   private localFrameIndex = 0;
@@ -218,13 +329,14 @@ export class GameComponent implements OnInit {
     private patternService: PatternService,
     private toastService: ToastService,
     private typeaheadConfigService: TypeaheadConfigService,
+    private alertController: AlertController,
   ) {
-    addIcons({ chevronExpandOutline });
+    addIcons({ bowlingBallOutline, chevronExpandOutline, chevronForward, documentTextOutline });
     effect(() => this.toolbarStateChanged.emit(this.toolbarState()));
   }
 
   async ngOnInit(): Promise<void> {
-    this.presentingElement = document.querySelector('.ion-page')!;
+    this.presentingElement = getPresentingElement();
   }
 
   // PIN INPUT MODE - PASS-THROUGH HANDLERS
@@ -234,6 +346,14 @@ export class GameComponent implements OnInit {
 
   onPinUndoRequested(): void {
     this.pinUndoRequested.emit();
+  }
+
+  onPinBallSelected(ball: ThrowBall | undefined): void {
+    this.throwBallChanged.emit({
+      frameIndex: this.currentFrameIndex(),
+      throwIndex: this.currentThrowIndex(),
+      ball,
+    });
   }
 
   onScoreCellClicked(frameIndex: number, throwIndex: number): void {
@@ -258,7 +378,6 @@ export class GameComponent implements OnInit {
 
   selectSpecialScore(char: string): void {
     if (this.localFrameIndex === null || this.localThrowIndex === null) {
-      this.showButtonToolbar = false;
       return;
     }
     this.throwInput.emit({
@@ -299,20 +418,12 @@ export class GameComponent implements OnInit {
     return frameIndex < 9 ? frameIndex * 2 + throwIndex : 18 + throwIndex;
   }
 
-  getBallIds(names: string[] | undefined): string[] {
-    if (!names) return [];
-
-    return this.ballsStore
-      .allBalls()
-      .filter((ball) => names.includes(ball.ball_name))
-      .map((ball) => ball.ball_id);
-  }
-
   // --- Passthrough Event Emitters ---
-  onBallAdd(ballIds: string[]) {
-    const allBalls = this.ballsStore.allBalls();
-    const selected = ballIds.map((id) => allBalls.find((b) => b.ball_id === id)).filter((b): b is Ball => !!b);
-    this.ballsChanged.emit(selected.map((b) => b.ball_name));
+  async onBallAdd(selected: Ball[]) {
+    if (!(await this.confirmReplaceThrowBalls())) return;
+    // picked balls may come from an API search, so keep them resolvable offline
+    void this.ballsStore.rememberBalls(selected);
+    this.ballsChanged.emit(selected.map((b) => ({ name: b.ball_name, weight: b.core_weight })));
     this.saveBallToArsenal(selected);
   }
 
@@ -322,14 +433,19 @@ export class GameComponent implements OnInit {
   onPatternChanged(patterns: string[]) {
     this.patternChanged.emit(patterns.length > 2 ? patterns.slice(-2) : patterns);
   }
-  onBallSelect(selectedBalls: string[]) {
+  onArsenalBallsPicked(selected: Ball[], modal: IonModal): Promise<void> {
+    return this.onBallSelect(
+      selected.map((ball) => ({ name: ball.ball_name, weight: ball.core_weight })),
+      modal,
+    );
+  }
+  async onBallSelect(selectedBalls: ThrowBall[], modal: IonModal) {
+    modal.dismiss();
+    if (!(await this.confirmReplaceThrowBalls())) return;
     this.ballsChanged.emit(selectedBalls);
   }
   onNoteChange(note: string) {
     this.noteChanged.emit(note);
-  }
-  onIsPracticeChange(isPractice: boolean) {
-    this.isPracticeChanged.emit(isPractice);
   }
 
   private async saveBallToArsenal(balls: Ball[]): Promise<void> {
@@ -342,5 +458,26 @@ export class GameComponent implements OnInit {
     if (failed.length) {
       this.toastService.showToast(`Failed to add: ${failed.map((b) => b.ball_name).join(', ')}.`, 'bug', true);
     }
+  }
+
+  /**
+   * One selection for the whole game replaces the balls recorded per throw, which the parent
+   * clears on `ballsChanged`. Asks first when there are any, so they are never dropped silently.
+   */
+  private async confirmReplaceThrowBalls(): Promise<boolean> {
+    const throwCount = countThrowBalls(this.currentGame().frames ?? []);
+    if (throwCount === 0) return true;
+
+    const alert = await this.alertController.create({
+      header: 'Use one ball selection for this game?',
+      message: `The balls picked for ${throwCount} ${throwCount === 1 ? 'throw' : 'throws'} will be removed.`,
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Replace', role: 'confirm' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'confirm';
   }
 }

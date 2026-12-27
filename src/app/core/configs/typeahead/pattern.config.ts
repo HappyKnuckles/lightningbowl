@@ -17,7 +17,10 @@ export function patternRatioCssClass(ratio: string | undefined): string {
   return '';
 }
 
-export function createPatternTypeaheadConfig(searchFn: (term: string) => Promise<{ patterns: Pattern[] }>): TypeaheadConfig<Pattern> {
+/** Pattern picker that pages through the pattern API: the passed-in items (the bowler's patterns) first, then all of them. */
+export function createPartialPatternTypeaheadConfig(
+  pageFn: (term: string, page: number) => Promise<{ items: Partial<Pattern>[]; hasMore: boolean }>,
+): TypeaheadConfig<Partial<Pattern>> {
   return {
     title: 'Select Patterns (max 2)',
     searchPlaceholder: 'Search for a pattern',
@@ -28,37 +31,11 @@ export function createPatternTypeaheadConfig(searchFn: (term: string) => Promise
       { key: 'title', isPrimary: true },
     ],
     searchKeys: [], // Not used for API search
-    identifierKey: 'url',
+    identifierKey: 'title',
     valueKey: 'title',
     maxSelections: 2,
     searchMode: 'api',
-    apiSearchFn: async (searchTerm: string) => {
-      const response = await searchFn(searchTerm);
-      return { items: response.patterns };
-    },
-    customDisplayLogic: (pattern: Pattern) => ({ cssClass: patternRatioCssClass(pattern.ratio) }),
-  };
-}
-
-export function createPartialPatternTypeaheadConfig(searchFn: (term: string) => Promise<{ patterns: Pattern[] }>): TypeaheadConfig<Partial<Pattern>> {
-  return {
-    title: 'Select Patterns (max 2)',
-    searchPlaceholder: 'Search for a pattern',
-    loadingText: 'Loading more patterns...',
-    noDataText: 'No patterns found!',
-    displayFields: [
-      { key: 'category', isSecondary: true },
-      { key: 'title', isPrimary: true },
-    ],
-    searchKeys: [], // Not used for API search
-    identifierKey: 'url',
-    valueKey: 'title',
-    maxSelections: 2,
-    searchMode: 'api',
-    apiSearchFn: async (searchTerm: string) => {
-      const response = await searchFn(searchTerm);
-      return { items: response.patterns };
-    },
+    apiPageFn: pageFn,
     customDisplayLogic: (pattern: Partial<Pattern>) => ({ cssClass: patternRatioCssClass(pattern.ratio) }),
   };
 }

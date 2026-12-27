@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { IonContent } from '@ionic/angular/standalone';
-import { ModalController } from '@ionic/angular';
+import { IonContent } from '@ionic/angular';
+import { InfiniteScrollCustomEvent, ModalController } from '@ionic/angular/lazy';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
 import { GenericTypeaheadComponent } from './generic-typeahead.component';
+import { vi } from 'vitest';
+import { createSpyObj } from '../../../../testing/spy-obj';
+import { Ball } from 'src/app/core/models/ball.model';
+import { createBallTypeaheadConfig } from 'src/app/core/configs/typeahead/ball.config';
+import { makeBall } from 'src/testing/fixtures';
 
 interface TestItem {
   id: string;
@@ -34,8 +39,8 @@ describe('GenericTypeaheadComponent', () => {
   const check = (item: TestItem, checked: boolean): void => component.checkboxChange({ detail: { checked } } as CustomEvent, item);
 
   beforeEach(async () => {
-    const modalControllerSpy = jasmine.createSpyObj('ModalController', ['dismiss']);
-    const loadingServiceSpy = jasmine.createSpyObj('LoadingService', ['setLoading']);
+    const modalControllerSpy = createSpyObj(['dismiss']);
+    const loadingServiceSpy = createSpyObj(['setLoading']);
 
     await TestBed.configureTestingModule({
       imports: [GenericTypeaheadComponent],
@@ -55,7 +60,7 @@ describe('GenericTypeaheadComponent', () => {
   /** Runs ngOnInit and stubs the content ViewChild that searchItems scrolls. */
   const init = (): void => {
     fixture.detectChanges();
-    component.content = { scrollToTop: jasmine.createSpy('scrollToTop') } as unknown as IonContent;
+    component.content = { scrollToTop: vi.fn() } as unknown as IonContent;
   };
 
   it('should create', () => {
@@ -110,7 +115,7 @@ describe('GenericTypeaheadComponent', () => {
 
   it('emits the changed selection values on destroy', () => {
     init();
-    spyOn(component.selectedItemsChange, 'emit');
+    vi.spyOn(component.selectedItemsChange, 'emit');
 
     check(ITEMS[0], true);
     component.ngOnDestroy();
@@ -121,10 +126,111 @@ describe('GenericTypeaheadComponent', () => {
   it('does not emit on destroy when the selection is unchanged', () => {
     fixture.componentRef.setInput('prevSelectedItems', ['alpha']);
     init();
-    spyOn(component.selectedItemsChange, 'emit');
+    vi.spyOn(component.selectedItemsChange, 'emit');
 
     component.ngOnDestroy();
 
     expect(component.selectedItemsChange.emit).not.toHaveBeenCalled();
+  });
+
+  describe('api paging', () => {
+    const page = (ids: string[]): TestItem[] => ids.map((id) => ({ id, name: id }));
+    let apiPageFn: ReturnType<typeof vi.fn>;
+
+    const initPaged = async (): Promise<void> => {
+      fixture.componentRef.setInput('config', { ...CONFIG, searchMode: 'api', apiPageFn });
+      init();
+      await fixture.whenStable();
+    };
+
+    beforeEach(() => {
+      apiPageFn = vi.fn(async (term: string, pageNumber: number) =>
+        term
+          ? { items: page([`${term}-${pageNumber}`]), hasMore: false }
+          : { items: page([`p${pageNumber}-a`, `p${pageNumber}-b`]), hasMore: pageNumber < 1 },
+      );
+    });
+
+    it('lists the items first and then the first api page', async () => {
+      await initPaged();
+
+      expect(apiPageFn).toHaveBeenCalledWith('', 0);
+      expect(component.displayedItems().map((item) => item.id)).toEqual(['alpha', 'beta', 'gamma', 'p0-a', 'p0-b']);
+    });
+
+    it('skips api results that are already in the list', async () => {
+      apiPageFn.mockResolvedValueOnce({ items: [ITEMS[0], ...page(['p0-a'])], hasMore: false });
+      await initPaged();
+
+      expect(component.filteredItems().map((item) => item.id)).toEqual(['alpha', 'beta', 'gamma', 'p0-a']);
+    });
+
+    it('fetches the next page on infinite scroll once everything loaded is shown', async () => {
+      await initPaged();
+      const target = { complete: vi.fn(), disabled: false };
+
+      await component.loadData({ target } as unknown as InfiniteScrollCustomEvent);
+
+      expect(apiPageFn).toHaveBeenLastCalledWith('', 1);
+      expect(
+        component
+          .displayedItems()
+          .map((item) => item.id)
+          .slice(-2),
+      ).toEqual(['p1-a', 'p1-b']);
+      expect(target.complete).toHaveBeenCalled();
+      expect(target.disabled).toBe(true);
+    });
+
+    it('replaces the list with paged search results and restores browsing on clear', async () => {
+      await initPaged();
+
+      await search('Ro');
+      expect(apiPageFn).toHaveBeenLastCalledWith('ro', 0);
+      expect(component.displayedItems().map((item) => item.id)).toEqual(['ro-0']);
+
+      await search('');
+      expect(component.displayedItems().map((item) => item.id)).toEqual(['alpha', 'beta', 'gamma', 'p0-a', 'p0-b']);
+    });
+
+    it('ignores a response for a search term that is no longer current', async () => {
+      await initPaged();
+      let resolveSlow!: (value: { items: TestItem[]; hasMore: boolean }) => void;
+      apiPageFn.mockImplementationOnce(() => new Promise((resolve) => (resolveSlow = resolve)));
+
+      const slow = search('old');
+      await search('new');
+      resolveSlow({ items: page(['stale']), hasMore: false });
+      await slow;
+
+      expect(component.displayedItems().map((item) => item.id)).toEqual(['new-0']);
+    });
+  });
+});
+
+describe('GenericTypeaheadComponent with the ball config', () => {
+  it('treats each weight of a ball as its own item', async () => {
+    await TestBed.configureTestingModule({
+      imports: [GenericTypeaheadComponent],
+      providers: [
+        { provide: ModalController, useValue: createSpyObj(['dismiss']) },
+        { provide: LoadingService, useValue: createSpyObj(['setLoading']) },
+      ],
+    }).compileComponents();
+    const fourteen = makeBall({ ball_id: 'p', core_weight: '14' });
+    const fifteen = makeBall({ ball_id: 'p', core_weight: '15' });
+    const fixture = TestBed.createComponent(GenericTypeaheadComponent<Ball>);
+    fixture.componentRef.setInput('items', [fourteen, fifteen]);
+    fixture.componentRef.setInput(
+      'config',
+      createBallTypeaheadConfig(async () => ({ items: [], hasMore: false })),
+    );
+    fixture.componentRef.setInput('prevSelectedItems', ['p-15']);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.selectedItems).toEqual([fifteen]);
+    expect(component.isItemSelected(fourteen)).toBe(false);
+    expect(component.isItemSelected(fifteen)).toBe(true);
   });
 });

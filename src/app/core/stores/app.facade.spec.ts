@@ -83,10 +83,11 @@ describe('AppFacade', () => {
 
     settingsStore = createSpyObj<SettingsStore>(['loadPinInputMode', 'loadBallTracking', 'loadHandedness', 'loadFit', 'loadLayoutPresets']);
 
-    ballService = createSpyObj<BallService>(['getBrands', 'getCores', 'getCoverstocks']);
+    ballService = createSpyObj<BallService>(['getBrands', 'getCores', 'getCoverstocks', 'getCoverstockTypes']);
     ballService.getBrands.mockResolvedValue([]);
     ballService.getCores.mockResolvedValue([]);
     ballService.getCoverstocks.mockResolvedValue([]);
+    ballService.getCoverstockTypes.mockResolvedValue([]);
 
     analyticsService = createSpyObj<AnalyticsService>(['trackLeagueEdited']);
 

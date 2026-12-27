@@ -1,6 +1,6 @@
 import { Component, inject, signal, viewChild } from '@angular/core';
 import { ImpactStyle } from '@capacitor/haptics';
-import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonModal, IonTitle, IonToolbar } from '@ionic/angular/standalone';
+import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonModal, IonTitle, IonToolbar } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronBack } from 'ionicons/icons';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
@@ -98,10 +98,6 @@ export class GameOcrImportComponent {
     this.gameData.update((current) => ({ ...current, balls }));
   }
 
-  onIsPracticeChange(isPractice: boolean): void {
-    this.gameData.update((current) => ({ ...current, isPractice }));
-  }
-
   onPatternChange(patterns: string[]): void {
     this.gameData.update((current) => ({ ...current, patterns }));
   }
@@ -109,11 +105,6 @@ export class GameOcrImportComponent {
   onLeagueChange(league: string): void {
     const isPractice = league === '' || league === 'New';
     this.gameData.update((current) => ({ ...current, league, isPractice }));
-
-    if (this.gameGrid()?.checkbox) {
-      this.gameGrid()!.checkbox.checked = isPractice;
-      this.gameGrid()!.checkbox.disabled = !isPractice;
-    }
   }
 
   async confirm(modal: IonModal): Promise<void> {

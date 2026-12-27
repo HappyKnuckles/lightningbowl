@@ -2,7 +2,7 @@ import { BallImagePipe } from 'src/app/shared/pipes/ball-image-pipe/ball-image.p
 import { Component, ElementRef, Signal, ViewChild, computed, effect, model, signal, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AlertController, ItemReorderCustomEvent, ModalController } from '@ionic/angular';
+import { AlertController, ItemReorderCustomEvent, ModalController } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -35,7 +35,7 @@ import {
   IonThumbnail,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { Chart } from 'chart.js';
 import { addIcons } from 'ionicons';
 import {
@@ -85,6 +85,7 @@ import { TypeaheadConfig } from 'src/app/core/models/typeahead-config.model';
 import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/typeahead-config.service';
 import { ShareService } from 'src/app/core/services/share/share.service';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 @Component({
   selector: 'app-arsenal',
@@ -241,7 +242,7 @@ export class ArsenalPage implements OnInit {
   }
 
   ngOnInit() {
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   /** Shares the ball's row (picture, weight, layout chips) as a picture, with its specs, weight and layout as text. */

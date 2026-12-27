@@ -10,16 +10,6 @@
   border-left: 5px solid green;
 }
 
-.action-sheet {
-  margin-right: 8px;
-
-  ion-button {
-    background: none;
-    --background-activated: none;
-    position: relative;
-  }
-}
-
 .pattern-info {
   display: flex;
   flex-direction: column;
@@ -106,4 +96,14 @@
       }
     }
   }
+}
+
+.detail-loading {
+    width: 60%;
+    display: flex;
+    justify-content: center;
+    height: 100%;
+    align-items: center;
+    margin: 0 auto;
+    text-align: center;
 }

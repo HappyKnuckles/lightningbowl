@@ -1,5 +1,5 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { AlertController, IonApp, IonBackdrop, IonRouterOutlet } from '@ionic/angular/standalone';
+import { Component, OnDestroy, OnInit, SecurityContext } from '@angular/core';
+import { AlertController, IonApp, IonBackdrop, IonRouterOutlet } from '@ionic/angular';
 import { Subscription } from 'rxjs';
 import { SwUpdate } from '@angular/service-worker';
 import { HttpClient } from '@angular/common/http';
@@ -17,12 +17,18 @@ import { PwaInstallService } from './core/services/pwa-install/pwa-install.servi
 import { PwaInstallPromptComponent } from './shared/components/pwa-install-prompt/pwa-install-prompt.component';
 import { AnalyticsService } from './core/services/analytics/analytics.service';
 import { BowlingRefresherComponent } from './shared/components/bowling-refresher/bowling-refresher.component';
+import { SideMenuComponent } from './shared/components/side-menu/side-menu.component';
+import { GitHubService } from './core/services/github/github.service';
+import { releaseNotesHtml, releasesSince } from './core/utils/release-utils/release-notes.utils';
+
+/** The release whose notes the user was last shown, so the next update only lists what came after it. */
+const LAST_SEEN_RELEASE_KEY = 'lastSeenRelease';
 
 @Component({
   selector: 'app-root',
   templateUrl: 'app.component.html',
   styleUrls: ['app.component.scss'],
-  imports: [IonApp, IonBackdrop, IonRouterOutlet, ToastComponent, PwaInstallPromptComponent, BowlingRefresherComponent],
+  imports: [IonApp, IonBackdrop, IonRouterOutlet, ToastComponent, PwaInstallPromptComponent, BowlingRefresherComponent, SideMenuComponent],
 })
 export class AppComponent implements OnInit, OnDestroy {
   private readonly GREETING_THROTTLE_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
@@ -44,6 +50,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private pwaInstallService: PwaInstallService,
     private analyticsService: AnalyticsService,
     private router: Router,
+    private gitHubService: GitHubService,
   ) {
     // Initialize service worker updates for all platforms
     this.initializeApp();
@@ -78,6 +85,11 @@ export class AppComponent implements OnInit, OnDestroy {
   private initializeApp(): void {
     this.swUpdate.versionUpdates.subscribe((event) => {
       if (event.type === 'VERSION_READY') {
+        // Production ships releases: show their notes. Other builds have no releases, so they list commits.
+        if (environment.branch === 'master') {
+          void this.presentReleaseNotes();
+          return;
+        }
         const branch = environment.branch || 'master';
         const lastCommitDateKey = `lastCommitDate_${branch}`;
         const lastCommitDate = localStorage.getItem(lastCommitDateKey);
@@ -163,6 +175,41 @@ export class AppComponent implements OnInit, OnDestroy {
       },
       15 * 60 * 1000,
     );
+  }
+
+  /** The notes of the releases since the one the user last saw, or a plain prompt when GitHub has none. */
+  private async presentReleaseNotes(): Promise<void> {
+    const releases = releasesSince(await this.gitHubService.getReleases(), localStorage.getItem(LAST_SEEN_RELEASE_KEY));
+    const latest = releases[0];
+    const notes = latest ? this.sanitizer.sanitize(SecurityContext.HTML, releaseNotesHtml(releases)) : null;
+    const rememberSeen = () => {
+      if (latest) localStorage.setItem(LAST_SEEN_RELEASE_KEY, latest.tag_name);
+    };
+
+    const alert = await this.alertController.create({
+      backdropDismiss: false,
+      header: latest ? `Version ${latest.tag_name.replace(/^v/, '')} is ready` : 'New Version Available',
+      subHeader: notes ? "What's new:" : undefined,
+      message: notes || 'A new version is available. Load it?',
+      buttons: [
+        {
+          text: 'Cancel',
+          role: 'cancel',
+          handler: () => {
+            rememberSeen();
+            localStorage.setItem('update', 'true');
+          },
+        },
+        {
+          text: 'Load',
+          handler: () => {
+            rememberSeen();
+            window.location.reload();
+          },
+        },
+      ],
+    });
+    await alert.present();
   }
 
   private async greetUser(): Promise<void> {

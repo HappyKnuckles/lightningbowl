@@ -1,10 +1,10 @@
-import { DatePipe, NgClass, NgFor, NgIf } from '@angular/common';
+import { DatePipe, NgClass } from '@angular/common';
 import { AfterViewInit, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import emailjs from '@emailjs/browser';
-import { AlertController, InputCustomEvent, ModalController } from '@ionic/angular';
+import { AlertController, InputCustomEvent, ModalController } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -25,8 +25,9 @@ import {
   IonSelectOption,
   IonTextarea,
   IonTitle,
+  IonMenuButton,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   addOutline,
@@ -51,7 +52,6 @@ import { SettingsStore } from 'src/app/core/stores/settings.store';
 import { BowlerManagerComponent } from 'src/app/shared/components/bowler-manager/bowler-manager.component';
 import { CloudSyncSettingsComponent } from 'src/app/shared/components/cloud-sync-settings/cloud-sync-settings.component';
 import { GithubIssuesModalComponent } from 'src/app/shared/components/github-issues-modal/github-issues-modal.component';
-import { LeagueSelectorComponent } from 'src/app/shared/components/league-selector/league-selector.component';
 import { SpareNamesComponent } from 'src/app/shared/components/spare-names/spare-names.component';
 import { environment } from 'src/environments/environment';
 
@@ -76,19 +76,17 @@ import { environment } from 'src/environments/environment';
     IonIcon,
     IonInput,
     IonContent,
+    IonMenuButton,
     IonToolbar,
     IonHeader,
     IonSelect,
     IonSelectOption,
     IonNote,
     NgClass,
-    NgFor,
-    NgIf,
     DatePipe,
     FormsModule,
     ReactiveFormsModule,
     BowlerManagerComponent,
-    LeagueSelectorComponent,
     SpareNamesComponent,
   ],
 })
@@ -180,10 +178,6 @@ export class SettingsPage implements OnInit, AfterViewInit {
     });
 
     await modal.present();
-  }
-
-  savePinInputMode(pinMode: string): void {
-    this.settingsStore.savePinInputMode(pinMode);
   }
 
   async getGameCountForAverage(event: InputCustomEvent): Promise<void> {

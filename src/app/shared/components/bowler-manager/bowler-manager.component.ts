@@ -1,5 +1,4 @@
 import { Component, computed, OnInit, signal } from '@angular/core';
-import { AlertController } from '@ionic/angular';
 import {
   IonButton,
   IonButtons,
@@ -17,7 +16,8 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
+import { AlertController } from '@ionic/angular/lazy';
 import { addIcons } from 'ionicons';
 import { addOutline, checkmarkOutline, createOutline, peopleOutline, trashOutline } from 'ionicons/icons';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
@@ -28,12 +28,12 @@ import { BallsStore } from 'src/app/core/stores/balls.store';
 import { BowlersStore } from 'src/app/core/stores/bowlers.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { getGameBowlerId } from 'src/app/core/utils/bowler-utils/bowler.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 @Component({
   selector: 'app-bowler-manager',
   templateUrl: './bowler-manager.component.html',
   styleUrls: ['./bowler-manager.component.scss'],
-  standalone: true,
   imports: [
     IonButton,
     IonButtons,
@@ -90,7 +90,7 @@ export class BowlerManagerComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   openPicker(): void {

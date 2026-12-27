@@ -55,7 +55,7 @@ describe('BowlersStore', () => {
   it('starts empty with no active bowler', () => {
     expect(store.bowlers()).toEqual([]);
     expect(store.activeBowlerId()).toBe('');
-    expect(store.hasMultipleBowlers()).toBeFalse();
+    expect(store.hasMultipleBowlers()).toBe(false);
   });
 
   it('adds a bowler, persists it, and trims the name', async () => {

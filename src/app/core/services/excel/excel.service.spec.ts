@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { Ball } from 'src/app/core/models/ball.model';
+import { Game, ThrowBall } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
+import { makeBall } from 'src/testing/fixtures';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { GameFilterService } from '../game-filter/game-filter.service';
@@ -7,30 +10,34 @@ import { GameStatsService } from '../game-stats/game-stats.service';
 import { HapticService } from '../haptic/haptic.service';
 import { ToastService } from '../toast/toast.service';
 import { ExcelService } from './excel.service';
+import { vi } from 'vitest';
+import { createSpyObj, SpyObj } from '../../../../testing/spy-obj';
 
 describe('ExcelService', () => {
   let service: ExcelService;
-  let mockGamesStore: jasmine.SpyObj<GamesStore>;
-  let mockBallsStore: jasmine.SpyObj<BallsStore>;
-  let mockLeaguesStore: jasmine.SpyObj<LeaguesStore>;
+  let mockGamesStore: SpyObj<GamesStore>;
+  let mockBallsStore: SpyObj<BallsStore>;
+  let mockLeaguesStore: SpyObj<LeaguesStore>;
 
   beforeEach(() => {
-    const gamesStoreSpy = jasmine.createSpyObj('GamesStore', ['games', 'saveGamesToLocalStorage']);
-    const ballsStoreSpy = jasmine.createSpyObj('BallsStore', ['allBalls', 'arsenal', 'saveBallToArsenal']);
-    const leaguesStoreSpy = jasmine.createSpyObj('LeaguesStore', ['addLeague']);
+    const gamesStoreSpy = createSpyObj(['games', 'saveGamesToLocalStorage']);
+    const ballsStoreSpy = createSpyObj<BallsStore>(['resolveBallNames', 'knownBalls', 'arsenal', 'activeArsenal', 'saveBallToArsenal', 'findKnownBall']);
+    ballsStoreSpy.knownBalls.mockReturnValue([]);
+    ballsStoreSpy.findKnownBall.mockReturnValue(undefined);
+    const leaguesStoreSpy = createSpyObj(['addLeague']);
 
     TestBed.configureTestingModule({
       providers: [
         {
           provide: ToastService,
           useValue: {
-            showToast: jasmine.createSpy('showToast'),
+            showToast: vi.fn(),
           },
         },
         {
           provide: HapticService,
           useValue: {
-            triggerHaptic: jasmine.createSpy('triggerHaptic'),
+            triggerHaptic: vi.fn(),
           },
         },
         {
@@ -48,21 +55,21 @@ describe('ExcelService', () => {
         {
           provide: GameFilterService,
           useValue: {
-            setDefaultFilters: jasmine.createSpy('setDefaultFilters'),
+            setDefaultFilters: vi.fn(),
           },
         },
         {
           provide: GameStatsService,
           useValue: {
-            calculateStats: jasmine.createSpy('calculateStats'),
+            calculateStats: vi.fn(),
           },
         },
       ],
     });
     service = TestBed.inject(ExcelService);
-    mockGamesStore = TestBed.inject(GamesStore) as jasmine.SpyObj<GamesStore>;
-    mockBallsStore = TestBed.inject(BallsStore) as jasmine.SpyObj<BallsStore>;
-    mockLeaguesStore = TestBed.inject(LeaguesStore) as jasmine.SpyObj<LeaguesStore>;
+    mockGamesStore = TestBed.inject(GamesStore) as SpyObj<GamesStore>;
+    mockBallsStore = TestBed.inject(BallsStore) as SpyObj<BallsStore>;
+    mockLeaguesStore = TestBed.inject(LeaguesStore) as SpyObj<LeaguesStore>;
   });
 
   it('should be created', () => {
@@ -71,11 +78,12 @@ describe('ExcelService', () => {
 
   it('should support legacy Pattern field in transformData', async () => {
     // Mock storage service methods
-    mockBallsStore.allBalls.and.returnValue([]);
-    mockBallsStore.arsenal.and.returnValue([]);
-    mockLeaguesStore.addLeague.and.returnValue(Promise.resolve());
-    mockBallsStore.saveBallToArsenal.and.returnValue(Promise.resolve([]));
-    mockGamesStore.saveGamesToLocalStorage.and.returnValue(Promise.resolve());
+    mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
+    mockBallsStore.arsenal.mockReturnValue([]);
+    mockBallsStore.activeArsenal.mockReturnValue([]);
+    mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
+    mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
+    mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
 
     const testData = [
       // Header row
@@ -126,32 +134,35 @@ describe('ExcelService', () => {
         Perfect: 'true',
         Series: 'false',
         'Series ID': '',
-        Pattern: 'Test Pattern, House Shot', // Legacy field with comma-separated values
+        Pattern: 'Test Pattern, House Shot', // A single legacy pattern name that happens to contain a comma
         Balls: 'Storm Ball',
         Notes: 'Test game',
       },
     ];
 
     // This should not throw and should process the legacy Pattern field
-    await expectAsync(service.transformData(testData)).toBeResolved();
+    await expect(service.transformData(testData)).resolves.toBeUndefined();
 
     // Verify that the storageService methods were called
     expect(mockGamesStore.saveGamesToLocalStorage).toHaveBeenCalled();
 
-    // Check that the game was processed with the patterns from the legacy field
-    const savedGamesCall = mockGamesStore.saveGamesToLocalStorage.calls.mostRecent();
-    const savedGames = savedGamesCall.args[0];
+    // The singular legacy `Pattern` column holds exactly one pattern name, so its
+    // value is taken verbatim rather than split on commas (only the plural
+    // `Patterns` column is comma-separated).
+    const savedGamesCall = mockGamesStore.saveGamesToLocalStorage.mock.calls.at(-1)!;
+    const savedGames = savedGamesCall[0];
     expect(savedGames.length).toBe(1);
-    expect(savedGames[0].patterns).toEqual(['Test Pattern', 'House Shot']);
+    expect(savedGames[0].patterns).toEqual(['Test Pattern, House Shot']);
   });
 
   it('should prefer new Patterns field over legacy Pattern field', async () => {
     // Mock storage service methods
-    mockBallsStore.allBalls.and.returnValue([]);
-    mockBallsStore.arsenal.and.returnValue([]);
-    mockLeaguesStore.addLeague.and.returnValue(Promise.resolve());
-    mockBallsStore.saveBallToArsenal.and.returnValue(Promise.resolve([]));
-    mockGamesStore.saveGamesToLocalStorage.and.returnValue(Promise.resolve());
+    mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
+    mockBallsStore.arsenal.mockReturnValue([]);
+    mockBallsStore.activeArsenal.mockReturnValue([]);
+    mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
+    mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
+    mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
 
     const testData = [
       // Header row
@@ -210,12 +221,116 @@ describe('ExcelService', () => {
       },
     ];
 
-    await expectAsync(service.transformData(testData)).toBeResolved();
+    await expect(service.transformData(testData)).resolves.toBeUndefined();
 
     // Check that the new Patterns field was used, not the legacy one
-    const savedGamesCall = mockGamesStore.saveGamesToLocalStorage.calls.mostRecent();
-    const savedGames = savedGamesCall.args[0];
+    const savedGamesCall = mockGamesStore.saveGamesToLocalStorage.mock.calls.at(-1)!;
+    const savedGames = savedGamesCall[0];
     expect(savedGames.length).toBe(1);
     expect(savedGames[0].patterns).toEqual(['New Pattern', 'Sport Pattern']);
+  });
+  it('imports a per-throw ball as name and weight, the way the app stores one', async () => {
+    // Export writes "Name 15lbs" into the Ball columns. Reading that back as one string would
+    // key the throw as its own ball and split the ball's per-throw stats across two entries.
+    mockBallsStore.knownBalls.mockReturnValue([]);
+    mockBallsStore.arsenal.mockReturnValue([]);
+    mockBallsStore.activeArsenal.mockReturnValue([]);
+    mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
+    mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
+    mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
+
+    const header: Record<string, string> = {
+      Game: 'Game',
+      Date: 'Date',
+      'Total Score': 'Total Score',
+      'Frame Scores': 'Frame Scores',
+      League: 'League',
+      Practice: 'Practice',
+      Clean: 'Clean',
+      Perfect: 'Perfect',
+      Series: 'Series',
+      'Series ID': 'Series ID',
+      Patterns: 'Patterns',
+      Balls: 'Balls',
+      Notes: 'Notes',
+    };
+    for (let i = 1; i <= 10; i++) header[`Frame ${i}`] = `Frame ${i}`;
+
+    const row: Record<string, string> = {
+      Game: '1',
+      Date: '1/1/2024',
+      'Frame 1': '9 / 1',
+      'Frame 1 Ball 1': 'Rocket A.I. 15lbs',
+      'Frame 1 Ball 2': 'White Dot',
+      'Total Score': '10',
+      'Frame Scores': '10',
+      League: '',
+      Practice: 'false',
+      Clean: 'false',
+      Perfect: 'false',
+      Series: 'false',
+      'Series ID': '',
+      Patterns: '',
+      Balls: 'Rocket A.I. 15lbs',
+      Notes: '',
+    };
+
+    await service.transformData([header, row]);
+
+    const savedGames = mockGamesStore.saveGamesToLocalStorage.mock.calls.at(-1)![0];
+    expect(savedGames[0].frames[0].throws[0].ball).toEqual({ name: 'Rocket A.I.', weight: '15' });
+    expect(savedGames[0].frames[0].throws[1].ball).toEqual({ name: 'White Dot', weight: '15' });
+  });
+
+  describe('a ball the file names without a weight', () => {
+    const light = makeBall({ ball_id: 'p', ball_name: 'Phaze II', core_weight: '12' });
+    const heavy = makeBall({ ball_id: 'p', ball_name: 'Phaze II', core_weight: '15' });
+
+    async function importBareName(arsenal: Ball[] = []): Promise<Game> {
+      mockBallsStore.knownBalls.mockReturnValue([light, heavy]);
+      mockBallsStore.findKnownBall.mockImplementation((ball: ThrowBall) =>
+        [light, heavy].find((known) => ball.name === known.ball_name && ball.weight === known.core_weight),
+      );
+      mockBallsStore.arsenal.mockReturnValue(arsenal);
+      mockBallsStore.activeArsenal.mockReturnValue(arsenal);
+      mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
+      mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
+      mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
+      mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
+
+      const header: Record<string, string> = {
+        Game: 'Game',
+        Date: 'Date',
+        'Total Score': 'Total Score',
+        'Frame Scores': 'Frame Scores',
+        Balls: 'Balls',
+      };
+      for (let i = 1; i <= 10; i++) header[`Frame ${i}`] = `Frame ${i}`;
+      const row: Record<string, string> = {
+        Game: '1',
+        Date: '1/1/2024',
+        'Frame 1': '9 / 1',
+        'Total Score': '10',
+        'Frame Scores': '10',
+        Balls: 'Phaze II',
+      };
+
+      await service.transformData([header, row]);
+      return mockGamesStore.saveGamesToLocalStorage.mock.calls.at(-1)![0][0];
+    }
+
+    it("imports it with the arsenal's weight", async () => {
+      const game = await importBareName([light]);
+
+      expect(game.balls).toEqual([{ name: 'Phaze II', weight: '12' }]);
+      expect(mockBallsStore.saveBallToArsenal).not.toHaveBeenCalled();
+    });
+
+    it('imports it as 15 lbs when the arsenal lacks it, and adds that weight', async () => {
+      const game = await importBareName();
+
+      expect(game.balls).toEqual([{ name: 'Phaze II', weight: '15' }]);
+      expect(mockBallsStore.saveBallToArsenal).toHaveBeenCalledExactlyOnceWith(heavy);
+    });
   });
 });

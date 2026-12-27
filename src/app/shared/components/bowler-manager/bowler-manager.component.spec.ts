@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AlertController } from '@ionic/angular';
+import { AlertController } from '@ionic/angular/lazy';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { Bowler } from 'src/app/core/models/bowler.model';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
@@ -20,9 +20,9 @@ describe('BowlerManagerComponent', () => {
     activeBowler: () => bowlers[0],
     defaultBowlerId: () => 'b1',
     hasMultipleBowlers: () => bowlers.length > 1,
-    addBowler: jasmine.createSpy('addBowler').and.resolveTo({ bowlerId: 'new', name: 'New', createdAt: 0 }),
-    updateBowler: jasmine.createSpy('updateBowler').and.resolveTo(),
-    setActiveBowler: jasmine.createSpy('setActiveBowler'),
+    addBowler: vi.fn().mockResolvedValue({ bowlerId: 'new', name: 'New', createdAt: 0 }),
+    updateBowler: vi.fn().mockResolvedValue(undefined),
+    setActiveBowler: vi.fn(),
   };
 
   const mockGamesStore = {
@@ -39,16 +39,16 @@ describe('BowlerManagerComponent', () => {
   };
 
   const mockAppFacade = {
-    deleteBowler: jasmine.createSpy('deleteBowler').and.resolveTo(),
-    renameBowler: jasmine.createSpy('renameBowler').and.resolveTo(),
+    deleteBowler: vi.fn().mockResolvedValue(undefined),
+    renameBowler: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockToastService = {
-    showToast: jasmine.createSpy('showToast'),
+    showToast: vi.fn(),
   };
 
   const mockAlertController = {
-    create: jasmine.createSpy('create').and.resolveTo({ present: jasmine.createSpy('present') }),
+    create: vi.fn().mockResolvedValue({ present: vi.fn() }),
   };
 
   beforeEach(async () => {
@@ -56,9 +56,9 @@ describe('BowlerManagerComponent', () => {
       { bowlerId: 'b1', name: 'Nico', createdAt: 1 },
       { bowlerId: 'b2', name: 'Partner', createdAt: 2 },
     ];
-    mockAlertController.create.calls.reset();
-    mockToastService.showToast.calls.reset();
-    mockAppFacade.deleteBowler.calls.reset();
+    mockAlertController.create.mockClear();
+    mockToastService.showToast.mockClear();
+    mockAppFacade.deleteBowler.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [BowlerManagerComponent],
@@ -98,7 +98,7 @@ describe('BowlerManagerComponent', () => {
 
   it('offers move/delete choices when the bowler owns data', async () => {
     await component.openDeleteAlert(bowlers[0]);
-    const config = mockAlertController.create.calls.mostRecent().args[0];
+    const config = mockAlertController.create.mock.lastCall![0];
     expect(config.message).toContain('3 games');
     expect(config.buttons.length).toBe(3);
   });
@@ -106,7 +106,7 @@ describe('BowlerManagerComponent', () => {
   it('shows a simple confirm when the bowler owns nothing', async () => {
     bowlers.push({ bowlerId: 'b3', name: 'Empty', createdAt: 3 });
     await component.openDeleteAlert(bowlers[2]);
-    const config = mockAlertController.create.calls.mostRecent().args[0];
+    const config = mockAlertController.create.mock.lastCall![0];
     expect(config.message).toContain('no games or balls');
     expect(config.buttons.length).toBe(2);
   });

@@ -32,18 +32,15 @@ export class AlleyFavoritesService {
 
   toggleFavorite(alley: Alley): boolean {
     const activeId = this.bowlersStore.activeBowlerId();
-    if (!activeId) {
-      return false;
-    }
     const isFavorited = !this.isFavorite(alley.id);
     this._favoritesByBowler.update((byBowler) => {
       const current = byBowler[activeId] ?? (activeId === this.bowlersStore.defaultBowlerId() ? (byBowler[LEGACY_BUCKET] ?? []) : []);
       const updated = isFavorited ? [...current, alley] : current.filter((a) => a.id !== alley.id);
-      const next = { ...byBowler, [activeId]: updated };
+      const next = { ...byBowler };
       if (activeId === this.bowlersStore.defaultBowlerId()) {
         delete next[LEGACY_BUCKET];
       }
-      return next;
+      return { ...next, [activeId]: updated };
     });
     this.persistFavorites();
     return isFavorited;
@@ -83,7 +80,7 @@ export class AlleyFavoritesService {
     if (byBowler[activeId]) {
       return byBowler[activeId];
     }
-    if (activeId && activeId === this.bowlersStore.defaultBowlerId()) {
+    if (activeId === this.bowlersStore.defaultBowlerId()) {
       return byBowler[LEGACY_BUCKET] ?? [];
     }
     return [];

@@ -1,9 +1,9 @@
-import { DatePipe, NgIf, NgTemplateOutlet } from '@angular/common';
-import { Component, OnInit, QueryList, ViewChild, ViewChildren, computed, inject, input, signal } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AlertController, InfiniteScrollCustomEvent, ModalController } from '@ionic/angular';
+import { AlertController, InfiniteScrollCustomEvent, ModalController } from '@ionic/angular/lazy';
 import {
   IonAccordion,
   IonAccordionGroup,
@@ -22,10 +22,11 @@ import {
   IonModal,
   IonText,
   IonTextarea,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   bowlingBallOutline,
+  chevronExpandOutline,
   cloudDownloadOutline,
   cloudUploadOutline,
   createOutline,
@@ -40,7 +41,17 @@ import {
 } from 'ionicons/icons';
 
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
-import { Game } from 'src/app/core/models/game.model';
+import { Game, ThrowBall } from 'src/app/core/models/game.model';
+import {
+  countThrowsByBall,
+  findBall,
+  formatThrowBall,
+  getBallTracking,
+  getGameBallNames,
+  getThrowBallKey,
+  getUniqueGameBalls,
+  throwBallSummary,
+} from 'src/app/core/utils/game-utils/game-ball.utils';
 import { Pattern } from 'src/app/core/models/pattern.model';
 import { GameEditService } from 'src/app/core/services/game-edit/game-edit.service';
 import { GameShareService } from 'src/app/core/services/game-share/game-share.service';
@@ -67,12 +78,16 @@ import { GameComponent } from '../game/game.component';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
 import { GameCardTemplateDirective } from './game-card-template.directive';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
+import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
+import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface MonthRow {
   kind: 'month';
   id: string;
   name: string;
   count: number;
+  avg: number;
 }
 
 interface SingleRow {
@@ -97,11 +112,36 @@ interface SeriesRow {
 
 type DisplayRow = MonthRow | SingleRow | SeriesRow;
 
+interface GameBallVm {
+  /** The bowler the game belongs to, whose arsenal the ball pickers offer. */
+  bowlerId: string;
+  hasArsenal: boolean;
+  names: string[];
+  text: string;
+  throwSummary: string;
+  throwTracked: boolean;
+  /** Every ball of the game with its picture, most thrown first in per-throw games. */
+  balls: GameBallThumb[];
+  /** The first few of `balls`, for the closed game row. */
+  thumbs: GameBallThumb[];
+  moreThumbs: number;
+}
+
+interface GameBallThumb {
+  key: string;
+  label: string;
+  src: string;
+}
+
+/** Ball thumbnails a closed game row shows before "+N". */
+const ROW_BALL_THUMBS = 3;
+
 @Component({
   selector: 'app-game-list',
   templateUrl: './game-list.component.html',
   styleUrls: ['./game-list.component.scss'],
   providers: [DatePipe, ModalController, GameEditService],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IonModal,
     IonBadge,
@@ -120,7 +160,6 @@ type DisplayRow = MonthRow | SingleRow | SeriesRow;
     IonItemSliding,
     IonButton,
     IonIcon,
-    NgIf,
     NgTemplateOutlet,
     ReactiveFormsModule,
     FormsModule,
@@ -137,15 +176,15 @@ type DisplayRow = MonthRow | SingleRow | SeriesRow;
 })
 export class GameListComponent implements OnInit {
   // DOM
-  @ViewChild('modal', { static: false }) modal!: IonModal;
-  @ViewChild('accordionGroup') accordionGroup!: IonAccordionGroup;
-  @ViewChild(AccordionDelayedCloseDirective) delayedClose!: AccordionDelayedCloseDirective;
-  @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
+  accordionGroup = viewChild.required<IonAccordionGroup>('accordionGroup');
+  delayedClose = viewChild.required(AccordionDelayedCloseDirective);
+  gameComponents = viewChildren(GameComponent);
 
   // Inputs
   games = input.required<Game[]>();
   isLeaguePage = input<boolean>(false);
   batchSize = input<number>(100);
+  initialBatchSize = input<number>(25);
 
   // Services
   public editService = inject(GameEditService);
@@ -167,6 +206,7 @@ export class GameListComponent implements OnInit {
 
   // gameId -> owning bowler's name, so the template never calls a method per row.
   readonly bowlerNameByGameId = computed<Record<string, string>>(() => {
+    this.gameEditVersion();
     const defaultId = this.bowlersStore.defaultBowlerId();
     const namesById = new Map(this.bowlersStore.bowlers().map((bowler) => [bowler.bowlerId, bowler.name]));
     const map: Record<string, string> = {};
@@ -194,6 +234,12 @@ export class GameListComponent implements OnInit {
   });
 
   sortedGames = computed(() => [...this.games()].sort((a, b) => b.date - a.date));
+  /** The ball typeahead's list and selection per game id. */
+  ballPickers = computed(() => {
+    const arsenal = this.ballsStore.arsenal();
+    const known = this.ballsStore.knownBalls();
+    return Object.fromEntries(this.games().map((game) => [game.gameId, ballPickerFor(game.balls, arsenal, known)]));
+  });
 
   showingGames = computed(() => {
     const games = this.sortedGames();
@@ -206,6 +252,50 @@ export class GameListComponent implements OnInit {
     }
 
     return games.slice(0, end);
+  });
+
+  /**
+   * Ball text, thumbnails and per-throw summary for every visible game.
+   */
+  ballVms = computed<Record<string, GameBallVm>>(() => {
+    this.gameEditVersion();
+    const known = this.ballsStore.knownBalls();
+
+    const defaultBowlerId = this.bowlersStore.defaultBowlerId();
+    const arsenalSizes = new Map<string, number>();
+    const hasArsenal = (bowlerId: string) => {
+      if (!arsenalSizes.has(bowlerId)) arsenalSizes.set(bowlerId, this.ballsStore.arsenalForBowler(bowlerId).length);
+      return arsenalSizes.get(bowlerId)! > 0;
+    };
+
+    const vms: Record<string, GameBallVm> = {};
+    for (const game of this.showingGames()) {
+      const names = getGameBallNames(game);
+      const throwTracked = getBallTracking(game) === 'throw';
+      const balls = getUniqueGameBalls(game).map((ball) => ({
+        key: getThrowBallKey(ball),
+        label: formatThrowBall(ball),
+        src: ballImageUrl(findBall(ball, known)),
+      }));
+      if (throwTracked) {
+        const throws = countThrowsByBall(game.frames ?? []);
+        balls.sort((a, b) => (throws.get(b.key) ?? 0) - (throws.get(a.key) ?? 0));
+      }
+
+      const bowlerId = getGameBowlerId(game, defaultBowlerId);
+      vms[game.gameId] = {
+        bowlerId,
+        hasArsenal: hasArsenal(bowlerId),
+        names,
+        text: balls.length > 0 ? balls.map((ball) => ball.label).join(', ') : 'None',
+        balls,
+        thumbs: balls.slice(0, ROW_BALL_THUMBS),
+        moreThumbs: Math.max(balls.length - ROW_BALL_THUMBS, 0),
+        throwTracked,
+        throwSummary: throwTracked ? throwBallSummary(game.frames ?? []) : '',
+      };
+    }
+    return vms;
   });
 
   gameNumberMap = computed(() => {
@@ -231,9 +321,11 @@ export class GameListComponent implements OnInit {
     };
 
     const monthCounts = new Map<string, number>();
+    const monthTotals = new Map<string, number>();
     for (const game of games) {
       const key = getMonthKey(game.date);
       monthCounts.set(key, (monthCounts.get(key) || 0) + 1);
+      monthTotals.set(key, (monthTotals.get(key) || 0) + game.totalScore);
     }
 
     let currentMonthKey = '';
@@ -244,11 +336,13 @@ export class GameListComponent implements OnInit {
       const monthKey = getMonthKey(game.date);
       if (monthKey !== currentMonthKey) {
         currentMonthKey = monthKey;
+        const count = monthCounts.get(monthKey) || 0;
         rows.push({
           kind: 'month',
           id: `month-${monthKey}`,
           name: new Date(game.date).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
-          count: monthCounts.get(monthKey) || 0,
+          count,
+          avg: count ? Math.round((monthTotals.get(monthKey) || 0) / count) : 0,
         });
       }
 
@@ -290,13 +384,18 @@ export class GameListComponent implements OnInit {
     return rows;
   });
 
+  /** Bumped when an edit changes a game's balls or bowler in place, which no signal would otherwise see. */
+  private readonly gameEditVersion = signal(0);
+
   // Pagination state
   public loadedCount = signal(0);
   public presentingElement?: HTMLElement;
 
-  // Series header editing (league/patterns preview in memory, persist on Save)
-  editingSeriesId = signal<string | null>(null);
-  private seriesEditSnapshots = new Map<string, { game: Game; league: string; patterns: string[] }>();
+  // Series header editing: league and patterns stay a draft until Save. Changing them in the store right
+  // away would move the series out of a league's list or a filtered history while it's being edited.
+  seriesDraft = signal<{ rowId: string; league: string; patterns: string[]; bowlerId: string } | null>(null);
+  editingSeriesId = computed(() => this.seriesDraft()?.rowId ?? null);
+  seriesDraftBowlerName = computed(() => this.bowlersStore.getBowlerName(this.seriesDraft()?.bowlerId));
 
   // Accordion open state per game before editing started, restored when editing ends
   private editAccordionWasOpen = new Map<string, boolean>();
@@ -304,6 +403,7 @@ export class GameListComponent implements OnInit {
   // Config
   patternTypeaheadConfig: TypeaheadConfig<Partial<Pattern>> = this.typeaheadConfigService.partialPattern;
   ballTypeaheadConfig: TypeaheadConfig<Ball> = this.typeaheadConfigService.ball;
+  ballPlaceholder = BALL_PLACEHOLDER_IMAGE;
 
   enterAnimation = alertEnterAnimation;
   leaveAnimation = alertLeaveAnimation;
@@ -321,14 +421,15 @@ export class GameListComponent implements OnInit {
       cloudDownloadOutline,
       filterOutline,
       layersOutline,
+      chevronExpandOutline,
       personCircleOutline,
     });
   }
 
   ngOnInit(): void {
-    this.loadedCount.set(this.batchSize());
+    this.loadedCount.set(this.initialBatchSize());
 
-    this.presentingElement = document.querySelector('.ion-page')!;
+    this.presentingElement = getPresentingElement() ?? undefined;
   }
 
   // PAGINATION
@@ -341,21 +442,21 @@ export class GameListComponent implements OnInit {
 
   // ACCORDION
   private isAccordionOpen(accordionId: string): boolean {
-    const value = this.accordionGroup.value;
+    const value = this.accordionGroup().value;
     return Array.isArray(value) ? value.includes(accordionId) : value === accordionId;
   }
 
   private openAccordion(accordionId: string): void {
     if (this.isAccordionOpen(accordionId)) return;
-    const value = this.accordionGroup.value;
+    const value = this.accordionGroup().value;
     const open = Array.isArray(value) ? value : value ? [value] : [];
-    this.accordionGroup.value = [...open, accordionId];
+    this.accordionGroup().value = [...open, accordionId];
   }
 
   private closeAccordion(accordionId: string): void {
-    const value = this.accordionGroup.value;
+    const value = this.accordionGroup().value;
     const open = Array.isArray(value) ? value : value ? [value] : [];
-    this.accordionGroup.value = open.filter((id) => id !== accordionId);
+    this.accordionGroup().value = open.filter((id) => id !== accordionId);
   }
 
   // NAVIGATION
@@ -420,7 +521,7 @@ export class GameListComponent implements OnInit {
 
   // SHARE
   async takeScreenshotAndShare(game: Game): Promise<void> {
-    this.delayedClose.markVisible(game.gameId);
+    this.delayedClose().markVisible(game.gameId);
 
     const accordion = document.getElementById(game.gameId);
     if (!accordion) {
@@ -436,14 +537,14 @@ export class GameListComponent implements OnInit {
       return;
     }
 
-    const previousValue = this.accordionGroup.value;
+    const previousValue = this.accordionGroup().value;
     if (!this.isAccordionOpen(game.gameId)) this.openAccordion(game.gameId);
 
     try {
       await this.shareService.shareGame(game, scoreTemplate);
     } finally {
-      this.accordionGroup.value = previousValue;
-      this.delayedClose.clear(game.gameId);
+      this.accordionGroup().value = previousValue;
+      this.delayedClose().clear(game.gameId);
     }
   }
 
@@ -453,7 +554,7 @@ export class GameListComponent implements OnInit {
       this.editAccordionWasOpen.set(game.gameId, this.isAccordionOpen(game.gameId));
       this.editService.startEdit(game);
       this.openAccordion(game.gameId);
-      this.delayedClose.markVisible(game.gameId);
+      this.delayedClose().markVisible(game.gameId);
     } else {
       this.cancelEdit(game);
     }
@@ -461,10 +562,12 @@ export class GameListComponent implements OnInit {
 
   cancelEdit(game: Game): void {
     this.editService.cancelEdit(game);
+    this.gameEditVersion.update((v) => v + 1);
     this.restoreAccordionAfterEdit(game.gameId);
   }
 
   async saveEdit(game: Game): Promise<void> {
+    if (!(await this.confirmSeriesChange(game))) return;
     const success = await this.editService.saveEdit(game);
     if (!success) return;
 
@@ -478,7 +581,7 @@ export class GameListComponent implements OnInit {
 
     if (!wasOpen) {
       this.closeAccordion(gameId);
-      this.delayedClose.clear(gameId);
+      this.delayedClose().clear(gameId);
     }
   }
 
@@ -487,13 +590,13 @@ export class GameListComponent implements OnInit {
     const result = this.editService.handleThrowInput(event, game);
 
     if (result === 'invalid') {
-      const grid = this.gameComponents.find((g) => g.game()?.gameId === game.gameId);
+      const grid = this.gameComponents().find((g) => g.game()?.gameId === game.gameId);
       grid?.handleInvalidInput(event.frameIndex, event.throwIndex);
       return;
     }
 
     if (result === 'recorded') {
-      const grid = this.gameComponents.find((g) => g.game()?.gameId === game.gameId);
+      const grid = this.gameComponents().find((g) => g.game()?.gameId === game.gameId);
       grid?.focusNextInput(event.frameIndex, event.throwIndex);
     }
   }
@@ -528,75 +631,87 @@ export class GameListComponent implements OnInit {
   }
 
   // BALLS / SERIES
-  onBallAdd(ballIds: string[], game: Game, modal: IonModal) {
-    const allBalls = this.ballsStore.allBalls();
-    const selected = ballIds.map((id) => allBalls.find((b) => b.ball_id === id)).filter((b): b is Ball => !!b);
-    this.onBallSelect(
-      selected.map((b) => b.ball_name),
+  async onBallAdd(selected: Ball[], game: Game, modal: IonModal) {
+    // picked balls may come from an API search, so keep them resolvable offline
+    void this.ballsStore.rememberBalls(selected);
+    const applied = await this.onBallSelect(
+      selected.map((b) => ({ name: b.ball_name, weight: b.core_weight })),
       game,
       modal,
     );
-    this.saveBallToArsenal(selected);
+    if (applied) this.saveBallToArsenal(selected, this.ballVms()[game.gameId].bowlerId);
   }
 
-  onBallSelect(selectedBalls: string[], game: Game, modal: IonModal): void {
+  async onBallSelect(selectedBalls: ThrowBall[], game: Game, modal: IonModal): Promise<boolean> {
     modal.dismiss();
+    if (!(await this.confirmReplaceThrowBalls(game))) return false;
+
+    this.editService.clearThrowBalls(game);
     game.balls = selectedBalls;
+    game.ballTracking = 'game';
+    this.gameEditVersion.update((v) => v + 1);
+    return true;
   }
 
-  updateSeries(game: Game, league?: string, patterns?: string[]): void {
-    this.editService.propagateSeriesFields(game, league, patterns);
+  onThrowBallChange(event: { frameIndex: number; throwIndex: number; ball: ThrowBall | undefined }, game: Game): void {
+    this.editService.setThrowBall(game, event.frameIndex, event.throwIndex, event.ball);
+    game.ballTracking = 'throw';
+    this.gameEditVersion.update((v) => v + 1);
   }
 
   // SERIES HEADER EDIT
   toggleSeriesEdit(row: SeriesRow): void {
-    const openId = this.editingSeriesId();
-    if (openId === row.id) {
-      this.cancelSeriesEdit(row);
+    if (this.editingSeriesId() === row.id) {
+      this.cancelSeriesEdit();
       return;
     }
-    if (openId) this.revertSeriesEdit(openId);
-
     const lead = row.games[0];
-    this.seriesEditSnapshots.set(row.id, { game: lead, league: lead.league ?? '', patterns: [...lead.patterns] });
-    this.editingSeriesId.set(row.id);
+    this.seriesDraft.set({
+      rowId: row.id,
+      league: lead.league ?? '',
+      patterns: [...lead.patterns],
+      bowlerId: getGameBowlerId(lead, this.bowlersStore.defaultBowlerId()),
+    });
   }
 
-  cancelSeriesEdit(row: SeriesRow): void {
-    this.revertSeriesEdit(row.id);
-    this.editingSeriesId.set(null);
+  cancelSeriesEdit(): void {
+    this.seriesDraft.set(null);
   }
 
   async saveSeriesEdit(row: SeriesRow): Promise<void> {
-    const lead = row.games[0];
-    await this.editService.saveSeriesFields(lead, lead.league ?? '', lead.patterns);
-    this.seriesEditSnapshots.delete(row.id);
-    this.editingSeriesId.set(null);
+    const draft = this.seriesDraft();
+    if (draft?.rowId !== row.id) return;
+    await this.editService.saveSeriesFields(row.games[0], draft.league, draft.patterns, draft.bowlerId);
+    this.seriesDraft.set(null);
   }
 
-  onSeriesLeagueChanged(row: SeriesRow, league: string): void {
-    this.editService.propagateSeriesFields(row.games[0], league);
+  onSeriesLeagueChanged(league: string): void {
+    this.seriesDraft.update((draft) => draft && { ...draft, league });
   }
 
-  onSeriesPatternsChanged(row: SeriesRow, patterns: string[]): void {
-    this.editService.propagateSeriesFields(row.games[0], undefined, patterns);
-  }
-
-  private revertSeriesEdit(rowId: string): void {
-    const snapshot = this.seriesEditSnapshots.get(rowId);
-    if (snapshot) this.editService.propagateSeriesFields(snapshot.game, snapshot.league, snapshot.patterns);
-    this.seriesEditSnapshots.delete(rowId);
+  onSeriesPatternsChanged(patterns: string[]): void {
+    this.seriesDraft.update((draft) => draft && { ...draft, patterns });
   }
 
   // LEAGUE
+  // Only on the game being edited: Save writes it, to the rest of its series too.
   onEditLeagueChanged(game: Game, league: string): void {
     game.league = league;
-    this.updateSeries(game, league);
   }
 
-  // Lets a saved game (or whole series) be reassigned to another bowler.
-  async openBowlerEdit(game: Game): Promise<void> {
-    const currentBowlerId = game.bowlerId ?? this.bowlersStore.defaultBowlerId();
+  /** Reassigns the edited game to another bowler. */
+  openBowlerEdit(game: Game): Promise<void> {
+    return this.pickBowler(getGameBowlerId(game, this.bowlersStore.defaultBowlerId()), (bowlerId) => this.onEditBowlerChanged(game, bowlerId));
+  }
+
+  /** Reassigns the edited series to another bowler, once it's saved. */
+  async openSeriesBowlerEdit(): Promise<void> {
+    const draft = this.seriesDraft();
+    if (!draft) return;
+    await this.pickBowler(draft.bowlerId, (bowlerId) => this.seriesDraft.update((current) => current && { ...current, bowlerId }));
+  }
+
+  private async pickBowler(currentBowlerId: string, onPick: (bowlerId: string) => void): Promise<void> {
     const alert = await this.alertController.create({
       header: 'Bowler',
       inputs: this.bowlersStore.bowlers().map((bowler) => ({
@@ -612,7 +727,7 @@ export class GameListComponent implements OnInit {
           text: 'Select',
           handler: (bowlerId: string) => {
             if (bowlerId) {
-              this.onEditBowlerChanged(game, bowlerId);
+              onPick(bowlerId);
             }
           },
         },
@@ -623,9 +738,7 @@ export class GameListComponent implements OnInit {
 
   private onEditBowlerChanged(game: Game, bowlerId: string): void {
     game.bowlerId = bowlerId;
-    // Go through the store so the derived name signals update; a series moves as a whole.
-    const matches = (g: Game) => (game.isSeries && game.seriesId ? g.seriesId === game.seriesId : g.gameId === game.gameId);
-    this.gamesStore.updateGamesInMemory((games) => games.map((g) => (matches(g) ? { ...g, bowlerId } : g)));
+    this.gameEditVersion.update((v) => v + 1);
   }
 
   // HELPERS
@@ -637,22 +750,8 @@ export class GameListComponent implements OnInit {
     return this.utilsService.parseIntValue(value) as number;
   }
 
-  getSelectedBallsText(game: Game): string {
-    const balls = game.balls || [];
-    return balls.length > 0 ? balls.join(', ') : 'None';
-  }
-
-  getBallIds(names: string[] | undefined): string[] {
-    if (!names) return [];
-
-    return this.ballsStore
-      .allBalls()
-      .filter((ball) => names.includes(ball.ball_name))
-      .map((ball) => ball.ball_id);
-  }
-
-  private async saveBallToArsenal(balls: Ball[]): Promise<void> {
-    const failed = await this.ballsStore.saveBallsToArsenal(balls);
+  private async saveBallToArsenal(balls: Ball[], bowlerId: string): Promise<void> {
+    const failed = await this.ballsStore.saveBallsToArsenal(balls, bowlerId);
     const saved = balls.filter((b) => !failed.includes(b));
 
     if (saved.length) {
@@ -661,5 +760,50 @@ export class GameListComponent implements OnInit {
     if (failed.length) {
       this.toastService.showToast(`Failed to add: ${failed.map((b) => b.ball_name).join(', ')}.`, 'bug', true);
     }
+  }
+
+  /**
+   * A series game shown on its own (when a filter hides the rest of its series) can have its league or
+   * patterns changed, and those belong to the whole series. Asks first, so the other games aren't
+   * changed unnoticed.
+   */
+  private async confirmSeriesChange(game: Game): Promise<boolean> {
+    const changed = this.editService.changedSeriesFields(game);
+    if (changed.length === 0) return true;
+
+    const count = this.gamesStore.games().filter((g) => g.seriesId === game.seriesId).length;
+    const fields = changed.join(' and ');
+    const alert = await this.alertController.create({
+      header: 'Change the whole series?',
+      message: `This game is part of a ${count}-game series. The new ${fields} will apply to all ${count} games.`,
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Change series', role: 'confirm' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'confirm';
+  }
+
+  /**
+   * One selection for the whole game replaces the balls recorded per throw. Asks first when
+   * there are any, so they are never dropped silently.
+   */
+  private async confirmReplaceThrowBalls(game: Game): Promise<boolean> {
+    const throwCount = this.editService.countThrowBalls(game);
+    if (throwCount === 0) return true;
+
+    const alert = await this.alertController.create({
+      header: 'Use one ball selection for this game?',
+      message: `The balls picked for ${throwCount} ${throwCount === 1 ? 'throw' : 'throws'} will be removed.`,
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Replace', role: 'confirm' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'confirm';
   }
 }

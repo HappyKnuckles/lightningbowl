@@ -1,9 +1,9 @@
-import { DatePipe, NgIf } from '@angular/common';
-import { Component, signal, ViewChild } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, signal, ViewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Filesystem } from '@capacitor/filesystem';
 import { ImpactStyle } from '@capacitor/haptics';
-import { ModalController, RefresherCustomEvent } from '@ionic/angular';
+import { RefresherCustomEvent } from '@ionic/angular/lazy';
 import {
   AlertController,
   IonAccordionGroup,
@@ -13,11 +13,13 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
+  IonMenuButton,
+  IonModal,
   IonRefresher,
   IonText,
   IonTitle,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { createOutline, documentTextOutline, filterOutline, shareOutline, swapVertical, trashOutline, trophyOutline } from 'ionicons/icons';
 import { GAME_FILTER_CONFIGS } from 'src/app/core/configs/filter/game-filter.config';
@@ -30,8 +32,7 @@ import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { AppFacade } from 'src/app/core/stores/app.facade';
 import { GamesStore } from 'src/app/core/stores/games.store';
-import { FileHeaderButtonsComponent } from 'src/app/shared/components/file-header-buttons/file-header-buttons.component';
-import { GameFilterComponent } from 'src/app/shared/components/game-filter/game-filter.component';
+import { GenericFilterComponent } from 'src/app/shared/components/generic-filter/generic-filter.component';
 import { GameListComponent } from 'src/app/shared/components/game-list/game-list.component';
 import { GenericFilterActiveComponent } from 'src/app/shared/components/generic-filter-active/generic-filter-active.component';
 import { BowlingRefresherComponent } from 'src/app/shared/components/bowling-refresher/bowling-refresher.component';
@@ -40,25 +41,27 @@ import { BowlingRefresherComponent } from 'src/app/shared/components/bowling-ref
   selector: 'app-history',
   templateUrl: 'history.page.html',
   styleUrls: ['history.page.scss'],
-  providers: [DatePipe, ModalController],
+  providers: [DatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IonButtons,
     IonHeader,
     IonToolbar,
     IonButton,
     IonIcon,
+    IonMenuButton,
     IonTitle,
     IonBadge,
     IonContent,
     IonRefresher,
-    NgIf,
     IonText,
     ReactiveFormsModule,
     ReactiveFormsModule,
     FormsModule,
     GameListComponent,
     GenericFilterActiveComponent,
-    FileHeaderButtonsComponent,
+    GenericFilterComponent,
+    IonModal,
     BowlingRefresherComponent,
   ],
 })
@@ -89,7 +92,6 @@ export class HistoryPage {
     private appFacade: AppFacade,
     public loadingService: LoadingService,
     private hapticService: HapticService,
-    private modalCtrl: ModalController,
     public gameFilterService: GameFilterService,
     private excelService: ExcelService,
     private analyticsService: AnalyticsService,
@@ -114,14 +116,6 @@ export class HistoryPage {
   //       }, 100);
   //     }
   //   }
-
-  async openFilterModal() {
-    const modal = await this.modalCtrl.create({
-      component: GameFilterComponent,
-    });
-
-    return await modal.present();
-  }
 
   async handleRefresh(event: RefresherCustomEvent): Promise<void> {
     this.isRefreshing.set(true);
@@ -165,12 +159,18 @@ export class HistoryPage {
 
   async exportToExcel(): Promise<void> {
     try {
-      const gotPermission = await this.excelService.exportToExcel();
-      if (gotPermission) {
-        this.toastService.showToast(TOAST_MESSAGES.excelFileDownloadSuccess, 'checkmark-outline');
-        await this.analyticsService.trackExport('excel');
-      } else {
-        await this.showPermissionDeniedAlert();
+      const result = await this.excelService.exportToExcel();
+      switch (result) {
+        case 'success':
+          this.toastService.showToast(TOAST_MESSAGES.excelFileDownloadSuccess, 'checkmark-outline');
+          await this.analyticsService.trackExport('excel');
+          break;
+        case 'permission-denied':
+          await this.showPermissionDeniedAlert();
+          break;
+        case 'cancelled':
+          // User dismissed the share sheet without saving/sending it anywhere — nothing to report.
+          break;
       }
     } catch (error) {
       this.toastService.showToast(TOAST_MESSAGES.excelFileDownloadError, 'bug', true);

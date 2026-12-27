@@ -4,6 +4,8 @@ import { vi } from 'vitest';
 
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
+import { PatternsStore } from 'src/app/core/stores/patterns.store';
+import { makePattern } from 'src/testing/fixtures';
 
 import { PatternFormComponent } from './pattern-form.component';
 
@@ -32,17 +34,21 @@ const CALCULATION = {
   reverse_data: [],
 };
 
+const NEW_PATTERN = makePattern({ id: 'new-id', title: 'House shot' });
+
 describe('PatternFormComponent', () => {
   let component: PatternFormComponent;
   let fixture: ComponentFixture<PatternFormComponent>;
   const patternService = { calculatePattern: vi.fn(), addPattern: vi.fn() };
+  const patternsStore = { rememberPatterns: vi.fn().mockResolvedValue(undefined) };
   const modalCtrl = { dismiss: vi.fn().mockResolvedValue(true) };
   const toastService = { showToast: vi.fn() };
 
   beforeEach(async () => {
     vi.useFakeTimers();
     patternService.calculatePattern.mockReset().mockResolvedValue(CALCULATION);
-    patternService.addPattern.mockReset().mockResolvedValue('new-id');
+    patternService.addPattern.mockReset().mockResolvedValue(NEW_PATTERN);
+    patternsStore.rememberPatterns.mockClear();
     modalCtrl.dismiss.mockClear();
     toastService.showToast.mockClear();
 
@@ -50,6 +56,7 @@ describe('PatternFormComponent', () => {
       imports: [PatternFormComponent],
       providers: [
         { provide: PatternService, useValue: patternService },
+        { provide: PatternsStore, useValue: patternsStore },
         { provide: ModalController, useValue: modalCtrl },
         { provide: ToastService, useValue: toastService },
       ],
@@ -140,6 +147,7 @@ describe('PatternFormComponent', () => {
     await component.save();
 
     expect(patternService.addPattern.mock.calls[0][0]).toMatchObject({ title: 'House shot', pump: '45' });
+    expect(patternsStore.rememberPatterns).toHaveBeenCalledWith([NEW_PATTERN]);
     expect(toastService.showToast).toHaveBeenCalled();
     expect(modalCtrl.dismiss).toHaveBeenCalledWith({ id: 'new-id' }, 'confirm');
   });

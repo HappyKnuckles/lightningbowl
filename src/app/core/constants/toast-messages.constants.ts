@@ -28,7 +28,7 @@ export const TOAST_MESSAGES = {
   leagueEditError: 'Error editing league.',
   patternLoadError: 'Error loading patterns.',
   patternAddError: 'Error adding pattern.',
-  patternAddSuccess: 'Pattern added successfully.',
+  patternAddSuccess: 'Pattern saved successfully. Others will see it after review.',
   invalidInput: 'Invalid input.',
   excelFileUploadSuccess: 'Uploaded Excel file successfully.',
   excelFileUploadError: 'Error uploading Excel file.',

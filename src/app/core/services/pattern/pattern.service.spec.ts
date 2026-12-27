@@ -189,14 +189,22 @@ describe('PatternService', () => {
     await expect(result).rejects.toThrow('Add at least one forward row');
   });
 
-  it('adds a pattern and returns its id', async () => {
+  it('adds a pattern and returns it', async () => {
     const result = service.addPattern({ title: 'House', forwards_data: [{ start: '2L', stop: '2R', load: 2, mics: 45, speed: 14 }] });
 
     const req = await request('v2/patterns');
     expect(req.request.method).toBe('POST');
     req.flush(makePattern({ id: 'abc-123', title: 'House' }), { status: 201, statusText: 'Created' });
 
-    expect(await result).toBe('abc-123');
+    expect(await result).toMatchObject({ id: 'abc-123', title: 'House' });
+  });
+
+  it("passes on the API's message when too many patterns wait for review", async () => {
+    const result = service.addPattern({ title: 'House', forwards_data: [] });
+
+    (await request('v2/patterns')).flush({ error: 'Too many patterns' }, { status: 429, statusText: 'Too Many Requests' });
+
+    await expect(result).rejects.toThrow('Too many patterns');
   });
 
   it('reports a generic error when saving fails for other reasons', async () => {

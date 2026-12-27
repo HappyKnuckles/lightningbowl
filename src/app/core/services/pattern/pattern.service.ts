@@ -125,23 +125,23 @@ export class PatternService {
     }
   }
 
-  /** Saves a custom pattern and returns its id. Rejects with the API's message, e.g. on bad input. */
-  async addPattern(input: PatternInput): Promise<string> {
+  /** Saves a custom pattern and returns it; others see it once it is approved. Rejects with the API's message, e.g. on bad input. */
+  async addPattern(input: PatternInput): Promise<Pattern> {
     try {
       const pattern = await firstValueFrom(this.http.post<Pattern>(`${environment.patternEndpoint}v2/patterns`, input));
       if (!pattern?.id) {
         throw new Error('The pattern was not saved.');
       }
-      return pattern.id;
+      return pattern;
     } catch (error) {
       throw new Error(apiErrorMessage(error, 'Error saving pattern.'));
     }
   }
 }
 
-/** The `error` the pattern API sends for bad input, or `fallback` for anything else (offline, server errors). */
+/** The `error` the pattern API sends for bad input or too many patterns waiting for review, or `fallback` for anything else (offline, server errors). */
 function apiErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse && error.status === 400 && typeof error.error?.error === 'string') {
+  if (error instanceof HttpErrorResponse && [400, 429].includes(error.status) && typeof error.error?.error === 'string') {
     return error.error.error;
   }
   return error instanceof Error && !(error instanceof HttpErrorResponse) ? error.message : fallback;

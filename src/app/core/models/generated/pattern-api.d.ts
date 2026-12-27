@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Add a custom pattern.
-         * @description Takes the pattern as it is programmed on the lane machine; oil per row, distances, totals,<br/>distance and ratio are calculated (see /api/patterns/calculate), charts are generated, and the<br/>category is always "Custom Patterns".<br/>
+         * @description Takes the pattern as it is programmed on the lane machine; oil per row, distances, totals,<br/>distance and ratio are calculated (see /api/patterns/calculate), charts are generated, and the<br/>category is always "Custom Patterns".<br/>A new pattern is reviewed first: until it is approved, only GET /api/v2/patterns/{id} finds it.<br/>
          */
         post: operations["addPattern"];
         delete?: never;
@@ -442,7 +442,7 @@ export interface paths {
         put?: never;
         /**
          * Add a custom pattern.
-         * @description Takes the pattern as it is programmed on the lane machine; oil per row, distances, totals, distance and ratio are<br/>calculated (see POST /api/v2/pattern-calculations), charts are generated, and the category is always<br/>"Custom Patterns". Answers with the new pattern and its address in `Location`.<br/>
+         * @description Takes the pattern as it is programmed on the lane machine; oil per row, distances, totals, distance and ratio are<br/>calculated (see POST /api/v2/pattern-calculations), charts are generated, and the category is always<br/>"Custom Patterns". Answers with the new pattern and its address in `Location`.<br/>A new pattern is reviewed first: until it is approved, only GET /api/v2/patterns/{id} finds it.<br/>
          */
         post: operations["createPatternV2"];
         delete?: never;
@@ -798,6 +798,15 @@ export interface operations {
             };
             /** @description Invalid input; `error` says what to fix. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many patterns waiting for review from this sender; try again later. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1348,6 +1357,15 @@ export interface operations {
             };
             /** @description Invalid input; `error` says what to fix. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many patterns waiting for review from this sender; try again later. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

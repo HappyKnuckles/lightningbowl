@@ -28,6 +28,7 @@ import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants'
 import { PatternCalculation, PatternRow } from 'src/app/core/models/pattern.model';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
+import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import {
   calculationFacts,
   describeCalculatedRow,
@@ -83,6 +84,7 @@ interface Preview {
 })
 export class PatternFormComponent {
   readonly #patternService = inject(PatternService);
+  readonly #patternsStore = inject(PatternsStore);
   readonly #toastService = inject(ToastService);
   readonly #modalCtrl = inject(ModalController);
 
@@ -190,9 +192,11 @@ export class PatternFormComponent {
     this.saving.set(true);
     this.saveError.set(null);
     try {
-      const id = await this.#patternService.addPattern(toPatternInput(this.draft()));
+      const pattern = await this.#patternService.addPattern(toPatternInput(this.draft()));
+      // The API lists it only once it is approved; remembered, it can be picked for games on this device right away.
+      await this.#patternsStore.rememberPatterns([pattern]);
       this.#toastService.showToast(TOAST_MESSAGES.patternAddSuccess, 'checkmark');
-      await this.#modalCtrl.dismiss({ id }, 'confirm');
+      await this.#modalCtrl.dismiss({ id: pattern.id }, 'confirm');
     } catch (error) {
       this.saveError.set((error as Error).message);
       this.#toastService.showToast(TOAST_MESSAGES.patternAddError, 'bug', true);

@@ -8,6 +8,7 @@
             <ion-label>{{ row.name }}</ion-label>
             <ion-badge>{{ row.count }}</ion-badge>
             <div class="divider-line"></div>
+            <span class="month-avg">avg {{ row.avg }}</span>
           </ion-item-divider>
         }
         @case ("single") {
@@ -63,14 +64,15 @@
               </ion-item>
             </ion-item-sliding>
             @if (editingSeriesId() === row.id) {
+              @let draft = seriesDraft()!;
               <div class="series-edit-fields">
                 <app-league-selector
                   class="series-league"
                   icon="trophy-outline"
                   [isAddPage]="true"
                   [leagues]="leagues()"
-                  [selectedLeague]="lead.league ?? ''"
-                  (leagueChanged)="onSeriesLeagueChanged(row, $event)"></app-league-selector>
+                  [selectedLeague]="draft.league"
+                  (leagueChanged)="onSeriesLeagueChanged($event)"></app-league-selector>
                 <ion-item
                   button
                   class="pattern-selector"
@@ -80,20 +82,21 @@
                   [id]="'selectPatternSeries' + row.id">
                   <ion-icon slot="start" src="assets/svg/lane.svg"></ion-icon>
                   <ion-label>Patterns</ion-label>
-                  <span class="ion-text-right">{{ lead.patterns.join(", ") || "None" }}</span>
+                  <span class="ion-text-right">{{ draft.patterns.join(", ") || "None" }}</span>
                 </ion-item>
                 <ion-modal [presentingElement]="presentingElement" [trigger]="'selectPatternSeries' + row.id">
                   <ng-template>
                     <app-generic-typeahead
                       [config]="patternTypeaheadConfig"
-                      [items]="patternsStore.allPatterns()"
-                      [prevSelectedItems]="lead.patterns"
-                      (selectedItemsChange)="onSeriesPatternsChanged(row, $event)">
+                      [items]="patternsStore.myPatterns()"
+                      [prevSelectedItems]="draft.patterns"
+                      (selectedItemsChange)="onSeriesPatternsChanged($event)"
+                      (selectedObjectsChange)="patternsStore.rememberPatterns($event)">
                     </app-generic-typeahead>
                   </ng-template>
                 </ion-modal>
                 <div class="action-row">
-                  <ion-button class="left-button" size="small" (click)="cancelSeriesEdit(row)">Cancel</ion-button>
+                  <ion-button class="left-button" size="small" (click)="cancelSeriesEdit()">Cancel</ion-button>
                   <ion-button class="right-button" size="small" (click)="saveSeriesEdit(row)">Save</ion-button>
                 </div>
               </div>
@@ -163,6 +166,16 @@
               </p>
             }
           </ion-label>
+          @if (balls.thumbs.length) {
+            <span class="ball-thumbs" slot="end" role="img" [attr.aria-label]="balls.text">
+              @for (ball of balls.thumbs; track ball.key) {
+                <img class="ball-thumb" loading="lazy" [src]="ball.src" alt="" (error)="$any($event.target).src = ballPlaceholder" />
+              }
+              @if (balls.moreThumbs) {
+                <span class="ball-thumb more">+{{ balls.moreThumbs }}</span>
+              }
+            </span>
+          }
           <div class="score-badge" slot="end">
             <div class="score-text">
               {{ game.totalScore }}
@@ -183,11 +196,7 @@
               } -->
               @if (balls.names.length > 0) {
                 <ion-item button class="arsenal" [lines]="game.note ? '' : 'none'" (click)="navigateToBallsPage(balls.names)">
-                  @if (balls.thumbnail; as thumb) {
-                    <img class="arsenal-thumb" slot="start" [src]="thumb" [alt]="balls.text + ' thumbnail'" />
-                  } @else {
-                    <ion-icon name="bowling-ball-outline" slot="start"></ion-icon>
-                  }
+                  <ion-icon name="bowling-ball-outline" slot="start"></ion-icon>
                   <ion-text>{{ balls.text }}</ion-text>
                 </ion-item>
               }
@@ -261,9 +270,10 @@
                   <ng-template>
                     <app-generic-typeahead
                       [config]="patternTypeaheadConfig"
-                      [items]="patternsStore.allPatterns()"
+                      [items]="patternsStore.myPatterns()"
                       [prevSelectedItems]="game.patterns"
-                      (selectedItemsChange)="game.patterns = $event; updateSeries(game, undefined, game.patterns)">
+                      (selectedItemsChange)="game.patterns = $event"
+                      (selectedObjectsChange)="patternsStore.rememberPatterns($event)">
                     </app-generic-typeahead>
                   </ng-template>
                 </ion-modal>
@@ -280,7 +290,6 @@
                 [currentThrowIndex]="editService.getFocus(game.gameId)?.throwIndex ?? 0"
                 [game]="editService.getEditedGame(game.gameId)!"
                 [isPinInputMode]="game.isPinMode"
-                [patternModalId]="game.gameId"
                 [pinsLeftStanding]="getPinsLeftStandingForEditedGame(game)"
                 [showMetadata]="false"
                 (pinThrowConfirmed)="onPinThrowConfirmed($event, game)"

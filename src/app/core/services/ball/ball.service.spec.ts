@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
-import { Ball, BallPage } from 'src/app/core/models/ball.model';
+import { BallPage } from 'src/app/core/models/ball.model';
 import { environment } from 'src/environments/environment';
 import { makeBall } from 'src/testing/fixtures';
+import { vi } from 'vitest';
+import { CacheService } from '../cache/cache.service';
 import { BallService } from './ball.service';
 
 describe('BallService', () => {
@@ -84,5 +86,20 @@ describe('BallService', () => {
     http.expectOne((r) => r.url.includes('similar')).flush([]);
 
     expect(await result).toEqual([]);
+  });
+
+  it('loads the coverstock types for the filter', async () => {
+    const cache = TestBed.inject(CacheService);
+    vi.spyOn(cache, 'get').mockResolvedValue(null);
+    vi.spyOn(cache, 'isValid').mockResolvedValue(false);
+    const save = vi.spyOn(cache, 'set').mockResolvedValue(undefined);
+    const result = service.getCoverstockTypes();
+
+    const req = await vi.waitFor(() => http.expectOne(`${api}coverstock-types`));
+    req.flush(['Hybrid Reactive', 'Solid Reactive']);
+
+    expect(await result).toEqual(['Hybrid Reactive', 'Solid Reactive']);
+    expect(service.coverstockTypes()).toEqual(['Hybrid Reactive', 'Solid Reactive']);
+    expect(save).toHaveBeenCalled();
   });
 });

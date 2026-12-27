@@ -1,7 +1,7 @@
 import { BallImagePipe } from 'src/app/shared/pipes/ball-image-pipe/ball-image.pipe';
 import { Component, computed, effect, ElementRef, inject, model, OnDestroy, signal, ViewChild, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ModalController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -29,7 +29,7 @@ import {
   IonTitle,
   IonMenuButton,
   IonToolbar,
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import type { Chart } from 'chart.js';
 import { addIcons } from 'ionicons';
 import { add, chevronDownOutline, closeOutline, scaleOutline } from 'ionicons/icons';
@@ -44,6 +44,7 @@ import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/t
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GenericTypeaheadComponent } from 'src/app/shared/components/generic-typeahead/generic-typeahead.component';
 import { ballKey } from 'src/app/core/utils/ball-utils/stored-ball.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface SavedEntry {
   id: string;
@@ -148,7 +149,7 @@ export class BallComparisonPage implements OnDestroy, OnInit {
   }
 
   ngOnInit() {
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   ngOnDestroy(): void {

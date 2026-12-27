@@ -1,0 +1,232 @@
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 50dvh;
+  padding: 24px;
+  text-align: center;
+
+  .empty-icon {
+    font-size: 72px;
+    color: var(--ion-color-medium);
+    margin-bottom: 16px;
+  }
+
+  h2 {
+    font-size: 1.375rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  p {
+    color: var(--ion-color-medium);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    max-width: 280px;
+  }
+
+  .progress {
+    max-width: 280px;
+    margin: 16px 0 8px;
+  }
+}
+
+.pick-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.tips {
+  h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+}
+
+.frame {
+  position: relative;
+  height: 60dvh;
+  background: #000;
+  overflow: hidden;
+
+  video,
+  .overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  video {
+    object-fit: contain;
+  }
+
+  .overlay {
+    touch-action: none;
+    cursor: crosshair;
+  }
+}
+
+.outline {
+  stroke: var(--ion-color-warning);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.corner {
+  fill: rgba(var(--ion-color-warning-rgb), 0.35);
+  stroke: var(--ion-color-warning);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.loupe {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  border: 2px solid var(--ion-color-warning);
+  border-radius: 50%;
+  background: #000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s;
+
+  &.right {
+    left: auto;
+    right: 8px;
+  }
+
+  &.visible {
+    opacity: 1;
+  }
+}
+
+.calibrate-panel {
+  padding: 8px 16px 16px;
+
+  .instruction {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+
+    p {
+      margin: 0;
+      font-size: 0.875rem;
+    }
+  }
+
+  .step-count {
+    flex: none;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: var(--ion-color-light);
+  }
+
+  .scrub {
+    --padding-start: 0;
+    --inner-padding-end: 0;
+  }
+
+  .hint {
+    display: block;
+    font-size: 0.75rem;
+    margin-bottom: 8px;
+  }
+
+  ion-segment {
+    margin: 8px 0;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+}
+
+.pattern-pick {
+  max-width: 640px;
+  margin: 8px 16px;
+  border: 1px solid var(--ion-thin-border-color, #ffffff12);
+  border-radius: var(--card-border-radius);
+  --background: var(--ion-card-background);
+  --min-height: 48px;
+
+  @media (min-width: 672px) {
+    margin: 8px auto;
+  }
+
+  h3,
+  p {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  h3 {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  p {
+    font-size: 0.75rem;
+  }
+
+  .ratio-dot {
+    width: 12px;
+    height: 12px;
+    margin-inline-end: 12px;
+    border-radius: 50%;
+    flex: none;
+
+    &.empty {
+      border: 1px solid var(--ion-color-medium);
+    }
+  }
+}
+
+.tracked-range {
+  margin: 0 16px;
+  font-size: 0.75rem;
+  color: var(--ion-color-medium);
+  text-align: center;
+}
+
+.replay video {
+  display: block;
+  width: 100%;
+  max-height: 60dvh;
+  background: #000;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px 24px;
+}
+
+// On wide screens the lane sets the row height from its width (the shot lane's drawing at its
+// shortest, MIN_LANE_RATIO: 216 × 812 units), so it isn't squashed into the height of the tiles.
+@media (min-width: 672px) {
+  app-shot-lane.info-visual {
+    aspect-ratio: 216 / 812;
+  }
+}

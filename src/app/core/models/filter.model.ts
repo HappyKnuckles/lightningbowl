@@ -33,25 +33,11 @@ export type BallFilter = {
   inArsenal: boolean;
 };
 
-/** Pattern list filter; ranges are inclusive and only applied once changed from their defaults. */
-export type PatternFilter = {
-  categories: string[];
-  minDistance: number;
-  maxDistance: number;
-  minVolume: number;
-  maxVolume: number;
-  minForward: number;
-  maxForward: number;
-  minReverse: number;
-  maxReverse: number;
-  minRatio: number;
-  maxRatio: number;
-  minPump: number;
-  maxPump: number;
-};
+/** The ranges of PatternFilter, each kept as `min<Name>` and `max<Name>`. */
+export type PatternRangeName = 'Distance' | 'Volume' | 'Forward' | 'Reverse' | 'Ratio' | 'Pump';
 
-/** The ranges of PatternFilter ('Distance', 'Volume', …), each kept as `min<Name>` and `max<Name>`, as the API names them. */
-export type PatternRangeName = keyof PatternFilter extends infer K ? (K extends `min${infer Name}` ? Name : never) : never;
+/** Pattern list filter; ranges are inclusive and only applied once changed from their defaults. */
+export type PatternFilter = { categories: string[] } & Record<`${'min' | 'max'}${PatternRangeName}`, number>;
 
 export enum TimeRange {
   TODAY = 0,

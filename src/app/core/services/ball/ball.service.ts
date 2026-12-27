@@ -1,11 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BALL_API, BALL_LOOKUP_CHUNK } from 'src/app/core/constants/ball-api.constants';
 import { Ball, BallPage, BallQueryParams, Brand, Core, Coverstock, SimilarBallsQueryParams } from 'src/app/core/models/ball.model';
 import { environment } from 'src/environments/environment';
 import { CacheService } from '../cache/cache.service';
 import { NetworkService } from '../network/network.service';
+
+/** Ids or names per lookup request (each can match up to five weights). */
+const BALL_LOOKUP_CHUNK = 40;
 
 @Injectable({
   providedIn: 'root',
@@ -25,7 +27,7 @@ export class BallService {
 
   /** Server-side search, filter, sort and paging (see `buildBallQueryParams`). */
   async searchBalls(params: BallQueryParams): Promise<BallPage> {
-    return firstValueFrom(this.http.get<BallPage>(this.url(BALL_API.balls), { params }));
+    return firstValueFrom(this.http.get<BallPage>(this.url('balls'), { params }));
   }
 
   /** Text search for pickers: the best matches for `term`. */
@@ -59,7 +61,9 @@ export class BallService {
   /** One ball at a given weight, or undefined if it doesn't exist in that weight. */
   async getBallVariant(ballId: string, weight: number | string): Promise<Ball | undefined> {
     try {
-      const variants = await firstValueFrom(this.http.get<Ball[]>(this.url(BALL_API.ball(ballId)), { params: { weight: Number(weight) } }));
+      const variants = await firstValueFrom(
+        this.http.get<Ball[]>(this.url(`balls/${encodeURIComponent(ballId)}`), { params: { weight: Number(weight) } }),
+      );
       return variants.find((b) => Number(b.core_weight) === Number(weight));
     } catch (error) {
       if ((error as { status?: number }).status === 404) return undefined;
@@ -99,7 +103,7 @@ export class BallService {
   async getBrands(): Promise<Brand[]> {
     return this.fetchWithCache(
       'brands',
-      () => firstValueFrom(this.http.get<Brand[]>(this.url(BALL_API.brands))),
+      () => firstValueFrom(this.http.get<Brand[]>(this.url('brands'))),
       7 * 24 * 60 * 60 * 1000,
       (data) => this.brands.set(data),
     );
@@ -108,7 +112,7 @@ export class BallService {
   async getCores(): Promise<Core[]> {
     return this.fetchWithCache(
       'cores',
-      () => firstValueFrom(this.http.get<Core[]>(this.url(BALL_API.cores))),
+      () => firstValueFrom(this.http.get<Core[]>(this.url('cores'))),
       7 * 24 * 60 * 60 * 1000,
       // The API returns them sorted by brand, then name.
       (data) => this.cores.set(data),
@@ -118,7 +122,7 @@ export class BallService {
   async getCoverstocks(): Promise<Coverstock[]> {
     return this.fetchWithCache(
       'coverstocks',
-      () => firstValueFrom(this.http.get<Coverstock[]>(this.url(BALL_API.coverstocks))),
+      () => firstValueFrom(this.http.get<Coverstock[]>(this.url('coverstocks'))),
       7 * 24 * 60 * 60 * 1000,
       (data) => this.coverstocks.set(data),
     );
@@ -128,7 +132,7 @@ export class BallService {
   async getCoverstockTypes(): Promise<string[]> {
     return this.fetchWithCache(
       'coverstock_types',
-      () => firstValueFrom(this.http.get<string[]>(this.url(BALL_API.coverstockTypes))),
+      () => firstValueFrom(this.http.get<string[]>(this.url('coverstock-types'))),
       7 * 24 * 60 * 60 * 1000,
       (data) => this.coverstockTypes.set(data),
     );
@@ -141,7 +145,7 @@ export class BallService {
   async getBallsByMovementPattern(ball: Ball): Promise<Ball[]> {
     try {
       const params: SimilarBallsQueryParams = { weight: Number(ball.core_weight), limit: 10 };
-      const similar = await firstValueFrom(this.http.get<Ball[]>(this.url(BALL_API.similar(ball.ball_id)), { params }));
+      const similar = await firstValueFrom(this.http.get<Ball[]>(this.url(`balls/${encodeURIComponent(ball.ball_id)}/similar`), { params }));
       // add original ball back it to have a title for the modal at index 0 (workaround)
       return similar.length > 0 ? [ball, ...similar] : [];
     } catch (error) {

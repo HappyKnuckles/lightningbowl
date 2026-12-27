@@ -3,6 +3,7 @@ import { settle } from '../screenshots/lib/stabilize';
 import { AddGamePage } from '../screenshots/pages/add-game.page';
 import { makePinDraft } from '../screenshots/fixtures-data/drafts';
 import { firstBall, op, sp, X } from '../screenshots/lib/scoring';
+import REAL_BALLS from '../screenshots/fixtures-data/real-balls.json';
 
 /**
  * The pin-by-pin scoring deck is the app's headline feature, so it gets the
@@ -93,7 +94,7 @@ test.describe('add game — pin input', () => {
     const deck = app.page.locator('app-pin-input');
     const pin = (n: number) => deck.locator('ion-button.pin', { hasText: new RegExp(`^\\s*${n}\\s*$`) });
 
-    await app.active().locator('.score-cell').first().click();
+    await app.active().locator('.score-throw').first().click();
     await deck.waitFor({ state: 'visible' });
     await pin(4).click();
     await pin(9).click();
@@ -101,7 +102,7 @@ test.describe('add game — pin input', () => {
     // A tap outside the deck puts the sheet away; the score cell brings it back on the same throw.
     await app.active().locator('.middle.frame').nth(7).click();
     await expect(deck).toBeHidden();
-    await app.active().locator('.score-cell').first().click();
+    await app.active().locator('.score-throw').first().click();
     await deck.waitFor({ state: 'visible' });
 
     await expect(pin(4)).not.toHaveClass(/active/);
@@ -120,6 +121,37 @@ test.describe('add game — pin input', () => {
     // game has none.
     await expect(app.page.locator('app-pin-input')).toBeVisible();
     expect(await app.active().locator('.grid-container app-pin-deck').count()).toBeGreaterThan(0);
+  });
+});
+
+test.describe('add game — ball select', () => {
+  // 8 balls × 4 weights: far more than fit on a phone.
+  const bigArsenal = (REAL_BALLS as unknown as { ball_id: string }[]).flatMap((ball) =>
+    [12, 13, 14, 15].map((weight) => [`arsenal_${ball.ball_id}_${weight}`, { ...ball, core_weight: String(weight) }] as [string, unknown]),
+  );
+
+  test('a long arsenal scrolls inside the select instead of growing it past the screen (#766)', async ({ app }) => {
+    await app.page.setViewportSize({ width: 390, height: 844 });
+    await app.boot('/tabs/add', { extraLocal: { pinInputMode: 'true' }, extraIdb: bigArsenal });
+    await app.page.locator('app-pin-input .ball-selector-corner ion-button').click();
+    const modal = app.page.locator('ion-modal.show-modal').last();
+    await modal.locator('ion-item').first().waitFor({ state: 'visible' });
+    await settle(app.page, 400);
+
+    // The OK button stays on screen…
+    await expect(modal.locator('ion-button', { hasText: 'OK' })).toBeInViewport();
+    // …and the last ball is reached by scrolling the list, not the page.
+    const last = modal.locator('ion-item').last();
+    await expect(last).not.toBeInViewport();
+    await modal.locator('ion-content').evaluate(async (content: HTMLIonContentElement) => content.scrollToBottom(0));
+    await expect(last).toBeInViewport();
+  });
+
+  test('with no arsenal, the pin deck opens the all-balls picker as a card, not full screen (#766)', async ({ app }) => {
+    await app.boot('/tabs/add', { seed: 'empty', mockApi: 'balls', extraLocal: { pinInputMode: 'true' } });
+    await app.page.locator('app-pin-input .ball-selector-corner ion-button').last().click();
+
+    await expect(app.page.locator('ion-modal.show-modal').last()).toHaveClass(/modal-card/);
   });
 });
 
@@ -170,6 +202,9 @@ test.describe('add game — series mode', () => {
     // One card per game in the series, with a dot each to jump between them.
     await expect(app.active().locator('.game-card')).toHaveCount(3);
     await expect(app.active().locator('.card-dots button')).toHaveCount(3);
+    const bars = app.active().locator('ion-footer .score-bar-head');
+    await expect(bars.nth(0)).toHaveText(/Game 1\s*0\s*max 300/);
+    await expect(bars.nth(1)).toHaveText(/Series\s*0\s*max 900/);
     await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
   });
 });
@@ -195,5 +230,61 @@ test.describe('add game — switching games in a series', () => {
       .evaluate((el) => el.scrollTo({ left: el.clientWidth, behavior: 'instant' }));
 
     await expect(app.active().locator('.game-card').nth(1)).toHaveClass(/active/);
+  });
+});
+
+test.describe('add game — details', () => {
+  test('the details line shows what is set and opens the sheet', async ({ app }) => {
+    await app.boot('/tabs/add');
+    const line = app.active().locator('.details-line');
+    await expect(line.locator('.details-pattern')).toHaveText('No pattern');
+    await expect(line.locator('.details-ball')).toHaveText('Add ball');
+    await expect(line.locator('.details-note')).toHaveCount(0);
+
+    await line.click();
+    const sheet = app.page.locator('ion-modal.details-modal');
+    await expect(sheet.locator('ion-title')).toHaveText('Game details');
+    await sheet.locator('ion-textarea textarea').fill('lanes dry');
+    await app.page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+
+    await expect(line.locator('.details-note')).toBeVisible();
+  });
+
+  test('shows the picked balls as a stack of thumbnails', async ({ app }) => {
+    await app.boot('/tabs/add', { seed: 'rich' });
+    const line = app.active().locator('.details-line');
+    await line.click();
+    const sheet = app.page.locator('ion-modal.details-modal');
+    await sheet.locator('ion-item.ball-selector').click();
+
+    const picker = app.page.locator('ion-modal.show-modal').last();
+    const checkboxes = picker.locator('ion-item ion-checkbox');
+    await checkboxes.first().waitFor({ state: 'visible' });
+    for (let i = 0; i < 5; i++) await checkboxes.nth(i).click();
+    await picker.locator('ion-button', { hasText: 'OK' }).click();
+    await settle(app.page, 400);
+    await app.page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+
+    await expect(line.locator('.details-balls img')).toHaveCount(5);
+    await expect(line.locator('.details-ball')).toHaveCount(0);
+  });
+
+  test("in a series, each game's line opens that game's sheet", async ({ app }) => {
+    await app.boot('/tabs/add');
+    await new AddGamePage(app.page).selectMode('3-Series');
+    await app.active().locator('.card-dots button').nth(1).click();
+
+    const lines = app.active().locator('.details-line');
+    await lines.nth(1).click();
+    const open = app.page.locator('ion-modal.details-modal.show-modal');
+    await expect(open).toHaveCount(1);
+    await open.locator('ion-textarea textarea').fill('second game');
+    await app.page.keyboard.press('Escape');
+    await expect(open).toHaveCount(0);
+
+    await expect(lines.nth(1).locator('.details-note')).toBeVisible();
+    await expect(lines.nth(0).locator('.details-note')).toHaveCount(0);
   });
 });

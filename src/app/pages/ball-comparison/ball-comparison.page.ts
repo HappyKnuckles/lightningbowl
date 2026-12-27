@@ -44,6 +44,7 @@ import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/t
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GenericTypeaheadComponent } from 'src/app/shared/components/generic-typeahead/generic-typeahead.component';
 import { ballKey } from 'src/app/core/utils/ball-utils/stored-ball.utils';
+import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface SavedEntry {
   id: string;
@@ -148,7 +149,7 @@ export class BallComparisonPage implements OnDestroy, OnInit {
   }
 
   ngOnInit() {
-    this.presentingElement = document.querySelector('.ion-page');
+    this.presentingElement = getPresentingElement();
   }
 
   ngOnDestroy(): void {

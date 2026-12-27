@@ -49,8 +49,9 @@ export class SearchSuggestionsComponent {
     addIcons({ closeOutline, searchOutline, timeOutline });
   }
 
-  // Handled on pointerdown (with preventDefault) so the searchbar is not blurred
-  // before the selection is processed; the blur is then triggered deliberately.
+  // Handled on click, not pointerdown: closing the panel on pointerdown let the tap's trailing
+  // click land on whatever was underneath. The panel's mousedown preventDefault keeps the
+  // searchbar focused (panel open) until here; the blur is then triggered deliberately.
   selectSuggestion(event: Event, term: string): void {
     event.preventDefault();
     event.stopPropagation();

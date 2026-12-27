@@ -43,14 +43,17 @@ async function pickAlley(page: Page, name: string): Promise<void> {
   await expect(picker(page)).toHaveCount(0);
 }
 
-/** Open the add page's collapsed "Game Details" section and the alley picker inside it. */
+function detailsSheet(page: Page): Locator {
+  return page.locator('ion-modal.details-modal');
+}
+
+/** Open the add page's game details sheet, unless it's open already, and the alley picker inside it. */
 async function openAddGameAlleyPicker(app: { page: Page; active: () => Locator }): Promise<void> {
-  const details = app.active().locator('app-game ion-accordion');
-  if ((await details.getAttribute('class'))?.includes('accordion-expanded') !== true) {
-    await details.locator('ion-item[slot="header"]').click();
-    await settle(app.page, 400);
+  const sheet = detailsSheet(app.page);
+  if (!(await sheet.isVisible())) {
+    await app.active().locator('.details-line').click();
   }
-  await app.active().locator('app-game .alley-selector').click();
+  await sheet.locator('.alley-selector').click();
   await expect(picker(app.page)).toBeVisible();
 }
 
@@ -64,7 +67,13 @@ test.describe('alleys — add game', () => {
     await expect(pickerRow(app.page, LUCKY.name)).toBeVisible();
     await pickAlley(app.page, SUNSET.name);
 
-    await expect(app.active().locator('app-game .alley-selector')).toContainText(SUNSET.name);
+    await expect(detailsSheet(app.page).locator('.alley-selector')).toContainText(SUNSET.name);
+
+    // Escape goes to the topmost modal, so wait until the picker has animated out.
+    await expect(app.page.locator('ion-modal.show-modal')).toHaveCount(1);
+    await app.page.keyboard.press('Escape');
+    await expect(detailsSheet(app.page)).toBeHidden();
+    await expect(app.active().locator('.details-line .details-alley')).toHaveText(SUNSET.name);
 
     const addGame = new AddGamePage(app.page);
     await addGame.recordGutterGame();
@@ -84,7 +93,7 @@ test.describe('alleys — add game', () => {
 
     await picker(app.page).locator('ion-item', { hasText: 'Use "Nowhere Lanes"' }).click();
     await expect(picker(app.page)).toHaveCount(0);
-    await expect(app.active().locator('app-game .alley-selector')).toContainText('Nowhere Lanes');
+    await expect(detailsSheet(app.page).locator('.alley-selector')).toContainText('Nowhere Lanes');
   });
 
   test('remembers a picked alley as recent and a hearted one as saved', async ({ app }) => {
@@ -107,7 +116,7 @@ test.describe('alleys — add game', () => {
 
     // Clear empties the game's alley again.
     await picker(app.page).locator('ion-button', { hasText: 'Clear' }).click();
-    await expect(app.active().locator('app-game .alley-selector')).toContainText('None');
+    await expect(detailsSheet(app.page).locator('.alley-selector')).toContainText('None');
   });
 
   test('lists the alleys near the device position with their distance', async ({ app }) => {
@@ -163,7 +172,7 @@ test.describe('alleys — history', () => {
 test.describe('alleys — filter', () => {
   /** Pick options in the filter modal's "Alleys" select (an Ionic alert), replacing the default "All". */
   async function selectAlleys(page: Page, names: string[]): Promise<void> {
-    await page.locator('ion-modal.show-modal ion-select[name="alleys"]').click();
+    await page.locator('ion-modal.show-modal ion-select', { hasText: 'Alleys' }).click();
     const alert = page.locator('ion-alert');
     await expect(alert).toBeVisible();
     const option = (name: string) => alert.locator('button[role="checkbox"]', { hasText: new RegExp(`^\\s*${name}\\s*$`) });
@@ -186,7 +195,7 @@ test.describe('alleys — filter', () => {
 
     await history.openFilter();
     await selectAlleys(app.page, [MONDAY_ALLEY]);
-    expect(await confirmCount(app.page)).toBe(15);
+    await expect.poll(() => confirmCount(app.page)).toBe(15);
     await app.page.locator('ion-modal.show-modal ion-footer ion-button').click();
 
     await expect(app.active().locator('ion-header ion-badge').first()).toHaveText('15');
@@ -201,7 +210,7 @@ test.describe('alleys — filter', () => {
 
     await history.openFilter();
     await selectAlleys(app.page, ['None']);
-    expect(await confirmCount(app.page)).toBe(3);
+    await expect.poll(() => confirmCount(app.page)).toBe(3);
     await app.page.locator('ion-modal.show-modal ion-footer ion-button').click();
 
     await expect(app.active().locator('ion-header ion-badge').first()).toHaveText('3');

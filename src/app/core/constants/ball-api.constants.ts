@@ -9,6 +9,7 @@ export const BALL_API = {
   brands: 'brands',
   cores: 'cores',
   coverstocks: 'coverstocks',
+  coverstockTypes: 'coverstock-types',
 } as const;
 
 /** Page size for the balls list. */

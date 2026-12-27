@@ -14,6 +14,7 @@ export class BallService {
   readonly brands = signal<Brand[]>([]);
   readonly cores = signal<Core[]>([]);
   readonly coverstocks = signal<Coverstock[]>([]);
+  readonly coverstockTypes = signal<string[]>([]);
   private readonly pending = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -120,6 +121,16 @@ export class BallService {
       () => firstValueFrom(this.http.get<Coverstock[]>(this.url(BALL_API.coverstocks))),
       7 * 24 * 60 * 60 * 1000,
       (data) => this.coverstocks.set(data),
+    );
+  }
+
+  /** The coverstock types of the balls in the catalog, sorted by name. */
+  async getCoverstockTypes(): Promise<string[]> {
+    return this.fetchWithCache(
+      'coverstock_types',
+      () => firstValueFrom(this.http.get<string[]>(this.url(BALL_API.coverstockTypes))),
+      7 * 24 * 60 * 60 * 1000,
+      (data) => this.coverstockTypes.set(data),
     );
   }
 

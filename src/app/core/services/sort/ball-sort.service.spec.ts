@@ -3,7 +3,8 @@ import { Ball } from 'src/app/core/models/ball.model';
 import { BallSortField, BallSortOption, SortDirection } from 'src/app/core/models/sort.model';
 import { FavoritesService } from 'src/app/core/services/favorites/favorites.service';
 import { makeBall } from 'src/testing/fixtures';
-import { createSpyObj, SpyObj } from 'src/testing/spy-obj';
+import { ballKey } from 'src/app/core/utils/ball-utils/stored-ball.utils';
+import { vi } from 'vitest';
 import { BallSortService } from './ball-sort.service';
 
 function option(field: BallSortField, direction = SortDirection.ASC): BallSortOption {
@@ -12,11 +13,13 @@ function option(field: BallSortField, direction = SortDirection.ASC): BallSortOp
 
 describe('BallSortService', () => {
   let service: BallSortService;
-  let favoritesService: SpyObj<FavoritesService>;
+  let favorites: Ball[];
+  const has = vi.fn((ball: Ball) => favorites.some((favorite) => ballKey(favorite) === ballKey(ball)));
+  const favoritesService = { balls: { has } };
 
   beforeEach(() => {
-    favoritesService = createSpyObj<FavoritesService>(['getFavoriteBalls']);
-    favoritesService.getFavoriteBalls.mockReturnValue([]);
+    favorites = [];
+    has.mockClear();
 
     TestBed.configureTestingModule({
       providers: [{ provide: FavoritesService, useValue: favoritesService }],
@@ -31,9 +34,9 @@ describe('BallSortService', () => {
 
   describe('sortBalls', () => {
     const balls: Ball[] = [
-      makeBall({ ball_id: 'b1', ball_name: 'Zen', brand_name: 'Storm', release_date: '2024-01-01', core_rg: 2.55, core_diff: 0.050 }),
-      makeBall({ ball_id: 'b2', ball_name: 'alpha', brand_name: 'Hammer', release_date: '2026-01-01', core_rg: 2.48, core_diff: 0.030 }),
-      makeBall({ ball_id: 'b3', ball_name: 'Match', brand_name: 'Motiv', release_date: '2025-01-01', core_rg: 2.51, core_diff: 0.040 }),
+      makeBall({ ball_id: 'b1', ball_name: 'Zen', brand_name: 'Storm', release_date: '2024-01-01', core_rg: 2.55, core_diff: 0.05 }),
+      makeBall({ ball_id: 'b2', ball_name: 'alpha', brand_name: 'Hammer', release_date: '2026-01-01', core_rg: 2.48, core_diff: 0.03 }),
+      makeBall({ ball_id: 'b3', ball_name: 'Match', brand_name: 'Motiv', release_date: '2025-01-01', core_rg: 2.51, core_diff: 0.04 }),
     ];
 
     it('sorts names case-insensitively', () => {
@@ -75,7 +78,7 @@ describe('BallSortService', () => {
     });
 
     it('puts favorites first, each group sorted on its own', () => {
-      favoritesService.getFavoriteBalls.mockReturnValue([balls[0], balls[2]]);
+      favorites = [balls[0], balls[2]];
 
       const sorted = service.sortBalls(balls, option(BallSortField.BALL_NAME), true);
 
@@ -85,7 +88,7 @@ describe('BallSortService', () => {
     it('matches favorites on ball and weight together', () => {
       const fifteen = makeBall({ ball_id: 'b1', core_weight: '15', ball_name: 'Zen' });
       const fourteen = makeBall({ ball_id: 'b1', core_weight: '14', ball_name: 'Zen' });
-      favoritesService.getFavoriteBalls.mockReturnValue([fifteen]);
+      favorites = [fifteen];
 
       const sorted = service.sortBalls([fourteen, fifteen], option(BallSortField.BALL_NAME), true);
 
@@ -94,7 +97,7 @@ describe('BallSortService', () => {
 
     it('only moves favorites that are in the given list', () => {
       const elsewhere = makeBall({ ball_id: 'other', ball_name: 'Not In Results' });
-      favoritesService.getFavoriteBalls.mockReturnValue([elsewhere, balls[2]]);
+      favorites = [elsewhere, balls[2]];
 
       const sorted = service.sortBalls(balls, option(BallSortField.BALL_NAME), true);
 
@@ -102,7 +105,7 @@ describe('BallSortService', () => {
     });
 
     it('keeps relevance order within favorites and the rest', () => {
-      favoritesService.getFavoriteBalls.mockReturnValue([balls[2]]);
+      favorites = [balls[2]];
 
       const sorted = service.sortBalls(balls, { field: BallSortField.RELEVANCE, direction: SortDirection.DESC, label: 'Best Match' }, true);
 
@@ -110,12 +113,12 @@ describe('BallSortService', () => {
     });
 
     it('ignores favorites when the flag is off', () => {
-      favoritesService.getFavoriteBalls.mockReturnValue([balls[0]]);
+      favorites = [balls[0]];
 
       const sorted = service.sortBalls(balls, option(BallSortField.BALL_NAME));
 
       expect(sorted.map((b) => b.ball_name)).toEqual(['alpha', 'Match', 'Zen']);
-      expect(favoritesService.getFavoriteBalls).not.toHaveBeenCalled();
+      expect(has).not.toHaveBeenCalled();
     });
   });
 });

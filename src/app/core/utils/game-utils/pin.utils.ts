@@ -146,6 +146,45 @@ export function isMakeableSplit(pinsLeftStanding: number[]): boolean {
   return true;
 }
 
+// Pin deck
+
+/** What the pins tapped on the deck mean for this ball, read out under the rack before it is confirmed. */
+export interface ThrowOutcome {
+  /** How many pins this ball knocks down. */
+  down: number;
+  /**
+   * Pins left standing, in number order, e.g. "6 · 7 · 8 · 10". Empty for a strike or spare, and for a
+   * leave too long to list; `standing` counts it then.
+   */
+  leaveLabel: string;
+  /** 'strike' / 'spare' when nothing is left standing, 'miss' when nothing goes down, 'leave' otherwise. */
+  result: 'leave' | 'miss' | 'spare' | 'strike';
+  /** Only on a full rack: what is left after a second ball isn't a split. */
+  split: boolean;
+  /** How many pins are left standing. */
+  standing: number;
+}
+
+/** Longest leave spelled out pin by pin; beyond it the outcome just counts the pins. */
+export const MAX_LISTED_LEAVE = 4;
+
+/** Pins this ball knocks down: the tapped pins in hit mode, the standing pins not tapped in leave mode. */
+export function pinsKnockedDownByThrow(pinsLeftStanding: number[], selectedPins: number[], selectHitPins: boolean): number[] {
+  return selectHitPins ? [...selectedPins] : pinsLeftStanding.filter((pin) => !selectedPins.includes(pin));
+}
+
+export function getThrowOutcome(pinsLeftStanding: number[], pinsKnockedDown: number[]): ThrowOutcome {
+  const leave = pinsLeftStanding.filter((pin) => !pinsKnockedDown.includes(pin)).sort((a, b) => a - b);
+  const fullRack = pinsLeftStanding.length === PINS.length;
+  return {
+    result: leave.length === 0 ? (fullRack ? 'strike' : 'spare') : leave.length === pinsLeftStanding.length ? 'miss' : 'leave',
+    leaveLabel: leave.length <= MAX_LISTED_LEAVE ? leave.join(' · ') : '',
+    down: pinsLeftStanding.length - leave.length,
+    split: fullRack && isSplit(leave),
+    standing: leave.length,
+  };
+}
+
 // Pin processing
 
 export function processPinThrow(

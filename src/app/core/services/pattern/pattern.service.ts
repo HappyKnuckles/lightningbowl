@@ -1,18 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Pattern, PatternSummary } from '../../models/pattern.model';
+import { Pattern, PatternPage, PatternQueryParams, PatternSummary } from '../../models/pattern.model';
 import { PatternSortField, SortDirection } from '../../models/sort.model';
 import { patternTitleKey } from '../../utils/pattern-utils/known-pattern.utils';
-import { PatternFilterParams } from '../../utils/pattern-utils/pattern-filter.utils';
+import type { PatternFilterParams } from '../../utils/pattern-utils/pattern-filter.utils';
 import { firstValueFrom } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { CacheService } from '../cache/cache.service';
 import { NetworkService } from '../network/network.service';
-
-export interface PatternPage {
-  content: PatternSummary[];
-  page: { number: number; size: number; totalElements: number; totalPages: number };
-}
 
 export interface PatternQuery {
   page: number;
@@ -44,15 +39,15 @@ export class PatternService {
    * Best match sends no `sort`: the API then ranks by match while searching and by title otherwise.
    */
   async searchPatterns(query: PatternQuery): Promise<PatternPage> {
-    const params: Record<string, string | number | string[]> = {
+    const params: PatternQueryParams = {
       page: query.page,
       size: query.size ?? PATTERN_PAGE_SIZE,
       ...query.filters,
     };
-    if (query.sortField !== PatternSortField.RELEVANCE) params['sort'] = `${query.sortField},${query.sortDirection}`;
+    if (query.sortField !== PatternSortField.RELEVANCE) params.sort = [`${query.sortField},${query.sortDirection}`];
     const term = query.search?.trim();
-    if (term) params['q'] = term;
-    if (query.favorites?.length) params['favorite'] = query.favorites;
+    if (term) params.q = term;
+    if (query.favorites?.length) params.favorite = query.favorites;
     return firstValueFrom(this.http.get<PatternPage>(`${environment.patternEndpoint}v2/patterns`, { params }));
   }
 

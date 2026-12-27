@@ -8,27 +8,26 @@ import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { NetworkService } from '../network/network.service';
 import { PatternService } from '../pattern/pattern.service';
+import { makePattern } from 'src/testing/fixtures';
 import { PatternFilterService } from './pattern-filter.service';
 
 describe('PatternFilterService', () => {
   let service: PatternFilterService;
   let online: boolean;
   const searchPatterns = vi.fn();
-  const getPatternCategories = vi.fn();
-  const knownPatterns = signal<Partial<PatternSummary>[]>([]);
+  const knownPatterns = signal<PatternSummary[]>([]);
 
   beforeEach(() => {
     localStorage.removeItem('pattern-filter');
     online = true;
     searchPatterns.mockReset();
-    getPatternCategories.mockReset();
     knownPatterns.set([
-      { id: 'a', title: 'Shark', category: 'Sport', distance: "44'" },
-      { id: 'b', title: 'Typical House', category: 'House', distance: "40'" },
+      makePattern({ id: 'a', title: 'Shark', category: 'Sport', distance: "44'" }),
+      makePattern({ id: 'b', title: 'Typical House', category: 'House', distance: "40'" }),
     ]);
     TestBed.configureTestingModule({
       providers: [
-        { provide: PatternService, useValue: { searchPatterns, getPatternCategories } },
+        { provide: PatternService, useValue: { searchPatterns } },
         {
           provide: NetworkService,
           useValue: {
@@ -71,13 +70,6 @@ describe('PatternFilterService', () => {
     searchPatterns.mockRejectedValue(new Error('down'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await service.countMatches({ ...service.defaultFilters, categories: ['house'] })).toBe(1);
-  });
-
-  it('offers the API categories, or those of the known patterns before they load', async () => {
-    expect(service.categories()).toEqual(['House', 'Sport']);
-    getPatternCategories.mockResolvedValue(['Sport', 'Challenge', 'House']);
-    await service.loadCategories();
-    expect(service.categories()).toEqual(['Challenge', 'House', 'Sport']);
   });
 
   it('keeps confirmed filters and starts new filters at their defaults', () => {

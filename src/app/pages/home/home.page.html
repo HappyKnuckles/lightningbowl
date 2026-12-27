@@ -1,0 +1,302 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-menu-button menu="main-menu"></ion-menu-button>
+    </ion-buttons>
+    <ion-title>
+      <div class="title-stack">
+        <span>Lightning Bowl</span>
+        @if (syncLine(); as sync) {
+          <span class="sync-line" [class.failed]="sync.failed">
+            <ion-icon aria-hidden="true" [name]="sync.icon"></ion-icon>
+            {{ sync.text }}
+          </span>
+        }
+      </div>
+    </ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true">
+  <div class="home">
+    @if (draft(); as draft) {
+      <section class="card draft-card">
+        <div class="card-head">
+          <span class="eyebrow">Unfinished</span>
+          <span class="muted">{{ draftTime() }}</span>
+        </div>
+        <div class="draft-row">
+          <div>
+            <div class="draft-title">{{ draft.title }}</div>
+            <div class="muted">{{ draft.detail }}</div>
+          </div>
+          <ion-button class="continue-btn" (click)="continueDraft()">
+            <ion-icon name="play" slot="start"></ion-icon>
+            Continue
+          </ion-button>
+        </div>
+      </section>
+    }
+
+    <section>
+      <h2 class="sec-heading"><span>Start</span><span class="divider-line"></span></h2>
+      <div class="start-chips">
+        @for (option of startModes; track option.mode) {
+          <ion-button class="start-chip" (click)="start(option.mode)">{{ option.label }}</ion-button>
+        }
+        <ion-button aria-label="Longer series" class="start-chip more-chip" (click)="presentMoreModes()">…</ion-button>
+      </div>
+      @if (leagues().length > 0) {
+        <ion-list class="card leagues" lines="full">
+          <ion-list-header>
+            <button class="list-link" type="button" (click)="openLeagues()">
+              In a league
+              <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+            </button>
+          </ion-list-header>
+          @for (league of leagues(); track league.league; let last = $last) {
+            <ion-item [lines]="last ? 'none' : 'full'">
+              <ion-label>
+                <h2>{{ league.league }}</h2>
+                <p>{{ league.detail }}</p>
+              </ion-label>
+              <ion-button
+                class="league-start"
+                fill="outline"
+                size="small"
+                slot="end"
+                [attr.aria-label]="'Start ' + league.startLabel + ' in ' + league.league"
+                (click)="startLeague(league.league)">
+                <ion-icon name="play" slot="start"></ion-icon>
+                {{ league.startLabel }}
+              </ion-button>
+            </ion-item>
+          }
+        </ion-list>
+      }
+    </section>
+
+    @if (recap(); as recap) {
+      <section>
+        <h2 class="sec-heading link" role="button" tabindex="0" (click)="openHistory()" (keydown.enter)="openHistory()">
+          <span>Last session</span><span class="divider-line"></span>
+          <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+        </h2>
+        <ion-card button class="card recap" (click)="openHistory()">
+          <div class="card-head">
+            <span class="recap-title">{{ recap.title }}</span>
+            <span class="muted">{{ recap.date | date: "EEE, MMM d" }}</span>
+          </div>
+          <div class="recap-games">
+            @for (game of recap.games; track game.id) {
+              <span class="game-score" [class.best]="game.best">{{ game.score }}</span>
+            }
+            @if (recap.gameCount > 1) {
+              <span class="muted recap-total">{{ recap.total }} total</span>
+            }
+          </div>
+          <div class="stat-row">
+            @for (number of recap.numbers; track number.label) {
+              <div>
+                <span class="stat-value">
+                  <strong>{{ number.value }}</strong>
+                  @if (number.diffText) {
+                    <span class="delta" [class.down]="!number.up">
+                      <ion-icon aria-hidden="true" [name]="number.up ? 'caret-up' : 'caret-down'"></ion-icon>{{ number.diffText }}
+                    </span>
+                  }
+                </span>
+                <span class="muted">{{ number.label }}</span>
+              </div>
+            }
+          </div>
+          @if (recap.usual) {
+            <p class="muted recap-usual">{{ recap.usual }}</p>
+          }
+          @if (recap.balls.length > 0 || recap.patterns.length > 0) {
+            <div class="recap-gear">
+              @for (ball of recap.balls; track ball) {
+                <span><ion-icon aria-hidden="true" name="bowling-ball-outline"></ion-icon>{{ ball }}</span>
+              }
+              @for (pattern of recap.patterns; track pattern) {
+                <span><ion-icon aria-hidden="true" src="assets/svg/lane.svg"></ion-icon>{{ pattern }}</span>
+              }
+            </div>
+          }
+        </ion-card>
+      </section>
+    }
+
+    @if (form(); as form) {
+      <section>
+        <h2 class="sec-heading link" role="button" tabindex="0" (click)="openStats('Overall')" (keydown.enter)="openStats('Overall')">
+          <span>Your form</span><span class="divider-line"></span>
+          <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+        </h2>
+        <div class="card">
+          <div class="card-head">
+            <span class="muted">Average, last {{ form.scores.length }} {{ form.scores.length === 1 ? "game" : "games" }}</span>
+          </div>
+          <div class="form-row">
+            <div>
+              <div class="form-average">{{ form.average | number: "1.1-1" }}</div>
+              <div class="form-difference" [class.down]="form.difference < 0">
+                <ion-icon [name]="form.difference < 0 ? 'caret-down' : 'caret-up'"></ion-icon>
+                {{ (form.difference < 0 ? -form.difference : form.difference) | number: "1.1-1" }} vs. overall
+                {{ overallStats().averageScore | number: "1.1-1" }}
+              </div>
+            </div>
+            @if (form.scores.length > 1) {
+              <svg aria-hidden="true" class="sparkline" [attr.viewBox]="'-4 -4 ' + (sparkline.width + 8) + ' ' + (sparkline.height + 8)">
+                <polyline [attr.points]="formLine()" />
+              </svg>
+            }
+          </div>
+          <div class="stat-row">
+            @for (number of formNumbers(); track number.label) {
+              <div>
+                <span class="stat-value">
+                  <strong>{{ number.value }}</strong>
+                  @if (number.diffText) {
+                    <span class="delta" [class.down]="!number.up">
+                      <ion-icon aria-hidden="true" [name]="number.up ? 'caret-up' : 'caret-down'"></ion-icon>{{ number.diffText }}
+                    </span>
+                  }
+                </span>
+                <span class="muted">{{ number.label }}</span>
+              </div>
+            }
+          </div>
+          @if (goal(); as goal) {
+            <button class="goal" type="button" (click)="editGoal()">
+              <span class="goal-head">
+                <span
+                  >Goal <strong>{{ goal.goal }}</strong></span
+                >
+                <span class="muted">{{ goal.reached ? "Reached" : (goal.toGo | number: "1.1-1") + " to go" }}</span>
+              </span>
+              <span class="goal-bar"><span class="goal-fill" [style.width.%]="goal.progress"></span></span>
+            </button>
+          } @else {
+            <ion-button class="set-goal" fill="clear" size="small" (click)="editGoal()">Set an average goal</ion-button>
+          }
+        </div>
+      </section>
+    }
+
+    @if (spare(); as spare) {
+      <section>
+        <h2 class="sec-heading link" role="button" tabindex="0" (click)="openStats('Pins')" (keydown.enter)="openStats('Pins')">
+          <span>Spare to work on</span><span class="divider-line"></span>
+          <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+        </h2>
+        <ion-card button class="card" (click)="openStats('Pins')">
+          <div class="spare">
+            <app-pin-deck [activePins]="spare.pins" [isStatPage]="true" [scale]="1.25"></app-pin-deck>
+            <div class="spare-text">
+              <div class="recap-title">{{ spare.name }}</div>
+              <div>
+                <strong>{{ spare.percentage | number: "1.0-0" }}%</strong>
+                <span class="muted"> picked up · {{ spare.pickups }} of {{ spare.occurrences }}</span>
+              </div>
+              @if (spare.before; as before) {
+                <div class="muted">
+                  @if (before.diffText) {
+                    <span class="delta" [class.down]="!before.up">
+                      <ion-icon aria-hidden="true" [name]="before.up ? 'caret-up' : 'caret-down'"></ion-icon>{{ before.diffText }}
+                    </span>
+                  }
+                  was {{ before.percentage | number: "1.0-0" }}% before
+                </div>
+              }
+              <div class="muted">in your last {{ spare.games }} pin games</div>
+            </div>
+          </div>
+        </ion-card>
+      </section>
+    }
+
+    @if (milestones().length > 0) {
+      <section>
+        <h2 class="sec-heading"><span>Milestones</span><span class="divider-line"></span></h2>
+        <ion-list class="card milestones" lines="full">
+          @for (milestone of milestones(); track milestone.kind + milestone.date; let last = $last) {
+            <ion-item [lines]="last ? 'none' : 'full'">
+              <span class="milestone-icon" slot="start"><ion-icon aria-hidden="true" [name]="milestone.icon"></ion-icon></span>
+              <ion-label>
+                <h2>{{ milestone.title }}</h2>
+                <p>{{ milestone.detail }} · {{ milestone.date | date: "MMM d" }}</p>
+              </ion-label>
+            </ion-item>
+          }
+        </ion-list>
+      </section>
+    }
+
+    @if (earlierSessions().length > 0) {
+      <section>
+        <h2 class="sec-heading link" role="button" tabindex="0" (click)="openHistory()" (keydown.enter)="openHistory()">
+          <span>Before that</span><span class="divider-line"></span>
+          <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+        </h2>
+        <ion-list class="recent" lines="full">
+          @for (session of earlierSessions(); track session.key) {
+            <ion-item button detail="false" (click)="openHistory()">
+              <ion-label>
+                <h2>{{ session.title }}</h2>
+                <p>{{ session.date | date: "MMM d" }} · {{ session.gameCount }} {{ session.gameCount === 1 ? "game" : "games" }}</p>
+              </ion-label>
+              <div class="session-score" slot="end">
+                <strong>{{ session.average | number: "1.0-1" }}</strong>
+                @if (session.gameCount > 1) {
+                  <span class="muted">{{ session.total }} total</span>
+                }
+              </div>
+            </ion-item>
+          }
+        </ion-list>
+      </section>
+    }
+
+    @if (setup(); as setup) {
+      <section>
+        <h2 class="sec-heading">
+          <span>Get set up</span>
+          <span class="divider-line"></span>
+          <span class="setup-count">{{ setup.done }} of {{ setup.total }}</span>
+        </h2>
+        <ion-list class="card setup" lines="full">
+          @for (step of setup.steps; track step.id; let last = $last) {
+            <ion-item
+              [button]="!step.done"
+              [class.done]="step.done"
+              [detail]="!step.done"
+              [lines]="last ? 'none' : 'full'"
+              (click)="step.done || openSetupStep(step.id)">
+              <ion-icon aria-hidden="true" slot="start" [name]="step.done ? 'checkmark-circle' : 'ellipse-outline'"></ion-icon>
+              <ion-label>
+                <h2>{{ step.title }}</h2>
+                @if (!step.done) {
+                  <p>{{ step.detail }}</p>
+                }
+              </ion-label>
+            </ion-item>
+          }
+        </ion-list>
+      </section>
+    }
+
+    @if (!hasGames()) {
+      <section>
+        <h2 class="sec-heading"><span>Nearby</span><span class="divider-line"></span></h2>
+        <ion-item button class="card alley" detail="true" lines="none" (click)="openMap()">
+          <span class="milestone-icon" slot="start"><ion-icon aria-hidden="true" name="location-outline"></ion-icon></span>
+          <ion-label>
+            <h2>Find an alley</h2>
+            <p>Bowling centers on the map</p>
+          </ion-label>
+        </ion-item>
+      </section>
+    }
+  </div>
+</ion-content>

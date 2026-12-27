@@ -24,6 +24,9 @@ export class SettingsStore {
   /** Used to name leaves relative to the bowler ("light" vs "high"), not to change any math. */
   readonly handedness = signal<Handedness>('right');
 
+  /** Average the bowler is working towards, shown on Home. Undefined until they set one. */
+  readonly averageGoal = signal<number | undefined>(undefined);
+
   loadPinInputMode(): void {
     const mode = localStorage.getItem('pin-input-mode');
     const pinInputMode = mode === null ? false : mode === 'hit';
@@ -54,6 +57,21 @@ export class SettingsStore {
     const hand: Handedness = handedness === 'left' ? 'left' : 'right';
     this.handedness.set(hand);
     localStorage.setItem('handedness', hand);
+  }
+
+  loadAverageGoal(): void {
+    const goal = Number(localStorage.getItem('average-goal'));
+    this.averageGoal.set(goal > 0 && goal <= 300 ? goal : undefined);
+  }
+
+  saveAverageGoal(goal: number | undefined): void {
+    if (goal && goal > 0 && goal <= 300) {
+      localStorage.setItem('average-goal', String(goal));
+      this.averageGoal.set(goal);
+    } else {
+      localStorage.removeItem('average-goal');
+      this.averageGoal.set(undefined);
+    }
   }
 
   async loadFit(): Promise<void> {

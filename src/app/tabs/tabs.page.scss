@@ -1,15 +1,23 @@
-// ion-tab-bar {
-//     --background: var(--tab-bar-color);
-// }
-
 ion-icon {
   font-size: 24px;
 }
 
-.active-tab {
-  color: var(--ion-color-primary);
+.add-tab {
+  overflow: visible;
 }
 
-.tab-btn:not(.active-tab) {
-  color: #999;
+.add-fab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--ion-color-secondary);
+  color: var(--background-color, #000);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
+
+  ion-icon {
+    font-size: 28px;
+  }
 }

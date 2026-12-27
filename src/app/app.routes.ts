@@ -7,6 +7,11 @@ export const routes: Routes = [
     component: TabsPage,
     children: [
       {
+        path: 'home',
+        loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
+      },
+      {
+        // No tab of its own any more: the + in the tab bar opens New Game as a modal. The route stays for links.
         path: 'add',
         loadComponent: () => import('./pages/add-game/add-game.page').then((m) => m.AddGamePage),
       },
@@ -52,14 +57,14 @@ export const routes: Routes = [
       },
       {
         path: '',
-        redirectTo: '/tabs/add',
+        redirectTo: '/tabs/home',
         pathMatch: 'full',
       },
     ],
   },
   {
     path: '',
-    redirectTo: '/tabs/add',
+    redirectTo: '/tabs/home',
     pathMatch: 'full',
   },
 ];

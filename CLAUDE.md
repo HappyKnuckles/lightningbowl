@@ -52,7 +52,7 @@ CI lives in [.github/workflows/](.github/workflows/), as thin callers of the reu
 ```
 src/app/
 ├── app.routes.ts          # all routes; pages lazy-loaded via loadComponent()
-├── tabs/tabs.page.ts      # 4 main tabs (add, stats, history, league) + "More" modal (moreTabs array)
+├── tabs/tabs.page.ts      # 4 tabs (home, stats, history, league) + a center "+" opening New Game as a modal
 ├── core/
 │   ├── stores/            # signal-based state: games, balls, leagues, patterns, settings + app.facade.ts
 │   ├── services/          # one folder per service (toast, storage, game-stats, cloud-sync, …)
@@ -71,7 +71,7 @@ src/app/
 - **State**: no NgRx. Each store in [core/stores/](src/app/core/stores/) exposes `signal()`s and persists through `StorageRepository` (Ionic Storage → IndexedDB) using key builders from [storage-keys.ts](src/app/core/services/storage/storage-keys.ts). `AppFacade` coordinates cross-store operations (e.g. `editLeague` touches leagues + games).
 - **Startup**: `provideAppInitializer` in [main.ts](src/main.ts) runs `AppFacade.init()` (creates storage, requests persistent storage, loads all stores in parallel) and `CloudSyncService.init()`.
 - **Offline-first**: local IndexedDB is the source of truth; external APIs (`environments/environment*.ts` — bowwwl proxy, pattern scraper, OCR, analytics) fill caches when reachable. API failures in dev are expected and handled gracefully. Service worker config in `ngsw-config.json` (prod/test builds only).
-- **Navigation**: everything lives under `/tabs/…`. A new page needs a folder in `pages/`, a lazy route in `app.routes.ts`, and (if user-reachable) an entry in `tabs.page.ts` `moreTabs`.
+- **Navigation**: everything lives under `/tabs/…`; Home (`/tabs/home`) is the start page. New Game keeps its `/tabs/add` route, but the tab bar's + and Home open it as a modal through `ScoreSheetService`. A new page needs a folder in `pages/`, a lazy route in `app.routes.ts`, and (if user-reachable) an entry in the side menu's `NAV_GROUPS` ([side-menu.component.ts](src/app/shared/components/side-menu/side-menu.component.ts)).
 
 ## Conventions
 

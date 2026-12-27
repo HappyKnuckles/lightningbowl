@@ -55,6 +55,42 @@ export function newPatternRow(previous: PatternRowDraft | undefined, pump: strin
   return { key: nextKey++, start: '2L', stop: '2R', load: '2', mics, speed: '14', buf: '3', tank: '', distanceEnd: '' };
 }
 
+/**
+ * A made-up pattern the API can calculate, for trying out the form in development. Forward rows get
+ * narrower and faster down the lane and end with a buffing row, reverse rows get wider on the way back.
+ * Loads and speeds are kept low enough that the oil always ends before the buffing row does.
+ */
+export function randomPatternDraft(random: () => number = Math.random): PatternDraft {
+  const between = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
+  const pump = String(between(8, 10) * 5);
+  const oilRow = (board: number, maxLoads: number, speed: number): PatternRowDraft => ({
+    ...newPatternRow(undefined, pump),
+    start: `${board}L`,
+    stop: `${board}R`,
+    load: String(between(1, maxLoads)),
+    speed: String(speed),
+  });
+  const buffingRow = (end: number): PatternRowDraft => ({ ...newPatternRow(undefined, pump), load: '0', distanceEnd: String(end) });
+
+  const distance = between(35, 46);
+  const inner = between(10, 13);
+  return {
+    title: `Random ${between(1000, 9999)}`,
+    pump,
+    tanks: '',
+    reverseStart: '',
+    forward: [
+      oilRow(2, 3, 14),
+      oilRow(between(3, 5), 3, 14),
+      oilRow(between(6, 7), 3, 18),
+      oilRow(between(8, 9), 3, 18),
+      oilRow(inner, 3, 22),
+      buffingRow(distance),
+    ],
+    reverse: [buffingRow(distance - between(4, 10)), oilRow(inner, 3, 18), oilRow(between(7, 9), 3, 18), oilRow(between(2, 5), 3, 14), buffingRow(0)],
+  };
+}
+
 function toInputRow(row: PatternRowDraft): PatternInputRow {
   // board positions keep what was typed (2l, 2R, 5); the API reads and normalizes them
   const input: PatternInputRow = {

@@ -152,6 +152,16 @@ describe('PatternFormComponent', () => {
     expect(modalCtrl.dismiss).toHaveBeenCalledWith({ id: 'new-id' }, 'confirm');
   });
 
+  it('fills in a random pattern that can be saved right away (dev builds)', async () => {
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-button')].find((b) => b.textContent?.trim() === 'Random');
+    button?.click();
+    await settle();
+
+    expect(component.title()).toMatch(/^Random/);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.row-card').length).toBe(11);
+    expect(component.canSave()).toBe(true);
+  });
+
   it('keeps the form open with the reason when saving fails', async () => {
     patternService.addPattern.mockRejectedValue(new Error('Title contains inappropriate language'));
     component.setValue('title', typed('x'));

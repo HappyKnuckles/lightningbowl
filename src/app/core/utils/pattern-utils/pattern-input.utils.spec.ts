@@ -5,6 +5,7 @@ import {
   newPatternRow,
   parseDecimal,
   PatternDraft,
+  randomPatternDraft,
   toPatternInput,
 } from './pattern-input.utils';
 
@@ -70,6 +71,19 @@ describe('pattern input utils', () => {
     expect(input.forwards_data[0].distance_end).toBeUndefined();
     expect(isBuffingRow(row({ load: '0' }))).toBe(true);
     expect(isBuffingRow(row({ load: '' }))).toBe(false);
+  });
+
+  it.each([0, 0.5, 0.999])('makes up a random pattern whose rows fit on the lane (random = %s)', (value) => {
+    const pattern = randomPatternDraft(() => value);
+    // what a row covers in feet, as the API calculates it
+    const feet = (rows: PatternDraft['forward']) => rows.reduce((sum, { load, speed }) => sum + Number(load) * Number(speed) * 0.14, 0);
+    const distance = Number(pattern.forward.at(-1)?.distanceEnd);
+
+    expect(pattern.title).toMatch(/^Random \d{4}$/);
+    expect(distance).toBeLessThanOrEqual(60);
+    expect(feet(pattern.forward) - 14 * 0.14).toBeLessThanOrEqual(distance);
+    expect(feet(pattern.reverse)).toBeLessThanOrEqual(Number(pattern.reverse[0].distanceEnd));
+    expect(new Set([...pattern.forward, ...pattern.reverse].map(({ key }) => key)).size).toBe(11);
   });
 
   it('describes calculated rows and totals', () => {

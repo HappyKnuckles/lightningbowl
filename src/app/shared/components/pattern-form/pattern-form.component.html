@@ -7,6 +7,9 @@
     </ion-buttons>
     <ion-title>New Pattern</ion-title>
     <ion-buttons slot="end">
+      @if (showRandomButton) {
+        <ion-button color="medium" (click)="fillRandom()">Random</ion-button>
+      }
       <ion-button [disabled]="!canSave()" [strong]="true" (click)="save()">
         @if (saving()) {
           <ion-spinner name="crescent"></ion-spinner>
@@ -121,7 +124,7 @@
   </ion-footer>
 }
 
-<ng-template #rowCard let-view let-pass="pass">
+<ng-template #rowCard let-pass="pass" let-view>
   <div class="row-card">
     <div class="row-head">
       <span class="row-title">Row {{ view.number }}</span>

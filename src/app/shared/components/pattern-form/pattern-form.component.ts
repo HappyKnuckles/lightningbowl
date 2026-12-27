@@ -37,8 +37,10 @@ import {
   PatternDraft,
   PatternRowDraft,
   PatternRowField,
+  randomPatternDraft,
   toPatternInput,
 } from 'src/app/core/utils/pattern-utils/pattern-input.utils';
+import { environment } from 'src/environments/environment';
 
 type Pass = 'forward' | 'reverse';
 
@@ -104,7 +106,6 @@ export class PatternFormComponent {
   }));
   /** Last successful calculation, kept on screen while the next one runs or while the input has an error. */
   readonly #lastCalculation = signal<PatternCalculation | undefined>(undefined);
-
   /** The pattern as calculated by the API for what is entered so far, recalculated after typing pauses. */
   readonly preview = toSignal(
     toObservable(computed(() => toPatternInput({ ...this.draft(), title: '' }))).pipe(
@@ -126,6 +127,7 @@ export class PatternFormComponent {
   });
 
   readonly calculationError = computed(() => this.preview().error ?? null);
+
   readonly calculating = computed(() => this.preview().calculating);
   readonly facts = computed(() => {
     const calculation = this.calculation();
@@ -134,16 +136,18 @@ export class PatternFormComponent {
   readonly chartPreview = computed(() => this.calculation()?.chart_standard ?? null);
   readonly forwardRows = computed(() => this.#rowViews(this.forward(), this.calculation()?.forwards_data));
   readonly reverseRows = computed(() => this.#rowViews(this.reverse(), this.calculation()?.reverse_data));
-
   readonly saving = signal(false);
+
   /** Saving needs a title and input the API could calculate (the current one, not a stale one). */
   readonly canSave = computed(() => this.title().trim().length > 0 && !!this.preview().calculation && !this.saving());
-
   readonly reverseStartPlaceholder = computed(() => {
     const forwardEnd = this.calculation()?.forwards_data.at(-1)?.distance_end;
     return forwardEnd ? `${forwardEnd} (end of forward)` : 'end of forward';
   });
+
   readonly saveError = signal<string | null>(null);
+  /** Shows the button that fills the form with a random pattern; dev builds only. */
+  readonly showRandomButton = !environment.production;
 
   constructor() {
     addIcons({ chevronBack, addOutline, copyOutline, trashOutline });
@@ -181,6 +185,18 @@ export class PatternFormComponent {
 
   removeRow(pass: Pass, key: number): void {
     this.#rows(pass).update((rows) => rows.filter((row) => row.key !== key));
+  }
+
+  /** Development helper: replaces everything entered with a random pattern that is ready to save. */
+  fillRandom(): void {
+    const draft = randomPatternDraft();
+    this.title.set(draft.title);
+    this.pump.set(draft.pump);
+    this.tanks.set(draft.tanks);
+    this.reverseStart.set(draft.reverseStart);
+    this.forward.set(draft.forward);
+    this.reverse.set(draft.reverse);
+    this.saveError.set(null);
   }
 
   cancel(): void {

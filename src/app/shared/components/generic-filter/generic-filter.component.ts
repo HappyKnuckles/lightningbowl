@@ -242,7 +242,7 @@ export class GenericFilterComponent<F extends object> implements FilterDraft<F>,
     this.draft.update((filters) => ({ ...filters, [key as FilterKey<F>]: normalized }));
   }
 
-  /** A cleared or unreadable number goes back to its default; a comma counts as the decimal point. */
+  /** A cleared number goes back to its default; one that is unreadable or negative is ignored. A comma counts as the decimal point. */
   updateNumericFilter(key: string, raw: string | null | undefined): void {
     const normalized = raw?.replace(',', '.').trim();
     if (!normalized) {
@@ -250,6 +250,6 @@ export class GenericFilterComponent<F extends object> implements FilterDraft<F>,
       return;
     }
     const parsed = Number(normalized);
-    if (!Number.isNaN(parsed)) this.updateFilter(key, parsed);
+    if (!Number.isNaN(parsed) && parsed >= 0) this.updateFilter(key, parsed);
   }
 }

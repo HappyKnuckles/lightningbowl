@@ -38,7 +38,7 @@ describe('PatternsStore', () => {
     online = signal(true);
     favorites = signal(new Map<string, PatternSummary>());
 
-    patternService = createSpyObj<PatternService>(['findPatternByTitle']);
+    patternService = createSpyObj<PatternService>(['findPatternByTitle', 'getPatternCategories']);
     patternService.findPatternByTitle.mockImplementation(async (title) => catalog.find((p) => p.title.toLowerCase() === title.toLowerCase()));
 
     storage = createSpyObj<StorageRepository>(['get', 'set']);
@@ -116,6 +116,21 @@ describe('PatternsStore', () => {
       await store.loadPatternCache();
 
       expect(store.knownPatterns().map((p) => p.id)).toEqual(['fav', 'picked']);
+    });
+  });
+
+  describe('categories', () => {
+    it("are the API's once loaded, else those of the known patterns", async () => {
+      storage.get.mockResolvedValue([
+        summary({ id: 'a', title: 'Shark', category: 'Sport' }),
+        summary({ id: 'b', title: 'Typical', category: 'House' }),
+      ]);
+      await store.loadPatternCache();
+      expect(store.categories()).toEqual(['House', 'Sport']);
+
+      patternService.getPatternCategories.mockResolvedValue(['Sport', 'Challenge', 'House']);
+      await store.loadCategories();
+      expect(store.categoryItems()).toEqual([{ name: 'Challenge' }, { name: 'House' }, { name: 'Sport' }]);
     });
   });
 

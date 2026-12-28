@@ -80,6 +80,24 @@ describe('PatternService', () => {
     await result;
   });
 
+  it('sends the filters and a page size when given', async () => {
+    const result = service.searchPatterns({
+      page: 0,
+      size: 1,
+      sortField: 'title',
+      sortDirection: 'asc',
+      filters: { category: ['House', 'Sport'], minDistance: 38, maxRatio: 4 },
+    });
+
+    const req = await request('v2/patterns');
+    expect(req.request.params.get('size')).toBe('1');
+    expect(req.request.params.getAll('category')).toEqual(['House', 'Sport']);
+    expect(req.request.params.get('minDistance')).toBe('38');
+    expect(req.request.params.get('maxRatio')).toBe('4');
+    req.flush(v2Page([], 0, 0, 1));
+    await result;
+  });
+
   it('leaves best match to the API by sending no sort', async () => {
     const result = service.searchPatterns({ page: 0, sortField: 'relevance', sortDirection: 'desc', search: 'shark' });
 

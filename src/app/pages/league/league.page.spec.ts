@@ -132,6 +132,14 @@ describe('LeaguePage', () => {
     expect(component.viewTitle()).toBe('Tournaments');
   });
 
+  it('says so when the picked view has no events', () => {
+    leagueList.set([thursday]);
+    component.view.set('tournament');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.no-game-text')?.textContent).toContain('No tournaments yet!');
+  });
+
   it('summarises the running season of a league in the list', () => {
     leagueList.set([thursday]);
     gamesSignal.set([
@@ -190,6 +198,21 @@ describe('LeaguePage', () => {
       expect(component.detailGames()).toHaveLength(2);
       expect(component.detailTitle()).toBe('Overall Stats');
       expect(component.compareStats().totalGames).toBe(2);
+    });
+
+    it('shows the new season once saved, but stays where it was when cancelled', async () => {
+      leagueList.set([thursday]);
+      gamesSignal.set(games());
+      component.openLeague('Thursday');
+      component.selectSeason('old');
+      const edit = vi.spyOn(component, 'editLeague').mockResolvedValue('cancel');
+
+      await component.startNewSeason();
+      expect(component.selectedSeason()).toBe('old');
+
+      edit.mockResolvedValue('confirm');
+      await component.startNewSeason();
+      expect(component.selectedSeason()).toBe('new');
     });
 
     it('opens on all games while the running season has none yet', () => {

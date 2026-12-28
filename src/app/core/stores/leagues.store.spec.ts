@@ -12,8 +12,9 @@ describe('LeaguesStore', () => {
   let analyticsService: SpyObj<AnalyticsService>;
 
   beforeEach(() => {
-    storageRepository = createSpyObj<StorageRepository>(['loadByPrefix', 'set', 'remove']);
+    storageRepository = createSpyObj<StorageRepository>(['loadByPrefix', 'get', 'set', 'remove']);
     storageRepository.loadByPrefix.mockResolvedValue([]);
+    storageRepository.get.mockResolvedValue(null);
     storageRepository.set.mockResolvedValue(undefined);
     storageRepository.remove.mockResolvedValue(undefined);
     analyticsService = createSpyObj<AnalyticsService>(['trackLeagueDeleted']);
@@ -127,8 +128,47 @@ describe('LeaguesStore', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       storageRepository.set.mockRejectedValue(new Error('storage down'));
 
-      await expect(store.migrateLeagues([makeGame({ league: 'Monday' })])).resolves.toBeUndefined();
+      await expect(store.migrateLeagues([makeGame({ league: 'Monday' })])).resolves.toBe(false);
       expect(error).toHaveBeenCalled();
+    });
+  });
+
+  describe('migrateLeaguesOnStart', () => {
+    const games = [makeGame({ league: 'Monday' })];
+
+    it('creates leagues only games refer to on the first start and remembers it', async () => {
+      await store.migrateLeaguesOnStart(games);
+
+      expect(store.leagues()).toEqual(['Monday']);
+      expect(storageRepository.set).toHaveBeenLastCalledWith('migrated_leagues', true);
+    });
+
+    it('does not bring back a deleted league whose games are still there', async () => {
+      storageRepository.get.mockResolvedValue(true);
+
+      await store.migrateLeaguesOnStart(games);
+
+      expect(store.leagues()).toEqual([]);
+      expect(storageRepository.set).not.toHaveBeenCalled();
+    });
+
+    it('still rewrites leagues saved as plain names later on', async () => {
+      storageRepository.get.mockResolvedValue(true);
+      storageRepository.loadByPrefix.mockResolvedValue(['Monday']);
+      await store.loadLeagues();
+
+      await store.migrateLeaguesOnStart(games);
+
+      expect(storageRepository.set).toHaveBeenCalledExactlyOnceWith('league_Monday', expect.objectContaining({ name: 'Monday', needsReview: true }));
+    });
+
+    it('tries again on the next start when saving failed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      storageRepository.set.mockRejectedValue(new Error('storage down'));
+
+      await store.migrateLeaguesOnStart(games);
+
+      expect(storageRepository.set).not.toHaveBeenCalledWith('migrated_leagues', true);
     });
   });
 
@@ -169,6 +209,17 @@ describe('LeaguesStore', () => {
       expect(storageRepository.remove).toHaveBeenCalledWith('league_Friday');
       expect(storageRepository.set).toHaveBeenLastCalledWith('league_Tuesday', expect.objectContaining({ name: 'Tuesday' }));
       expect(store.leagues()).toEqual(['Monday', 'Tuesday', 'Sunday']);
+    });
+
+    it('keeps the old entry when saving the renamed league fails', async () => {
+      await store.addLeague('Friday');
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      storageRepository.set.mockRejectedValue(new Error('quota'));
+
+      await expect(store.saveLeague({ name: 'Tuesday', type: 'league', seasons: [], createdAt: 0 }, 'Friday')).rejects.toThrow('quota');
+
+      expect(storageRepository.remove).not.toHaveBeenCalled();
+      expect(store.leagues()).toEqual(['Friday']);
     });
 
     it('updates a league in place when the name stays', async () => {

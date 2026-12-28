@@ -34,6 +34,16 @@ describe('GameFilterService.filterGames', () => {
     nextId = 0;
   });
 
+  it('follows a renamed league, also in the saved filter', () => {
+    service.filters.set({ ...baseFilters(), leagues: ['Monday', 'Friday'] });
+
+    service.renameLeague('Monday', 'Tuesday');
+
+    expect(service.filters().leagues).toEqual(['Tuesday', 'Friday']);
+    expect(JSON.parse(localStorage.getItem('game-filter')!).leagues).toEqual(['Tuesday', 'Friday']);
+    localStorage.removeItem('game-filter');
+  });
+
   it('returns every game with the default (no-op) filters', () => {
     const games = [makeGame({ totalScore: 150 }), makeGame({ totalScore: 200 }), makeGame({ totalScore: 90 })];
     expect(service.filterGames(games, baseFilters()).length).toBe(3);
@@ -218,16 +228,6 @@ describe('GameFilterService league filters', () => {
       startDate: service.defaultFilters.startDate,
       endDate: service.defaultFilters.endDate,
     });
-  });
-
-  it('replaces the other filters when going to a league and keeps the result', () => {
-    service.filters.set({ ...service.defaultFilters, minScore: 200, patterns: ['Cheetah'] });
-
-    service.filterToLeague('', localDay('2026-09-03'));
-
-    expect(service.filters()).toMatchObject({ minScore: 0, patterns: ['all'], leagues: [''] });
-    expect(JSON.parse(localStorage.getItem('game-filter')!).leagues).toEqual(['']);
-    localStorage.removeItem('game-filter');
   });
 });
 

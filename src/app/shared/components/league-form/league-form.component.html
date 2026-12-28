@@ -72,10 +72,21 @@
 
   <h2 class="sec-heading"><span>Handicap</span><span class="divider-line"></span></h2>
   <ion-list lines="full">
+    @if (handicapSeason(); as shown) {
+      @if (seasons().length > 1) {
+        <ion-item>
+          <ion-select interface="popover" label="Season" [value]="shown.id" (ionChange)="setHandicapSeason($event)">
+            @for (season of seasons(); track season.id) {
+              <ion-select-option [value]="season.id">{{ season.name || season.start }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
+    }
     <ion-item>
-      <ion-toggle [checked]="hasHandicap()" (ionChange)="setToggle('hasHandicap', $event)">Add handicap to games</ion-toggle>
+      <ion-toggle [checked]="handicap().enabled" (ionChange)="toggleHandicap($event)">Add handicap to games</ion-toggle>
     </ion-item>
-    @if (hasHandicap()) {
+    @if (handicap().enabled) {
       <ion-item>
         <ion-input
           class="ion-text-right"
@@ -116,11 +127,14 @@
       </ion-item>
     }
   </ion-list>
-  @if (hasHandicap()) {
+  @if (handicap().enabled) {
     <p class="hint">
       (basis − average) × percentage, rounded down, from your average before each day you bowl in that season. The starting average counts until you
       have games.
     </p>
+  }
+  @if (handicapSeason() && seasons().length > 1) {
+    <p class="hint">Each season has its own handicap.</p>
   }
 
   <h2 class="sec-heading"><span>Details</span><span class="divider-line"></span></h2>

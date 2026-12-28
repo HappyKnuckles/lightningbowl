@@ -17,6 +17,8 @@ import {
   IonNote,
   IonSegment,
   IonSegmentButton,
+  IonSelect,
+  IonSelectOption,
   IonText,
   IonTextarea,
   IonTitle,
@@ -28,7 +30,7 @@ import { addIcons } from 'ionicons';
 import { addOutline, trashOutline } from 'ionicons/icons';
 
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
-import { League, LeagueType, Season } from 'src/app/core/models/league.model';
+import { HandicapRule, League, LeagueType, Season } from 'src/app/core/models/league.model';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { AppFacade } from 'src/app/core/stores/app.facade';
@@ -39,6 +41,7 @@ import {
   defaultSeasonName,
   fromDateInput,
   isInRange,
+  isReservedLeagueName,
   newSeasonId,
   nextSeasonDraft,
   parseNumber,
@@ -55,6 +58,43 @@ interface SeasonDraft {
   id: string;
   name: string;
   start: string;
+  handicap: HandicapDraft;
+}
+
+/** A handicap rule as typed; the values stay while it's switched off. */
+type HandicapDraft = Record<HandicapField, string> & { enabled: boolean };
+
+const NO_HANDICAP: HandicapDraft = { enabled: false, basis: '220', percentage: '90', max: '', startingAverage: '' };
+
+function toHandicapDraft(rule: HandicapRule | undefined): HandicapDraft {
+  if (!rule) return NO_HANDICAP;
+  const text = (value?: number) => (value === undefined ? '' : `${value}`);
+  return {
+    enabled: true,
+    basis: text(rule.basis),
+    percentage: text(rule.percentage),
+    max: text(rule.max),
+    startingAverage: text(rule.startingAverage),
+  };
+}
+
+function toHandicapRule(draft: HandicapDraft): HandicapRule | undefined {
+  if (!draft.enabled) return undefined;
+  return normalizeHandicap({
+    basis: parseNumber(draft.basis),
+    percentage: parseNumber(draft.percentage),
+    max: parseNumber(draft.max),
+    startingAverage: parseNumber(draft.startingAverage),
+  });
+}
+
+function handicapError({ enabled, basis, percentage, max, startingAverage }: HandicapDraft): string | null {
+  if (!enabled) return null;
+  if (!(parseNumber(basis)! > 0)) return 'Enter the handicap basis, e.g. 220.';
+  const percent = parseNumber(percentage);
+  if (!(percent! > 0) || percent! > 100) return 'Enter the handicap percentage, 1 to 100.';
+  if ([max, startingAverage].some((value) => value.trim() && !(parseNumber(value)! >= 0))) return 'Max and starting average must be numbers.';
+  return null;
 }
 
 /**
@@ -81,6 +121,8 @@ interface SeasonDraft {
     IonNote,
     IonSegment,
     IonSegmentButton,
+    IonSelect,
+    IonSelectOption,
     IonText,
     IonTextarea,
     IonTitle,
@@ -126,26 +168,32 @@ export class LeagueFormComponent implements OnInit {
   /** Newest first, the way they are listed. */
   readonly seasons = signal<SeasonDraft[]>([]);
 
-  readonly hasHandicap = signal(false);
-
-  /** Handicap rule as typed. */
-  readonly handicap = signal<Record<HandicapField, string>>({ basis: '220', percentage: '90', max: '', startingAverage: '' });
+  readonly #handicapSeasonId = signal<string | null>(null);
+  /** The season whose handicap is shown, the newest unless another is picked; none when the event has no seasons. */
+  readonly handicapSeason = computed(() => {
+    if (this.type() === 'tournament') return undefined;
+    return this.seasons().find((season) => season.id === this.#handicapSeasonId()) ?? this.seasons()[0];
+  });
+  /** The rule of a tournament or a league without seasons; with seasons, each has its own. */
+  readonly #eventHandicap = signal<HandicapDraft>(NO_HANDICAP);
+  /** The handicap shown, as typed. */
+  readonly handicap = computed(() => this.handicapSeason()?.handicap ?? this.#eventHandicap());
   readonly error = computed(() => {
     const name = this.name().trim();
     if (!name) return 'Enter a name.';
     const taken = this.#leaguesStore.leagues().some((other) => other !== this.league?.name && other.toLowerCase() === name.toLowerCase());
     if (taken) return 'An event with this name already exists.';
+    if (isReservedLeagueName(name)) return `An event can't be named "${name}".`;
     if (this.type() === 'league') {
       const starts = this.seasons().map((season) => fromDateInput(season.start));
       if (starts.some((start) => start === undefined)) return 'Every season needs a start date.';
       if (new Set(starts).size !== starts.length) return "Two seasons can't start on the same day.";
     }
-    if (this.hasHandicap()) {
-      const { basis, percentage, max, startingAverage } = this.handicap();
-      if (!(parseNumber(basis)! > 0)) return 'Enter the handicap basis, e.g. 220.';
-      const percent = parseNumber(percentage);
-      if (!(percent! > 0) || percent! > 100) return 'Enter the handicap percentage, 1 to 100.';
-      if ([max, startingAverage].some((value) => value.trim() && !(parseNumber(value)! >= 0))) return 'Max and starting average must be numbers.';
+    if (!this.handicapSeason()) return handicapError(this.#eventHandicap());
+    for (const season of this.seasons()) {
+      const error = handicapError(season.handicap);
+      // the season can be another one than the one shown
+      if (error) return this.seasons().length > 1 ? `${season.name.trim() || season.start}: ${error}` : error;
     }
     return null;
   });
@@ -169,16 +217,7 @@ export class LeagueFormComponent implements OnInit {
       this.finished.set(!!league.finished);
       this.sanctioned.set(!!league.sanctioned);
       this.note.set(league.note ?? '');
-      if (league.handicap) {
-        const { basis, percentage, max, startingAverage } = league.handicap;
-        this.hasHandicap.set(true);
-        this.handicap.set({
-          basis: `${basis}`,
-          percentage: `${percentage}`,
-          max: max === undefined ? '' : `${max}`,
-          startingAverage: startingAverage === undefined ? '' : `${startingAverage}`,
-        });
-      }
+      this.#eventHandicap.set(toHandicapDraft(league.handicap));
     } else {
       this.name.set(this.suggestedName.trim());
       // most leagues are tracked by season: start with one beginning today
@@ -192,10 +231,13 @@ export class LeagueFormComponent implements OnInit {
   }
 
   setType(event: CustomEvent): void {
-    this.type.set(event.detail.value === 'tournament' ? 'tournament' : 'league');
+    const type = event.detail.value === 'tournament' ? 'tournament' : 'league';
+    // a tournament has no seasons: it goes on with the handicap shown
+    if (type === 'tournament') this.#eventHandicap.set(this.handicap());
+    this.type.set(type);
   }
 
-  setToggle(field: 'finished' | 'sanctioned' | 'hasHandicap', event: CustomEvent): void {
+  setToggle(field: 'finished' | 'sanctioned', event: CustomEvent): void {
     this[field].set(!!event.detail.checked);
   }
 
@@ -203,9 +245,16 @@ export class LeagueFormComponent implements OnInit {
     this.note.set(String(event.detail.value ?? ''));
   }
 
+  setHandicapSeason(event: CustomEvent): void {
+    this.#handicapSeasonId.set(event.detail.value);
+  }
+
+  toggleHandicap(event: CustomEvent): void {
+    this.#updateHandicap({ enabled: !!event.detail.checked });
+  }
+
   setHandicap(field: HandicapField, event: CustomEvent): void {
-    const value = String(event.detail.value ?? '');
-    this.handicap.update((handicap) => ({ ...handicap, [field]: value }));
+    this.#updateHandicap({ [field]: String(event.detail.value ?? '') });
   }
 
   setSeason(id: string, field: 'name' | 'start', event: CustomEvent): void {
@@ -213,17 +262,29 @@ export class LeagueFormComponent implements OnInit {
     this.seasons.update((seasons) => seasons.map((season) => (season.id === id ? { ...season, [field]: value } : season)));
   }
 
-  /** Adds a season starting today. A league without seasons also gets one for the games already played. */
+  /**
+   * Adds a season starting today, with the handicap of the one before. A league without seasons also
+   * gets one for the games already played.
+   */
   startNewSeason(): void {
     const firstGame = this.#leagueGames().reduce<number | undefined>(
       (first, game) => (first === undefined ? game.date : Math.min(first, game.date)),
       undefined,
     );
     const updated = withNewSeason(this.#draftLeague(), nextSeasonDraft(), firstGame);
-    this.seasons.set(this.#toDrafts(updated.seasons));
+    const current = this.seasons();
+    const handicap = current[0]?.handicap ?? this.#eventHandicap();
+    const added = this.#toDrafts(updated.seasons)
+      .filter((season) => !current.some((existing) => existing.id === season.id))
+      .map((season) => ({ ...season, handicap }));
+    // date input values sort like the dates
+    this.seasons.set([...added, ...current].sort((a, b) => b.start.localeCompare(a.start)));
+    this.#handicapSeasonId.set(added[0].id);
   }
 
   removeSeason(id: string): void {
+    // without seasons the league goes on with the handicap of its last one
+    if (this.seasons().length === 1) this.#eventHandicap.set(this.seasons()[0].handicap);
     this.seasons.update((seasons) => seasons.filter((season) => season.id !== id));
   }
 
@@ -235,6 +296,7 @@ export class LeagueFormComponent implements OnInit {
     if (this.error() || this.saving()) return;
     const previous = this.league;
     const league: League = { ...this.#draftLeague(), createdAt: previous?.createdAt || Date.now() };
+    if (previous?.seasons.length && league.type === 'tournament' && !(await this.#confirmLosingSeasons(previous))) return;
     this.saving.set(true);
     try {
       if (previous) {
@@ -281,6 +343,33 @@ export class LeagueFormComponent implements OnInit {
     await alert.present();
   }
 
+  /** Tournaments have no seasons, so a league turned into one loses its own. */
+  async #confirmLosingSeasons(league: League): Promise<boolean> {
+    const count = league.seasons.length === 1 ? '1 season' : `${league.seasons.length} seasons`;
+    const alert = await this.#alertCtrl.create({
+      header: 'Change to tournament?',
+      message: `Tournaments have no seasons. "${league.name}" loses its ${count}, and all its games count together.`,
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Change', role: 'destructive' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'destructive';
+  }
+
+  #updateHandicap(changes: Partial<HandicapDraft>): void {
+    const id = this.handicapSeason()?.id;
+    if (!id) {
+      this.#eventHandicap.update((handicap) => ({ ...handicap, ...changes }));
+      return;
+    }
+    this.seasons.update((seasons) =>
+      seasons.map((season) => (season.id === id ? { ...season, handicap: { ...season.handicap, ...changes } } : season)),
+    );
+  }
+
   /** The league as entered; seasons only count for leagues, and unnamed ones are named after their start. */
   #draftLeague(): League {
     const seasons: Season[] =
@@ -288,28 +377,22 @@ export class LeagueFormComponent implements OnInit {
         ? []
         : this.seasons().flatMap((draft) => {
             const start = fromDateInput(draft.start);
-            return start === undefined ? [] : [{ id: draft.id, name: draft.name.trim() || defaultSeasonName(start), start }];
+            if (start === undefined) return [];
+            const handicap = toHandicapRule(draft.handicap);
+            return [{ id: draft.id, name: draft.name.trim() || defaultSeasonName(start), start, ...(handicap && { handicap }) }];
           });
     const league: League = { name: this.name().trim(), type: this.type(), seasons: sortSeasons(seasons), createdAt: this.league?.createdAt ?? 0 };
     if (this.finished()) league.finished = true;
     if (this.sanctioned()) league.sanctioned = true;
     if (this.note().trim()) league.note = this.note().trim();
-    if (this.hasHandicap()) {
-      const { basis, percentage, max, startingAverage } = this.handicap();
-      const rule = normalizeHandicap({
-        basis: parseNumber(basis),
-        percentage: parseNumber(percentage),
-        max: parseNumber(max),
-        startingAverage: parseNumber(startingAverage),
-      });
-      if (rule) league.handicap = rule;
-    }
+    const handicap = seasons.length === 0 ? toHandicapRule(this.#eventHandicap()) : undefined;
+    if (handicap) league.handicap = handicap;
     return league;
   }
 
   #toDrafts(seasons: Season[]): SeasonDraft[] {
     return sortSeasons(seasons)
       .reverse()
-      .map((season) => ({ id: season.id, name: season.name, start: toDateInput(season.start) }));
+      .map((season) => ({ id: season.id, name: season.name, start: toDateInput(season.start), handicap: toHandicapDraft(season.handicap) }));
   }
 }

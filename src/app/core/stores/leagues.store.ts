@@ -20,6 +20,10 @@ export class LeaguesStore {
   /** Leagues carried over from before leagues had a type, seasons and handicap, not set up since. */
   readonly leaguesNeedingReview = computed(() => this.#leagueList().filter((league) => league.needsReview));
 
+  readonly #lastRename = signal<{ from: string; to: string } | undefined>(undefined);
+  /** The latest rename, for open pages that hold a league by its name. */
+  readonly lastRename = this.#lastRename.asReadonly();
+
   constructor(
     private storageRepository: StorageRepository,
     private analyticsService: AnalyticsService,
@@ -50,20 +54,39 @@ export class LeaguesStore {
   }
 
   /**
+   * The migration at startup. Leagues that only games refer to are created just the first time:
+   * deleting a league keeps its games, so later on such a league was deleted on purpose.
+   */
+  async migrateLeaguesOnStart(games: Game[]): Promise<void> {
+    try {
+      const createMissing = !(await this.storageRepository.get<boolean>(StorageKeys.leaguesMigrated));
+      const migrated = await this.migrateLeagues(games, createMissing);
+      if (createMissing && migrated) await this.storageRepository.set(StorageKeys.leaguesMigrated, true);
+    } catch (error) {
+      console.error('Error migrating leagues:', error);
+    }
+  }
+
+  /**
    * Brings stored leagues up to the current design: leagues saved as plain names are rewritten as
    * leagues (without seasons, so all their games stay together until a season is added), leagues that
-   * only games refer to are created, and leagues without a creation date get their first game's.
+   * only games refer to are created (unless `createMissing` is off), and leagues without a creation date get their first game's.
    * Rewritten and created leagues are marked `needsReview`, so the user is told to set them up.
    * Failures are logged, not thrown: the leagues already work in memory and the next start retries.
+   * Returns whether everything was saved.
    */
-  async migrateLeagues(games: Game[]): Promise<void> {
+  async migrateLeagues(games: Game[], createMissing = true): Promise<boolean> {
     try {
-      const updates = new Map(leaguesToMigrate(this.#leagueList(), games).map((league) => [league.name, league]));
+      const updates = new Map(
+        leaguesToMigrate(this.#leagueList(), games)
+          .filter((league) => createMissing || this.getLeague(league.name))
+          .map((league) => [league.name, league]),
+      );
       for (const name of this.#legacyNames) {
         const league = this.getLeague(name);
         if (league) updates.set(name, { ...(updates.get(name) ?? league), needsReview: true });
       }
-      if (updates.size === 0) return;
+      if (updates.size === 0) return true;
       await Promise.all([...updates.values()].map((league) => this.storageRepository.set(StorageKeys.league(league.name), league)));
       this.#legacyNames.clear();
       this.#leagueList.update((leagues) => {
@@ -71,8 +94,10 @@ export class LeaguesStore {
         const known = new Set(leagues.map((league) => league.name));
         return [...updated, ...[...updates.values()].filter((league) => !known.has(league.name))];
       });
+      return true;
     } catch (error) {
       console.error('Error migrating leagues:', error);
+      return false;
     }
   }
 
@@ -115,10 +140,11 @@ export class LeaguesStore {
    */
   async saveLeague(league: League, previousName = league.name): Promise<void> {
     try {
+      // saved under the new name before the old one goes, so a failed save loses nothing
+      await this.storageRepository.set(StorageKeys.league(league.name), league);
       if (previousName !== league.name) {
         await this.storageRepository.remove(StorageKeys.league(previousName));
       }
-      await this.storageRepository.set(StorageKeys.league(league.name), league);
       this.#leagueList.update((leagues) => {
         const index = leagues.findIndex((candidate) => candidate.name === previousName);
         const others = leagues.filter((candidate) => candidate.name !== previousName && candidate.name !== league.name);
@@ -126,6 +152,7 @@ export class LeaguesStore {
         others.splice(Math.min(index, others.length), 0, league);
         return others;
       });
+      if (previousName !== league.name) this.#lastRename.set({ from: previousName, to: league.name });
     } catch (error) {
       console.error('Error saving league:', error);
       throw error;

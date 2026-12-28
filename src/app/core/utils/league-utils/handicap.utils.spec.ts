@@ -35,16 +35,19 @@ describe('handicap utils', () => {
       expect(handicaps.get('w3g1')).toBe(27); // avg 190 again
     });
 
-    it('starts from the starting average and begins again each season', () => {
+    it("uses each season's own rule and begins again with its starting average", () => {
       const league: League = {
-        ...thursday,
-        handicap: { basis: 220, percentage: 90, startingAverage: 170 },
+        name: 'Thursday',
+        type: 'league',
+        createdAt: 0,
         seasons: [
-          { id: 'a', name: '2025/26', start: day('2025-09-04') },
-          { id: 'b', name: '2026/27', start: day('2026-09-03') },
+          { id: 's', name: '2024/25', start: day('2024-09-05') },
+          { id: 'a', name: '2025/26', start: day('2025-09-04'), handicap: { basis: 220, percentage: 90, startingAverage: 170 } },
+          { id: 'b', name: '2026/27', start: day('2026-09-03'), handicap: { basis: 200, percentage: 100, startingAverage: 185 } },
         ],
       };
       const games = [
+        makeGame({ gameId: 'scratch', league: 'Thursday', date: at('2025-01-09'), totalScore: 150 }),
         makeGame({ gameId: 'old', league: 'Thursday', date: at('2026-05-07'), totalScore: 220 }),
         makeGame({ gameId: 'new', league: 'Thursday', date: at('2026-09-03'), totalScore: 160 }),
       ];
@@ -52,7 +55,8 @@ describe('handicap utils', () => {
       const handicaps = calculateHandicaps(games, leagues(league));
 
       expect(handicaps.get('old')).toBe(45); // (220 − 170) × 0.9
-      expect(handicaps.get('new')).toBe(45); // new season: back to the starting average
+      expect(handicaps.get('new')).toBe(15); // (200 − 185) × 1
+      expect(handicaps.has('scratch')).toBe(false);
     });
 
     it('leaves games of scratch events and practice alone', () => {

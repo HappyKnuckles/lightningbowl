@@ -1,7 +1,6 @@
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, ElementRef, Signal, signal, ViewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import { ImpactStyle } from '@capacitor/haptics';
 import { AlertController, RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
 import {
@@ -47,7 +46,6 @@ import {
   documentTextOutline,
   informationCircleOutline,
   shareOutline,
-  statsChartOutline,
   trashOutline,
   trophyOutline,
 } from 'ionicons/icons';
@@ -58,7 +56,6 @@ import { Game } from 'src/app/core/models/game.model';
 import { League, SeasonRange } from 'src/app/core/models/league.model';
 import { LeagueLeaveStats, Stats } from 'src/app/core/models/stats.model';
 import { ChartGenerationService } from 'src/app/core/services/chart/chart-generation.service';
-import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { GameStatsService } from 'src/app/core/services/game-stats/game-stats.service';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-league/hidden-league.service';
@@ -293,7 +290,11 @@ export class LeaguePage {
   isVisibilityEdit = signal(false);
   isRefreshing = signal(false);
 
-  readonly noLeaguesShown = computed(() => !Object.values(this.hiddenLeagueSelectionService.selectionState()).some((isVisible) => isVisible));
+  /** Whether every event of the current view is hidden. */
+  readonly noLeaguesShown = computed(() => {
+    const selection = this.hiddenLeagueSelectionService.selectionState();
+    return !this.shownLeagueKeys().some((name) => selection[name]);
+  });
 
   readonly leagueSelectionState = this.hiddenLeagueSelectionService.selectionState;
 
@@ -313,8 +314,6 @@ export class LeaguePage {
     private toastService: ToastService,
     private chartService: ChartGenerationService,
     private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
-    private gameFilterService: GameFilterService,
-    private router: Router,
   ) {
     addIcons({
       addOutline,
@@ -328,7 +327,6 @@ export class LeaguePage {
       shareOutline,
       documentTextOutline,
       informationCircleOutline,
-      statsChartOutline,
       trophyOutline,
     });
     effect(() => {
@@ -470,13 +468,17 @@ export class LeaguePage {
     await this.openLeagueForm();
   }
 
-  /** Edits a league; opening it as a league that isn't saved yet (only known from its games) saves it. */
-  async editLeague(name: string, newSeason = false): Promise<void> {
+  /**
+   * Edits a league; opening it as a league that isn't saved yet (only known from its games) saves it.
+   * Returns how the form was closed.
+   */
+  async editLeague(name: string, newSeason = false): Promise<string | undefined> {
     const league = this.leaguesStore.getLeague(name) ?? (await this.leaguesStore.addLeague(name));
     const role = await this.openLeagueForm(league, newSeason);
     if (role === 'delete' && this.selectedLeague() === name) {
       this.selectedLeague.set(null);
     }
+    return role;
   }
 
   /** Keeps the carried-over leagues without seasons or handicap, so they stop asking to be set up. */
@@ -493,8 +495,10 @@ export class LeaguePage {
   async startNewSeason(): Promise<void> {
     const name = this.selectedLeague();
     if (!name) return;
-    await this.editLeague(name, true);
-    const season = currentSeason(this.leaguesStore.getLeague(name));
+    const role = await this.editLeague(name, true);
+    if (role !== 'confirm') return;
+    // read again: the form can also rename the league
+    const season = currentSeason(this.detailLeague());
     if (season) this.selectSeason(season.id);
   }
 

@@ -5,7 +5,7 @@ import { Share } from '@capacitor/share';
 import { isPlatform } from '@ionic/angular/lazy';
 import type { Workbook, Worksheet } from 'exceljs';
 import { Game, Throw, ThrowBall } from 'src/app/core/models/game.model';
-import { League } from 'src/app/core/models/league.model';
+import { HandicapRule, League } from 'src/app/core/models/league.model';
 import { HighlightItemStats, LeaveStats, Stats } from 'src/app/core/models/stats.model';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
@@ -122,9 +122,14 @@ export class ExcelService {
     if (gameSheet) await this.transformData(this.worksheetRows(gameSheet));
     for (const league of leagues) {
       const existing = this.leaguesStore.getLeague(league.name);
-      // a sheet without seasons for a league doesn't take away seasons set up here
-      const seasons = league.seasons.length || !existing ? league.seasons : existing.seasons;
-      await this.leaguesStore.saveLeague({ ...league, seasons, createdAt: existing?.createdAt || league.createdAt });
+      const imported: League = { ...league, createdAt: existing?.createdAt || league.createdAt };
+      if (existing?.seasons.length && league.seasons.length === 0) {
+        // a sheet without seasons for a league doesn't take away seasons set up here, nor their handicap
+        imported.type = existing.type;
+        imported.seasons = existing.seasons;
+        delete imported.handicap;
+      }
+      await this.leaguesStore.saveLeague(imported);
     }
   }
 
@@ -792,15 +797,22 @@ export class ExcelService {
         Type: league.type === 'tournament' ? 'Tournament' : 'League',
         Finished: league.finished ? 'true' : '',
         Sanctioned: league.sanctioned ? 'true' : '',
-        'Handicap Basis': league.handicap?.basis ?? '',
-        'Handicap %': league.handicap?.percentage ?? '',
-        'Handicap Max': league.handicap?.max ?? '',
-        'Starting Average': league.handicap?.startingAverage ?? '',
         Note: league.note ?? '',
         'Needs Setup': league.needsReview ? 'true' : '',
       };
-      if (league.seasons.length === 0) return [{ ...settings, Season: '', 'Season Start': '' }];
-      return league.seasons.map((season) => ({ ...settings, Season: season.name, 'Season Start': toDateInput(season.start) }));
+      const handicapCells = (handicap?: HandicapRule): Record<string, ExcelCellValue> => ({
+        'Handicap Basis': handicap?.basis ?? '',
+        'Handicap %': handicap?.percentage ?? '',
+        'Handicap Max': handicap?.max ?? '',
+        'Starting Average': handicap?.startingAverage ?? '',
+      });
+      if (league.seasons.length === 0) return [{ ...settings, ...handicapCells(league.handicap), Season: '', 'Season Start': '' }];
+      return league.seasons.map((season) => ({
+        ...settings,
+        ...handicapCells(season.handicap),
+        Season: season.name,
+        'Season Start': toDateInput(season.start),
+      }));
     });
     this.addTable(worksheet, 'LeagueTable', 'A1', headers, rows);
     this.addHeaderNotes(worksheet, 1, this.getLeagueNotes());
@@ -816,10 +828,11 @@ export class ExcelService {
         'Optional. Day the season starts, as YYYY-MM-DD. Leave empty for a league without seasons. The first season also takes all earlier games.',
       Finished: 'Boolean value: true or false. Finished events are not offered when adding games.',
       Sanctioned: 'Boolean value: true or false.',
-      'Handicap Basis': 'Optional. Handicap is (basis - average) x percentage. Leave the handicap columns empty for scratch.',
+      'Handicap Basis':
+        'Optional. Handicap is (basis - average) x percentage. Each season has its own; leave the handicap columns empty for scratch.',
       'Handicap %': 'Optional. Handicap percentage, 0-100.',
       'Handicap Max': 'Optional. Highest handicap given.',
-      'Starting Average': 'Optional. Average used for the handicap until there is one in this league.',
+      'Starting Average': 'Optional. Average used for the handicap until there is one in this season.',
       Note: 'Optional free-text note.',
       'Needs Setup':
         'Boolean value: true or false. True for leagues carried over from before seasons that have not been set up yet; the app asks to set them up.',
@@ -834,7 +847,7 @@ export class ExcelService {
     return [...leagues, createLeague(sample, 'league', [{ id: newSeasonId(), name: defaultSeasonName(start), start }])];
   }
 
-  /** Leagues from the rows of the leagues sheet (settings from a league's first row); rows without a usable start add no season. */
+  /** Leagues from the rows of the leagues sheet (settings from a league's first row, handicap from each season's); rows without a usable start add no season. */
   private readLeagueRows(rows: ExcelRow[]): League[] {
     const leagues = new Map<string, League>();
     const text = (value: ExcelCellValue | undefined) => String(value ?? '').trim();
@@ -849,14 +862,13 @@ export class ExcelService {
         if (text(row['Sanctioned']).toLowerCase() === 'true') league.sanctioned = true;
         if (text(row['Note'])) league.note = text(row['Note']);
         if (text(row['Needs Setup']).toLowerCase() === 'true') league.needsReview = true;
-        const handicap = normalizeHandicap({
-          basis: number(row['Handicap Basis']),
-          percentage: number(row['Handicap %']),
-          max: number(row['Handicap Max']),
-          startingAverage: number(row['Starting Average']),
-        });
-        if (handicap) league.handicap = handicap;
       }
+      const handicap = normalizeHandicap({
+        basis: number(row['Handicap Basis']),
+        percentage: number(row['Handicap %']),
+        max: number(row['Handicap Max']),
+        startingAverage: number(row['Starting Average']),
+      });
       const startCell = row['Season Start'];
       // Excel keeps dates as UTC midnight; the day is what counts, in local time
       const start =
@@ -865,7 +877,11 @@ export class ExcelService {
           : fromDateInput(text(startCell));
       if (start !== undefined && league.type === 'league') {
         const seasonName = text(row['Season']) || defaultSeasonName(start);
-        league.seasons = sortSeasons([...league.seasons, { id: newSeasonId(), name: seasonName, start }]);
+        league.seasons = sortSeasons([...league.seasons, { id: newSeasonId(), name: seasonName, start, ...(handicap && { handicap }) }]);
+        // the seasons have their own
+        delete league.handicap;
+      } else if (handicap && league.seasons.length === 0) {
+        league.handicap ??= handicap;
       }
       leagues.set(name, league);
     }

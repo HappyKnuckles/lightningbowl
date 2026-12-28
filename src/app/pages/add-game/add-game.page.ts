@@ -39,6 +39,7 @@ import { HighScoreAlertService } from 'src/app/core/services/high-score-alert/hi
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
+import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { SettingsStore } from 'src/app/core/stores/settings.store';
 import {
   clearThrowBalls,
@@ -285,6 +286,7 @@ export class AddGamePage implements OnInit {
     private gameStatsService: GameStatsService,
     public settingsStore: SettingsStore,
     private platform: Platform,
+    private leaguesStore: LeaguesStore,
   ) {
     addIcons({
       chevronDown,
@@ -315,6 +317,10 @@ export class AddGamePage implements OnInit {
         gameIndex,
         segments,
       });
+    });
+    effect(() => {
+      const rename = this.leaguesStore.lastRename();
+      if (rename) untracked(() => this.followLeagueRename(rename.from, rename.to));
     });
   }
 
@@ -523,7 +529,7 @@ export class AddGamePage implements OnInit {
 
   updateSeriesProperty<K extends keyof Game>(key: K, value: Game[K]): void {
     const league = key === 'league' ? (value as Game['league']) : undefined;
-    const isPractice = league === '' || league === 'New';
+    const isPractice = league === '';
     const trackIndexes = this.getActiveTrackIndexes();
 
     this.games.update((games) =>
@@ -773,10 +779,6 @@ export class AddGamePage implements OnInit {
       const gamesToPersist: Game[] = [];
       const baseDate = Date.now();
       for (const [i, game] of games.entries()) {
-        if (game.league === 'New') {
-          this.toastService.showToast(TOAST_MESSAGES.selectLeague, 'bug', true);
-          return false;
-        }
         game.date = baseDate + i;
         // Apply isPinMode to the game before saving
         const gameWithPinMode: Game = { ...game, isPinMode: this.isPinInputMode() };
@@ -871,6 +873,15 @@ export class AddGamePage implements OnInit {
     if (this.liveSeriesStats) {
       this.isLiveStatsOpen = true;
     }
+  }
+
+  /** Games being entered refer to their league by name, so they'd be saved under the old one. */
+  private followLeagueRename(from: string, to: string): void {
+    if (!this.games().some((game) => game.league === from)) return;
+    this.games.update((games) => games.map((game) => (game.league === from ? { ...game, league: to } : game)));
+    this.gameComponents?.forEach((component) => {
+      if (component.leagueSelector?.selectedLeague() === from) component.leagueSelector.selectedLeague.set(to);
+    });
   }
 
   private propagateMetadataToSeries(): void {

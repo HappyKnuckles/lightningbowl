@@ -11,15 +11,43 @@ test.describe('leagues', () => {
     expect(await app.active().locator('ion-content ion-item').count()).toBeGreaterThan(0);
   });
 
-  test('opens the "Add League" dialog', async ({ app }) => {
+  test('opens the "New Event" form', async ({ app }) => {
     await app.boot('/tabs/league');
 
-    await new LeaguePage(app.page).openCreateDialog();
+    await new LeaguePage(app.page).openCreateForm();
 
-    const alert = app.page.locator('ion-alert:not(.overlay-hidden)').first();
-    await expect(alert).toBeVisible();
-    await expect(alert).toContainText('Add League');
-    await expect(alert.locator('input').first()).toBeVisible();
+    const form = app.page.locator('ion-modal.show-modal app-league-form');
+    await expect(form.locator('ion-title')).toContainText('New Event');
+    await expect(form.locator('input').first()).toBeVisible();
+  });
+
+  test('gives each season its own handicap and asks before a tournament drops the seasons', async ({ app }) => {
+    await app.boot('/tabs/league');
+    const league = new LeaguePage(app.page);
+    await league.openEditForm();
+    const form = app.page.locator('ion-modal.show-modal app-league-form');
+    const handicap = form.locator('ion-toggle', { hasText: 'Add handicap to games' });
+
+    await form.getByText('Start new season').click();
+    await handicap.click();
+    await expect(handicap).toHaveJSProperty('checked', true);
+    await expect(form.locator('ion-input[label="Basis"]')).toBeVisible();
+
+    // the season before stays scratch
+    await form.locator('ion-select').click();
+    await app.page.locator('ion-popover ion-item').nth(1).click();
+    await expect(handicap).toHaveJSProperty('checked', false);
+    await form.locator('ion-button', { hasText: 'Save' }).click();
+    await expect(form).toHaveCount(0);
+
+    await league.openEditForm();
+    await expect(handicap).toHaveJSProperty('checked', true);
+    await form.locator('ion-segment-button', { hasText: 'Tournament' }).click();
+    await form.locator('ion-button', { hasText: 'Save' }).click();
+    const alert = app.page.locator('ion-alert');
+    await expect(alert).toContainText('Change to tournament?');
+    await alert.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toBeVisible();
   });
 
   test('opens a league detail modal', async ({ app }) => {

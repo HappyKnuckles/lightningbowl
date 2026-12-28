@@ -95,14 +95,15 @@ export class GameFilterService implements FilterSource<GameFilter> {
     };
   }
 
-  /** Resets the filter to just one league (or one season of it) and keeps it. */
-  filterToLeague(league: string, from?: number, to?: number): void {
-    this.filters.set({ ...this.defaultFilters, ...this.leagueFilter(league, from, to) });
-    this.saveFilters();
-  }
-
   saveFilters(): void {
     localStorage.setItem('game-filter', JSON.stringify(this.filters()));
+  }
+
+  /** Lets the filter follow a renamed league; under the old name it would match no games. */
+  renameLeague(from: string, to: string): void {
+    if (!this.filters().leagues.includes(from)) return;
+    this.filters.update((filters) => ({ ...filters, leagues: [...new Set(filters.leagues.map((league) => (league === from ? to : league)))] }));
+    this.saveFilters();
   }
 
   /** How many games match some filters; the filter modal's count for its draft. */

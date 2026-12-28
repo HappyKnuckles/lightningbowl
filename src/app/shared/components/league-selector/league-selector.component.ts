@@ -28,6 +28,7 @@ import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-leagu
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { currentSeason } from 'src/app/core/utils/league-utils/league.utils';
+import { readRecentLeagues, saveRecentLeagues } from 'src/app/core/utils/league-utils/recent-leagues.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 import { LeagueFormComponent } from '../league-form/league-form.component';
@@ -68,7 +69,7 @@ export class LeagueSelectorComponent implements OnInit {
   searchTerm = signal('');
   presentingElement!: HTMLElement | null;
 
-  private recentLeagues = signal<string[]>(this.readRecentLeagues());
+  private recentLeagues = signal<string[]>(readRecentLeagues());
 
   private analyticsService = inject(AnalyticsService);
   private modalController = inject(ModalController);
@@ -125,7 +126,7 @@ export class LeagueSelectorComponent implements OnInit {
 
   openPicker(): void {
     // Other selector instances (e.g. game-list rows) may have updated the recency since this one was created.
-    this.recentLeagues.set(this.readRecentLeagues());
+    this.recentLeagues.set(readRecentLeagues());
     this.searchTerm.set('');
     this.isPickerOpen.set(true);
   }
@@ -221,13 +222,8 @@ export class LeagueSelectorComponent implements OnInit {
 
   private touchRecency(league: string): void {
     if (!league) return;
-    const updated = [league, ...this.recentLeagues().filter((recent) => recent !== league)].slice(0, 10);
+    const updated = [league, ...readRecentLeagues().filter((recent) => recent !== league)].slice(0, 10);
     this.recentLeagues.set(updated);
-    localStorage.setItem('leagueRecency', JSON.stringify(updated));
-  }
-
-  private readRecentLeagues(): string[] {
-    const savedJson = localStorage.getItem('leagueRecency');
-    return savedJson ? JSON.parse(savedJson) : [];
+    saveRecentLeagues(updated);
   }
 }

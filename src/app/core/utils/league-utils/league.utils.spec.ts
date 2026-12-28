@@ -7,6 +7,7 @@ import {
   fromDateInput,
   gamesInSeason,
   isCurrentLeagueShape,
+  isReservedLeagueName,
   leaguesToMigrate,
   normalizeLeague,
   seasonForDate,
@@ -42,6 +43,30 @@ describe('league utils', () => {
     expect(normalizeLeague({ name: 'Cup', type: 'tournament' })).toEqual({ name: 'Cup', type: 'tournament', seasons: [], createdAt: 0 });
     expect(normalizeLeague({ type: 'league' })).toBeNull();
     expect(normalizeLeague({ name: 'X', seasons: [{ name: 'S', start: 5 }] })?.seasons[0].id).toBeTruthy();
+  });
+
+  it('gives the handicap of a league with seasons to its seasons', () => {
+    const rule = { basis: 220, percentage: 90 };
+    const own = { basis: 200, percentage: 80 };
+    const loaded = normalizeLeague({
+      name: 'X',
+      type: 'league',
+      createdAt: 1,
+      handicap: rule,
+      seasons: [
+        { id: 'a', name: 'A', start: 1 },
+        { id: 'b', name: 'B', start: 2, handicap: own },
+      ],
+    });
+
+    expect(loaded?.handicap).toBeUndefined();
+    expect(loaded?.seasons.map((season) => season.handicap)).toEqual([rule, own]);
+    expect(normalizeLeague({ name: 'Y', handicap: rule })?.handicap).toEqual(rule);
+  });
+
+  it('reserves the names of practice games and of the filter for all leagues', () => {
+    expect(['Practice', ' practice ', 'All'].map(isReservedLeagueName)).toEqual([true, true, true]);
+    expect(['New', 'All Stars'].map(isReservedLeagueName)).toEqual([false, false]);
   });
 
   it('lets each season run until the next one starts, the first one from the beginning', () => {

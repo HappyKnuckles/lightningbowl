@@ -1,3 +1,4 @@
+import { FILTER_ALL } from '../../constants/app.constants';
 import { Game } from '../../models/game.model';
 import { League, LeagueType, Season, SeasonRange } from '../../models/league.model';
 import { normalizeHandicap } from './handicap.utils';
@@ -28,6 +29,20 @@ export function createLeague(name: string, type: LeagueType = 'league', seasons:
   return { name, type, seasons: sortSeasons(seasons), createdAt: Date.now() };
 }
 
+/** Names that mean something else in the app: games without a league, and every league in the filter. */
+const RESERVED_LEAGUE_NAMES = ['practice', FILTER_ALL];
+
+export function isReservedLeagueName(name: string): boolean {
+  return RESERVED_LEAGUE_NAMES.includes(name.trim().toLowerCase());
+}
+
+/** Once a league has seasons, each has its own handicap rule: the league's goes to the seasons without one. */
+function withHandicapPerSeason(league: League): League {
+  const { handicap, ...rest } = league;
+  if (!handicap || league.seasons.length === 0) return league;
+  return { ...rest, seasons: league.seasons.map((season) => ({ ...season, handicap: season.handicap ?? handicap })) };
+}
+
 /**
  * A league as stored. Before leagues had a type and seasons they were saved as their plain name;
  * those load as leagues without seasons.
@@ -45,7 +60,12 @@ export function normalizeLeague(value: unknown): League | null {
   const league: League = {
     name: stored.name,
     type: stored.type === 'tournament' ? 'tournament' : 'league',
-    seasons: sortSeasons(seasons.map((season) => ({ ...season, id: season.id || newSeasonId() }))),
+    seasons: sortSeasons(
+      seasons.map(({ handicap: storedHandicap, ...season }) => {
+        const handicap = normalizeHandicap(storedHandicap);
+        return { ...season, id: season.id || newSeasonId(), ...(handicap && { handicap }) };
+      }),
+    ),
     createdAt: typeof stored.createdAt === 'number' ? stored.createdAt : 0,
   };
   if (stored.finished === true) league.finished = true;
@@ -54,7 +74,7 @@ export function normalizeLeague(value: unknown): League | null {
   const handicap = normalizeHandicap(stored.handicap);
   if (handicap) league.handicap = handicap;
   if (stored.needsReview === true) league.needsReview = true;
-  return league;
+  return withHandicapPerSeason(league);
 }
 
 /** Whether a league is stored the way it's saved now. Leagues from before seasons are plain names. */

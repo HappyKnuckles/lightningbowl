@@ -199,8 +199,8 @@ export const REGISTRY: ShotDefinition[] = [
     feature: 'leagues',
     name: 'create',
     route: R.league,
-    description: 'Create league dialog',
-    prepare: ({ page }) => new LeaguePage(page).openCreateDialog(),
+    description: 'New event form',
+    prepare: ({ page }) => new LeaguePage(page).openCreateForm(),
   },
   {
     id: 'leagues.visibility-edit',

@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { BallService } from 'src/app/core/services/ball/ball.service';
+import { GameDraftService } from 'src/app/core/services/game-draft/game-draft.service';
+import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
+import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-league/hidden-league.service';
 import { StorageRepository } from 'src/app/core/services/storage/storage.repository';
 import { Game } from 'src/app/core/models/game.model';
 import { makeBall, makeGame } from 'src/testing/fixtures';
@@ -23,6 +26,7 @@ describe('AppFacade', () => {
   let settingsStore: SpyObj<SettingsStore>;
   let ballService: SpyObj<BallService>;
   let analyticsService: SpyObj<AnalyticsService>;
+  const nameHolder = { renameLeague: vi.fn() };
 
   function build(): void {
     TestBed.configureTestingModule({
@@ -35,12 +39,16 @@ describe('AppFacade', () => {
         { provide: SettingsStore, useValue: settingsStore },
         { provide: BallService, useValue: ballService },
         { provide: AnalyticsService, useValue: analyticsService },
+        { provide: GameFilterService, useValue: nameHolder },
+        { provide: HiddenLeagueSelectionService, useValue: nameHolder },
+        { provide: GameDraftService, useValue: nameHolder },
       ],
     });
     facade = TestBed.inject(AppFacade);
   }
 
   beforeEach(() => {
+    nameHolder.renameLeague.mockClear();
     storageRepository = createSpyObj<StorageRepository>(['create', 'clear']);
     storageRepository.create.mockResolvedValue(undefined);
     storageRepository.clear.mockResolvedValue(undefined);
@@ -84,10 +92,10 @@ describe('AppFacade', () => {
       'clearLeagues',
       'getLeague',
       'saveLeague',
-      'migrateLeagues',
+      'migrateLeaguesOnStart',
     ]);
     leaguesStore.loadLeagues.mockResolvedValue([]);
-    leaguesStore.migrateLeagues.mockResolvedValue(undefined);
+    leaguesStore.migrateLeaguesOnStart.mockResolvedValue(undefined);
     leaguesStore.deleteLeague.mockResolvedValue(undefined);
     leaguesStore.saveLeague.mockResolvedValue(undefined);
 
@@ -176,7 +184,7 @@ describe('AppFacade', () => {
 
       await facade.loadInitialData();
 
-      expect(leaguesStore.migrateLeagues).toHaveBeenCalledWith(games);
+      expect(leaguesStore.migrateLeaguesOnStart).toHaveBeenCalledWith(games);
     });
 
     it('rethrows when a store fails to load', async () => {
@@ -209,6 +217,16 @@ describe('AppFacade', () => {
         ['g3', undefined],
       ]);
       expect(analyticsService.trackLeagueEdited).toHaveBeenCalled();
+    });
+
+    it('renames the league in the filter, the hidden leagues, the draft and the recent leagues', async () => {
+      localStorage.setItem('leagueRecency', JSON.stringify(['Friday', 'Monday']));
+
+      await facade.editLeague('Tuesday', 'Monday');
+
+      expect(nameHolder.renameLeague.mock.calls).toEqual(Array(3).fill(['Monday', 'Tuesday']));
+      expect(JSON.parse(localStorage.getItem('leagueRecency')!)).toEqual(['Friday', 'Tuesday']);
+      localStorage.removeItem('leagueRecency');
     });
 
     it('rethrows and leaves the games untouched when the rename fails', async () => {

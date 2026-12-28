@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ModalController } from '@ionic/angular';
+import { AlertController, ModalController } from '@ionic/angular';
 import { vi } from 'vitest';
 
 import { Game } from 'src/app/core/models/game.model';
@@ -25,6 +25,8 @@ describe('LeagueFormComponent', () => {
   const appFacade = { updateLeague: vi.fn() };
   const modalCtrl = { dismiss: vi.fn() };
   const toast = { showToast: vi.fn() };
+  const alert = { present: vi.fn(), onDidDismiss: vi.fn() };
+  const alertCtrl = { create: vi.fn() };
 
   let fixture: ComponentFixture<LeagueFormComponent>;
   let component: LeagueFormComponent;
@@ -46,6 +48,8 @@ describe('LeagueFormComponent', () => {
     leaguesStore.addLeague.mockResolvedValue(undefined);
     appFacade.updateLeague.mockResolvedValue(undefined);
     modalCtrl.dismiss.mockResolvedValue(true);
+    alertCtrl.create.mockResolvedValue(alert);
+    alert.onDidDismiss.mockResolvedValue({ role: 'destructive' });
     TestBed.configureTestingModule({
       imports: [LeagueFormComponent],
       providers: [
@@ -53,6 +57,7 @@ describe('LeagueFormComponent', () => {
         { provide: GamesStore, useValue: { games } },
         { provide: AppFacade, useValue: appFacade },
         { provide: ModalController, useValue: modalCtrl },
+        { provide: AlertController, useValue: alertCtrl },
         { provide: ToastService, useValue: toast },
       ],
     });
@@ -94,6 +99,15 @@ describe('LeagueFormComponent', () => {
     expect(leaguesStore.addLeague).not.toHaveBeenCalled();
   });
 
+  it("doesn't take a name that means something else in the app", () => {
+    create();
+    component.setName(input('practice'));
+    expect(component.error()).toBe('An event can\'t be named "practice".');
+
+    component.setName(input('New'));
+    expect(component.error()).toBeNull();
+  });
+
   it("doesn't take two seasons starting on the same day", () => {
     create();
     component.setName(input('Thursday'));
@@ -112,6 +126,75 @@ describe('LeagueFormComponent', () => {
     await component.save();
 
     expect(appFacade.updateLeague).toHaveBeenCalledWith({ name: 'City Cup', type: 'tournament', seasons: [], createdAt: 7 }, 'Cup');
+  });
+
+  it('keeps the seasons when changing to a tournament is not confirmed', async () => {
+    const league: League = { name: 'Cup', type: 'league', seasons: [{ id: 's', name: '2026', start: day('2026-05-01') }], createdAt: 7 };
+    leagueList.set([league]);
+    alert.onDidDismiss.mockResolvedValue({ role: 'cancel' });
+    create(league);
+    component.setType(new CustomEvent('ionChange', { detail: { value: 'tournament' } }));
+
+    await component.save();
+
+    expect(alertCtrl.create).toHaveBeenCalled();
+    expect(appFacade.updateLeague).not.toHaveBeenCalled();
+    expect(modalCtrl.dismiss).not.toHaveBeenCalled();
+  });
+
+  describe('handicap of a league with seasons', () => {
+    const rule = { basis: 220, percentage: 90 };
+    const thursday: League = {
+      name: 'Thursday',
+      type: 'league',
+      createdAt: 1,
+      seasons: [
+        { id: 'a', name: '2024/25', start: day('2024-09-05') },
+        { id: 'b', name: '2025/26', start: day('2025-09-04'), handicap: rule },
+      ],
+    };
+    const saved = (): League => appFacade.updateLeague.mock.calls[0][0];
+
+    beforeEach(() => leagueList.set([thursday]));
+
+    it('starts a new season with the last rule and leaves the past ones alone', async () => {
+      create(thursday, true);
+      component.setHandicap('basis', input('200'));
+
+      await component.save();
+
+      expect(saved().handicap).toBeUndefined();
+      expect(saved().seasons.map((season) => season.handicap)).toEqual([undefined, rule, { basis: 200, percentage: 90 }]);
+    });
+
+    it('edits the season picked and names it in errors', async () => {
+      create(thursday);
+      expect(component.handicap().enabled).toBe(true);
+      component.setHandicapSeason(new CustomEvent('ionChange', { detail: { value: 'a' } }));
+      expect(component.handicap().enabled).toBe(false);
+
+      component.toggleHandicap(new CustomEvent('ionChange', { detail: { checked: true } }));
+      component.setHandicap('percentage', input('120'));
+      expect(component.error()).toBe('2024/25: Enter the handicap percentage, 1 to 100.');
+
+      component.setHandicap('percentage', input('70'));
+      await component.save();
+      expect(saved().seasons.map((season) => season.handicap)).toEqual([{ basis: 220, percentage: 70 }, rule]);
+    });
+
+    it('goes on with the last rule without seasons, as a league or a tournament', async () => {
+      create(thursday);
+      component.removeSeason('a');
+      component.removeSeason('b');
+      await component.save();
+      expect(saved()).toEqual({ name: 'Thursday', type: 'league', createdAt: 1, seasons: [], handicap: rule });
+
+      appFacade.updateLeague.mockClear();
+      create(thursday);
+      component.setType(new CustomEvent('ionChange', { detail: { value: 'tournament' } }));
+      await component.save();
+      expect(saved()).toEqual({ name: 'Thursday', type: 'tournament', createdAt: 1, seasons: [], handicap: rule });
+    });
   });
 
   it('marks a league carried over from the old design as set up once it is saved', async () => {
@@ -158,7 +241,7 @@ describe('LeagueFormComponent', () => {
     create(league);
     const toggle = (checked: boolean) => new CustomEvent('ionChange', { detail: { checked } });
 
-    component.setToggle('hasHandicap', toggle(true));
+    component.toggleHandicap(toggle(true));
     component.setHandicap('basis', input('210'));
     component.setHandicap('percentage', input('80'));
     component.setHandicap('startingAverage', input('175,5'));
@@ -182,7 +265,7 @@ describe('LeagueFormComponent', () => {
   it('needs a basis and a percentage up to 100 for a handicap', () => {
     create();
     component.setName(input('Thursday'));
-    component.setToggle('hasHandicap', new CustomEvent('ionChange', { detail: { checked: true } }));
+    component.toggleHandicap(new CustomEvent('ionChange', { detail: { checked: true } }));
 
     component.setHandicap('percentage', input('120'));
     expect(component.error()).toBe('Enter the handicap percentage, 1 to 100.');

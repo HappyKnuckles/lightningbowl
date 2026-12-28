@@ -59,6 +59,10 @@
 
   @if (leagueKeys().length <= 0 && !loadingService.isLoading()) {
     <ion-text class="no-game-text"> Start playing a few games to see your leagues here! </ion-text>
+  } @else if (shownLeagueKeys().length === 0) {
+    @if (!loadingService.isLoading()) {
+      <ion-text class="no-game-text"> No {{ view() === "tournament" ? "tournaments" : "leagues" }} yet! </ion-text>
+    }
   } @else if (noLeaguesShown() && !isVisibilityEdit()) {
     <ion-text class="no-game-text" (longPressed)="editVisibility()" [delay]="1000" appLongPress> No leagues selected to show! </ion-text>
   } @else {

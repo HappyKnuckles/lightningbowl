@@ -21,20 +21,20 @@ export class LeaguePage extends BasePage {
     await waitForCharts(this.page);
   }
 
-  /** Open the "Add League" dialog (the + header button). */
-  async openCreateDialog(): Promise<void> {
+  /** Open the "New Event" form (the + header button). */
+  async openCreateForm(): Promise<void> {
     await this.page.locator('ion-button:has(ion-icon[name="add-outline"])').first().click();
-    await this.waitForAlert();
+    await this.waitForModal();
   }
 
-  /** Reveal the swipe edit option on the first league and open the rename dialog. */
-  async openEditDialog(): Promise<void> {
+  /** Reveal the swipe edit option on the first league and open the "Edit Event" form. */
+  async openEditForm(): Promise<void> {
     await this.waitForLeagues();
     const sliding = this.page.locator('ion-item-sliding').first();
     await sliding.evaluate((el: HTMLElement & { open?: (s: string) => Promise<void> }) => el.open?.('start'));
     await settle(this.page, 400);
-    await sliding.locator('ion-item-option').first().click();
-    await this.waitForAlert();
+    await sliding.locator('ion-item-options[side="start"] ion-item-option').click();
+    await this.waitForModal();
   }
 
   /** Enter the league visibility-edit (checkbox) mode via a long press. */

@@ -13,7 +13,7 @@ const ROUTES: { name: string; route: string; title: string }[] = [
   { name: 'New Game', route: '/tabs/add', title: 'New Game' },
   { name: 'Stats', route: '/tabs/stats', title: 'Stats' },
   { name: 'History', route: '/tabs/history', title: 'History' },
-  { name: 'Leagues', route: '/tabs/league', title: 'Leagues' },
+  { name: 'Leagues', route: '/tabs/league', title: 'All Events' },
   { name: 'Arsenal', route: '/tabs/arsenal', title: 'Arsenal' },
   { name: 'Settings', route: '/tabs/settings', title: 'Settings' },
   { name: 'Minigame', route: '/tabs/minigame', title: 'Minigame' },

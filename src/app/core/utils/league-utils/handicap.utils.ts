@@ -9,24 +9,26 @@ export function handicapFromAverage(rule: HandicapRule, average: number): number
 }
 
 /**
- * The handicap of every game played in an event with a handicap rule, by game id. A game gets the
- * handicap of the average before its day, in its season when the league has seasons; until there
- * is such an average, the rule's starting average is used, and without one there is no handicap.
+ * The handicap of every game played in an event with a handicap rule, by game id. In a league with
+ * seasons the season's rule and average count, otherwise the event's. A game gets the handicap of
+ * the average before its day; until there is such an average, the rule's starting average is used, and without one there is no handicap.
  */
 export function calculateHandicaps(games: Game[], leagues: ReadonlyMap<string, League>): Map<string, number> {
   const handicaps = new Map<string, number>();
   const gamesByLeague = new Map<string, Game[]>();
   for (const game of games) {
-    const rule = game.league ? leagues.get(game.league)?.handicap : undefined;
-    if (!rule) continue;
+    const league = game.league ? leagues.get(game.league) : undefined;
+    if (!league?.handicap && !league?.seasons.some((season) => season.handicap)) continue;
     gamesByLeague.set(game.league!, [...(gamesByLeague.get(game.league!) ?? []), game]);
   }
 
   for (const [name, leagueGames] of gamesByLeague) {
     const league = leagues.get(name)!;
-    const rule = league.handicap!;
-    const ranges = league.seasons.length ? seasonRanges(league) : [{}];
-    for (const range of ranges) {
+    const parts = league.seasons.length
+      ? seasonRanges(league).map((range) => ({ range, rule: range.season.handicap }))
+      : [{ range: {}, rule: league.handicap }];
+    for (const { range, rule } of parts) {
+      if (!rule) continue;
       const seasonGames = leagueGames.filter((game) => isInRange(game.date, range)).sort((a, b) => a.date - b.date);
       let pins = 0;
       let count = 0;

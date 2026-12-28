@@ -11,6 +11,8 @@ export interface Season {
   name: string;
   /** Start of the day the season starts (ms). */
   start: number;
+  /** How handicap is given in this season; absent when it is scratch. */
+  handicap?: HandicapRule;
 }
 
 /**
@@ -28,7 +30,7 @@ export interface League {
   /** Sanctioned by a bowling association (USBC, DBU, …). */
   sanctioned?: boolean;
   note?: string;
-  /** How handicap is given; absent for scratch events. */
+  /** How handicap is given when there are no seasons (each season has its own rule); absent for scratch events. */
   handicap?: HandicapRule;
   /**
    * Carried over from before leagues had a type, seasons and handicap, so it may not match how the

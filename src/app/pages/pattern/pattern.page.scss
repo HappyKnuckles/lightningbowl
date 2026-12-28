@@ -1,3 +1,19 @@
+ion-header ion-button {
+  position: relative;
+
+  .filter-indicator {
+    position: absolute;
+    bottom: 12px;
+    left: 20px;
+    color: black;
+    background: var(--ion-color-primary);
+    padding: 1px;
+    border-radius: var(--default-border-radius);
+    z-index: 15555;
+    font-size: 0.875rem;
+  }
+}
+
 .red-card {
   border-left: 5px solid red;
 }

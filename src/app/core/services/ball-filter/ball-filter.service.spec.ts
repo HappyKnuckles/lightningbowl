@@ -39,6 +39,20 @@ describe('BallFilterService', () => {
     expect(service).toBeTruthy();
   });
 
+  describe('loadInitialFilters', () => {
+    afterEach(() => localStorage.removeItem('ball-filter'));
+
+    it('merges the saved filters over the defaults', () => {
+      localStorage.setItem('ball-filter', JSON.stringify({ brands: ['Storm'] }));
+      expect(service.loadInitialFilters()).toEqual({ ...service.defaultFilters, brands: ['Storm'] });
+    });
+
+    it('falls back to the defaults when the saved filters are corrupt', () => {
+      localStorage.setItem('ball-filter', '{broken');
+      expect(service.loadInitialFilters()).toEqual(service.defaultFilters);
+    });
+  });
+
   describe('countMatches', () => {
     it('online, counts the whole catalog through the ball API', async () => {
       searchBalls.mockResolvedValue({ content: [], page: { number: 0, size: 1, totalElements: 1234, totalPages: 1234 } });

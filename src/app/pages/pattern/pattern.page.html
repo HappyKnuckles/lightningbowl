@@ -42,10 +42,7 @@
   </ion-toolbar>
   @if (isFilterActive()) {
     <ion-toolbar style="text-align: center">
-      <app-generic-filter-active
-        [filters]="patternFilterService.filters()"
-        [defaultFilters]="patternFilterService.defaultFilters"
-        [filterConfigs]="patternFilterConfigs">
+      <app-generic-filter-active [filters]="currentFilters()" [defaultFilters]="defaultFilters" [filterConfigs]="patternFilterConfigs">
       </app-generic-filter-active>
     </ion-toolbar>
   }

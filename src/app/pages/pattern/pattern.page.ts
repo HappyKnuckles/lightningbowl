@@ -142,6 +142,8 @@ export class PatternPage implements OnInit {
   });
   imagesUrl = environment.imagesUrl;
   readonly patternFilterConfigs = PATTERN_FILTER_CONFIGS;
+  readonly currentFilters = this.patternFilterService.filters;
+  readonly defaultFilters = this.patternFilterService.defaultFilters;
   readonly isFilterActive = computed(() => this.patternFilterService.activeFilterCount() > 0);
   /** "Best Match" is offered only while searching. */
   readonly sortOptions = computed(() =>

@@ -42,7 +42,8 @@ export interface League {
 /**
  * Handicap from the average: (basis − average) × percentage, rounded down, never below 0 and at
  * most `max`. The average is the bowler's average in the event before the day of the game (that
- * season's, when the league has seasons), or `startingAverage` until there is one.
+ * season's, when the league has seasons), or `startingAverage` until there is one. Without a starting
+ * average the first day counts with its own average.
  */
 export interface HandicapRule {
   basis: number;

@@ -832,7 +832,7 @@ export class ExcelService {
         'Optional. Handicap is (basis - average) x percentage. Each season has its own; leave the handicap columns empty for scratch.',
       'Handicap %': 'Optional. Handicap percentage, 0-100.',
       'Handicap Max': 'Optional. Highest handicap given.',
-      'Starting Average': 'Optional. Average used for the handicap until there is one in this season.',
+      'Starting Average': 'Optional. Average used for the handicap until there is one in this season; without it the first day uses its own average.',
       Note: 'Optional free-text note.',
       'Needs Setup':
         'Boolean value: true or false. True for leagues carried over from before seasons that have not been set up yet; the app asks to set them up.',

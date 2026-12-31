@@ -72,14 +72,7 @@
           <div class="sliding">
             <ion-item button (longPressed)="editVisibility()" [delay]="1000" appLongPress detail="false">
               <ion-checkbox [checked]="selectionState[league]" (ionChange)="updateLeagueSelection(league, $event.detail.checked)">
-                <ion-label class="game-info">
-                  <h2 class="title">{{ league }}</h2>
-                  <p class="score">Games: {{ gamesByLeague()[league]?.length || 0 }}</p>
-                  @if (statsByLeague()[league]; as stats) {
-                    <p class="score">Avg: {{ stats.averageScore | number: "1.1-2" }}</p>
-                    <p class="score">High: {{ stats.highGame }}</p>
-                  }
-                </ion-label>
+                <ng-container [ngTemplateOutlet]="leagueInfo" [ngTemplateOutletContext]="{ $implicit: league }"></ng-container>
               </ion-checkbox>
             </ion-item>
           </div>
@@ -125,7 +118,7 @@
               <ion-icon name="chevron-back" slot="icon-only"></ion-icon>
             </ion-button>
           </ion-buttons>
-          <ion-title>{{ league }}</ion-title>
+          <ion-title class="league-title">{{ league }}</ion-title>
           <ion-buttons slot="end">
             @if (league !== practice) {
               <ion-button aria-label="Edit league" (click)="editLeague(league)">
@@ -183,6 +176,13 @@
                 @if (detailGames().length === 0) {
                   <ion-text class="no-game-text"> No games in this season yet. </ion-text>
                 } @else {
+                  @if (detailHandicap(); as hcp) {
+                    <div class="current-handicap">
+                      <span>Current handicap</span>
+                      <span class="formula">{{ hcp.formula }}</span>
+                      <span class="value">+{{ hcp.value }}</span>
+                    </div>
+                  }
                   <app-stat-display
                     [statDefinitions]="statDefinitions"
                     [title]="detailTitle()"
@@ -262,20 +262,28 @@
         }
       }
     </div>
-    @if (statsByLeague()[league]; as stats) {
-      <div class="score">Games: {{ gamesByLeague()[league].length }}</div>
-      <div class="score">Avg: {{ stats.averageScore | number: "1.1-2" }}</div>
-      <div class="score">High: {{ stats.highGame }}</div>
-    } @else {
-      <div class="score">No games yet</div>
-    }
-    @if (leagueSummaries()[league]?.season; as season) {
-      <div class="season-line">
-        Season {{ season.name }} ·
-        @if (season.games) {
-          {{ season.games }} games · Avg {{ season.average | number: "1.1-1" }}
-        } @else {
-          no games yet
+    @if (leagueSummaries()[league]; as summary) {
+      @if (summary.season) {
+        <div class="season-line">Season {{ summary.season }}{{ summary.games ? "" : " · No games yet" }}</div>
+      }
+      <div class="numbers">
+        <div class="number">
+          <span class="value">{{ summary.average === undefined ? "–" : (summary.average | number: "1.1-1") }}</span>
+          <span class="caption">Avg</span>
+        </div>
+        <div class="number">
+          <span class="value">{{ summary.high ?? "–" }}</span>
+          <span class="caption">High</span>
+        </div>
+        <div class="number">
+          <span class="value">{{ summary.games }}</span>
+          <span class="caption">Games</span>
+        </div>
+        @if (summary.handicap; as hcp) {
+          <div class="number">
+            <span class="value">{{ hcp.handicap === undefined ? "–" : "+" + hcp.handicap }}</span>
+            <span class="caption">Handicap</span>
+          </div>
         }
       </div>
     }

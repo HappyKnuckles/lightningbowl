@@ -148,7 +148,31 @@ describe('LeaguePage', () => {
       makeGame({ gameId: 'c', league: 'Thursday', date: day('2026-09-10'), totalScore: 210 }),
     ]);
 
-    expect(component.leagueSummaries()['Thursday'].season).toEqual({ name: '2026/27', games: 2, average: 205 });
+    expect(component.leagueSummaries()['Thursday']).toMatchObject({ season: '2026/27', games: 2, average: 205, high: 210 });
+    expect(component.leagueSummaries()['Thursday'].handicap).toBeUndefined();
+  });
+
+  it("shows an event's current handicap in the list and next to the running season", () => {
+    const handicap = { basis: 220, percentage: 90 };
+    leagueList.set([
+      { ...thursday, seasons: thursday.seasons.map((season) => ({ ...season, handicap })) },
+      { name: 'Over', type: 'league', seasons: [], createdAt: 0, finished: true, handicap },
+    ]);
+    gamesSignal.set([
+      makeGame({ gameId: 'a', league: 'Thursday', date: day('2025-10-02'), totalScore: 150 }),
+      makeGame({ gameId: 'b', league: 'Thursday', date: day('2026-09-03'), totalScore: 200 }),
+      makeGame({ gameId: 'c', league: 'Over', date: day('2026-09-03'), totalScore: 200 }),
+    ]);
+    fixture.detectChanges();
+
+    expect(component.leagueSummaries()['Thursday'].handicap?.handicap).toBe(18);
+    expect(component.leagueSummaries()['Over'].handicap).toBeUndefined();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.numbers')?.textContent).toContain('+18');
+
+    component.openLeague('Thursday');
+    expect(component.detailHandicap()).toEqual({ value: 18, formula: '90% of (220 − 200)' });
+    component.selectedSeason.set('old');
+    expect(component.detailHandicap()).toBeUndefined();
   });
 
   it('calculates pattern and leave stats for the opened league only', () => {

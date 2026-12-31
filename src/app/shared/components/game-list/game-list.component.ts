@@ -107,6 +107,14 @@ interface SeriesRow {
   avg: number;
   firstNumber: number;
   lastNumber: number;
+  /** Set when every game of the series has a handicap. */
+  handicap?: SeriesHandicap;
+}
+
+interface SeriesHandicap {
+  total: number;
+  /** The games' shared handicap; undefined when it differs, e.g. for a series over midnight. */
+  perGame?: number;
 }
 
 type DisplayRow = MonthRow | SingleRow | SeriesRow;
@@ -338,6 +346,7 @@ export class GameListComponent implements OnInit {
             avg: Math.round(total / run.length),
             firstNumber: numbers.get(run[0].gameId) ?? 0,
             lastNumber: numbers.get(run[run.length - 1].gameId) ?? 0,
+            handicap: this.seriesHandicap(run),
           });
           i = j;
           continue;
@@ -730,5 +739,15 @@ export class GameListComponent implements OnInit {
     await alert.present();
     const { role } = await alert.onDidDismiss();
     return role === 'confirm';
+  }
+
+  private seriesHandicap(games: Game[]): SeriesHandicap | undefined {
+    const handicaps = games.map((game) => this.handicaps().get(game.gameId));
+    if (!handicaps.every((entry) => entry !== undefined)) return undefined;
+    const [first, ...rest] = handicaps.map((entry) => entry.handicap);
+    return {
+      total: handicaps.reduce((sum, entry) => sum + entry.total, 0),
+      perGame: rest.every((handicap) => handicap === first) ? first : undefined,
+    };
   }
 }

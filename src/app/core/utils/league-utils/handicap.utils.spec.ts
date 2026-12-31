@@ -1,7 +1,7 @@
 import { League } from 'src/app/core/models/league.model';
 import { makeGame } from 'src/testing/fixtures';
 
-import { calculateHandicaps, handicapFromAverage, normalizeHandicap } from './handicap.utils';
+import { calculateHandicaps, currentHandicap, handicapFromAverage, normalizeHandicap } from './handicap.utils';
 
 const at = (iso: string) => new Date(`${iso}T20:00:00`).getTime();
 const day = (iso: string) => new Date(`${iso}T00:00:00`).getTime();
@@ -29,7 +29,8 @@ describe('handicap utils', () => {
 
       const handicaps = calculateHandicaps(games, leagues(thursday));
 
-      expect(handicaps.has('w1g1')).toBe(false); // no average and no starting average yet
+      expect(handicaps.get('w1g1')).toBe(27); // no average before it and no starting average: the day's own, 190
+      expect(handicaps.get('w1g2')).toBe(27);
       expect(handicaps.get('w2g1')).toBe(27); // avg 190 → 30 × 0.9
       expect(handicaps.get('w2g2')).toBe(27);
       expect(handicaps.get('w3g1')).toBe(27); // avg 190 again
@@ -64,6 +65,32 @@ describe('handicap utils', () => {
       const games = [makeGame({ gameId: 's', league: 'Sunday' }), makeGame({ gameId: 'p' })];
 
       expect(calculateHandicaps(games, leagues(thursday, scratch)).size).toBe(0);
+    });
+  });
+
+  describe('currentHandicap', () => {
+    const rule = { basis: 220, percentage: 90 };
+    const league: League = {
+      name: 'Thursday',
+      type: 'league',
+      createdAt: 0,
+      seasons: [
+        { id: 'a', name: '2024/25', start: day('2024-09-05'), handicap: rule },
+        { id: 'b', name: '2025/26', start: day('2025-09-04'), handicap: { ...rule, startingAverage: 180 } },
+      ],
+    };
+    const old = makeGame({ gameId: 'old', date: at('2025-01-09'), totalScore: 100 });
+
+    it('counts every game of the running season, or its starting average until there are any', () => {
+      expect(currentHandicap(league, [old])).toMatchObject({ average: 180, handicap: 36 });
+      const games = [180, 201].map((totalScore, i) => makeGame({ gameId: `g${i}`, date: at('2025-09-11'), totalScore }));
+      expect(currentHandicap(league, [old, ...games])).toMatchObject({ average: 190.5, handicap: 27 });
+    });
+
+    it('has no value without games or a starting average, and none at all for scratch events', () => {
+      const event: League = { name: 'Cup', type: 'tournament', seasons: [], createdAt: 0 };
+      expect(currentHandicap({ ...event, handicap: rule }, [])).toEqual({ rule });
+      expect(currentHandicap(event, [old])).toBeUndefined();
     });
   });
 

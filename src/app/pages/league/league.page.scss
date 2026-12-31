@@ -5,14 +5,9 @@
     // --inner-padding-end: 0;
   }
 
-  .score {
-    font-size: 0.875rem;
-    color: lightgray;
-  }
-
   .title {
     font-weight: 600;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
   }
 
   .game-info {
@@ -85,7 +80,58 @@
   .season-line {
     margin-top: 4px;
     font-size: 0.875rem;
-    color: var(--ion-color-primary);
+    color: var(--ion-color-medium);
+  }
+
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(64px, 1fr));
+    gap: 8px;
+    max-width: 400px;
+    margin-top: 8px;
+  }
+
+  .number {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .value {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .caption {
+    font-size: 0.75rem;
+    color: var(--ion-color-medium);
+  }
+}
+
+.league-title {
+  font-size: 1.125rem;
+}
+
+.current-handicap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 16px;
+  padding: 8px 20px;
+  background: var(--ion-card-background, #141414);
+  border: 1px solid var(--ion-thin-border-color, rgba(255, 255, 255, 0.07));
+  border-radius: var(--card-border-radius, 14px);
+  font-size: 0.875rem;
+  font-weight: 600;
+
+  .formula {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--ion-color-medium);
+  }
+
+  .value {
+    margin-left: auto;
+    font-weight: 700;
   }
 }
 

@@ -64,6 +64,7 @@ import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
+import { CurrentHandicap, currentHandicap } from 'src/app/core/utils/league-utils/handicap.utils';
 import { currentSeason, isInRange, seasonRanges } from 'src/app/core/utils/league-utils/league.utils';
 import { sortGameHistoryByDate, sortGamesByLeagues } from 'src/app/core/utils/sort-utils/sort.utils';
 import { buildHighlights } from 'src/app/core/utils/stat-utils/stat.utils';
@@ -84,7 +85,7 @@ const VIEW_STORAGE_KEY = 'leagueView';
 type LeagueView = 'all' | 'league' | 'tournament';
 const VIEW_TITLES: Record<LeagueView, string> = { all: 'All Events', league: 'Leagues', tournament: 'Tournaments' };
 
-/** What a league's row in the list shows besides its all-time numbers. */
+/** What a league's row in the list shows. */
 interface LeagueSummary {
   isTournament: boolean;
   finished: boolean;
@@ -92,8 +93,14 @@ interface LeagueSummary {
   /** Carried over from before leagues had a type, seasons and handicap; not set up since. */
   needsReview: boolean;
   note?: string;
-  /** The running season, when the league has seasons. */
-  season?: { name: string; games: number; average: number };
+  /** The running season, when the league has seasons; the numbers are that season's, otherwise all games'. */
+  season?: string;
+  games: number;
+  /** Undefined without games. */
+  average?: number;
+  high?: number;
+  /** Undefined for scratch and finished events. */
+  handicap?: CurrentHandicap;
 }
 
 function readStoredView(): LeagueView {
@@ -188,29 +195,25 @@ export class LeaguePage {
     return this.statService.calculateBowlingStats(games);
   });
 
-  statsByLeague = computed(() =>
-    Object.fromEntries(Object.entries(this.gamesByLeague()).map(([league, games]) => [league, this.statService.calculateBowlingStats(games ?? [])])),
-  );
-
   readonly leagueSummaries = computed(() => {
     const summaries: Record<string, LeagueSummary> = {};
     for (const name of this.leagueKeys()) {
       const league = this.leaguesStore.getLeague(name);
       const season = currentSeason(league);
-      const summary: LeagueSummary = {
+      const range = seasonRanges(league).find((candidate) => candidate.season.id === season?.id) ?? {};
+      const leagueGames = this.gamesByLeague()[name] ?? [];
+      const scores = leagueGames.filter((game) => isInRange(game.date, range)).map((game) => game.totalScore);
+      summaries[name] = {
         isTournament: league?.type === 'tournament',
         finished: !!league?.finished,
         sanctioned: !!league?.sanctioned,
         needsReview: !!league?.needsReview,
         note: league?.note,
+        season: season?.name,
+        games: scores.length,
+        ...(scores.length > 0 && { average: scores.reduce((sum, score) => sum + score, 0) / scores.length, high: Math.max(...scores) }),
+        handicap: league?.finished ? undefined : currentHandicap(league, leagueGames),
       };
-      if (season) {
-        const range = seasonRanges(league).find((candidate) => candidate.season.id === season.id)!;
-        const games = (this.gamesByLeague()[name] ?? []).filter((game) => isInRange(game.date, range));
-        const average = games.length ? games.reduce((sum, game) => sum + game.totalScore, 0) / games.length : 0;
-        summary.season = { name: season.name, games: games.length, average };
-      }
-      summaries[name] = summary;
     }
     return summaries;
   });
@@ -253,6 +256,16 @@ export class LeaguePage {
     if (!range) return 'Overall Stats';
     const previous = this.#previousSeason();
     return previous ? `Season ${range.season.name} vs ${previous.range.season.name}` : `Season ${range.season.name}`;
+  });
+  /** The opened league's handicap now, next to all its games or the running season's. */
+  readonly detailHandicap = computed(() => {
+    const current = this.leagueSummaries()[this.selectedLeague() ?? '']?.handicap;
+    if (current?.average === undefined) return undefined;
+    const running = currentSeason(this.detailLeague())?.id;
+    if (this.selectedSeason() !== ALL_SEASONS && this.selectedSeason() !== running) return undefined;
+    const { basis, percentage, max } = current.rule;
+    const formula = `${percentage}% of (${basis} − ${Math.floor(current.average)})${max === undefined ? '' : `, max ${max}`}`;
+    return { value: current.handicap, formula };
   });
   readonly detailStats = computed(() => this.statService.calculateBowlingStats(this.detailGames()));
   readonly compareStats = computed(() => {

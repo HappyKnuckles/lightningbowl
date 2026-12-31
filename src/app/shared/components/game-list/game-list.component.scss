@@ -144,12 +144,20 @@ ion-item-divider {
       font-weight: 800;
     }
 
-    .score-hcp {
-      margin-top: 4px;
-      text-align: right;
-      font-size: 0.75rem;
-      color: var(--ion-color-medium);
-      white-space: nowrap;
+    .score-columns {
+      display: flex;
+      gap: 8px;
+      margin-right: 12px;
+
+      .score-text {
+        margin-bottom: 0;
+      }
+
+      .score-hcp {
+        font-size: 1.125rem;
+        font-weight: 600;
+        color: var(--ion-color-step-750);
+      }
     }
 
     // maybe
@@ -231,6 +239,25 @@ ion-item-divider {
     // --background: var(--ion-color-dark);
     // color: #fff;
   }
+}
+
+// Scratch and handicap scores side by side, in game rows and the series' labels and totals.
+.score-col {
+  display: flex;
+  flex-direction: column;
+  width: 56px;
+  text-align: right;
+  white-space: nowrap;
+
+  &.scratch {
+    font-weight: 800;
+  }
+}
+
+.score-label {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--ion-color-medium);
 }
 
 // SERIES GROUPING
@@ -336,6 +363,44 @@ ion-item-divider {
         font-size: 0.75rem;
         color: var(--ion-color-step-750);
       }
+    }
+  }
+
+  .series-average {
+    align-self: flex-end;
+    font-size: 0.75rem;
+    color: var(--ion-color-step-750);
+    margin-inline-end: 30px;
+  }
+
+  .series-columns {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-inline: 14px 50px;
+
+    &.labels {
+      padding-top: 8px;
+      font-size: 0.75rem;
+      color: var(--ion-color-medium);
+    }
+
+    &.totals {
+      align-items: center;
+      min-height: 48px;
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--ion-color-step-750);
+
+      .scratch {
+        color: var(--ion-color-primary);
+      }
+    }
+
+    .totals-label {
+      flex: 1;
+      font-size: 0.875rem;
+      color: var(--ion-color-medium);
     }
   }
 

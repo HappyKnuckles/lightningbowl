@@ -88,6 +88,32 @@ describe('GamesStore', () => {
       expect(store.games()[0].handicap).toEqual({ value: 40, league: 'Friday' });
     });
 
+    it('shows no handicap in a scratch league or without one, and the original again back in its league', async () => {
+      await TestBed.inject(LeaguesStore).saveLeague({ ...monday(220), name: 'Scratch', handicap: undefined });
+      await store.saveGameToLocalStorage(makeGame({ gameId: 'a', league: 'Monday', date: at('2026-09-07') }));
+      await TestBed.inject(LeaguesStore).saveLeague(monday(230));
+
+      for (const league of ['Scratch', '']) {
+        await store.saveGameToLocalStorage({ ...store.games()[0], league });
+        expect(shown().size).toBe(0);
+      }
+      await store.saveGameToLocalStorage({ ...store.games()[0], league: 'Monday' });
+      expect(shown().get('a')).toBe(20);
+    });
+
+    it('gives a series moved to a league without a starting average one handicap, from its whole day', async () => {
+      const handicap = { basis: 220, percentage: 100 };
+      await TestBed.inject(LeaguesStore).saveLeague({ ...monday(220), name: 'Friday', handicap });
+      const series = [150, 210].map((totalScore, i) => makeGame({ gameId: `g${i}`, league: 'Monday', date: at('2026-09-07') + i, totalScore }));
+      await store.saveGamesToLocalStorage(series);
+      await store.saveGamesToLocalStorage(store.games().map((game) => ({ ...game, league: 'Friday' })));
+
+      expect(store.games().map((game) => game.handicap)).toEqual([
+        { value: 40, league: 'Friday' },
+        { value: 40, league: 'Friday' },
+      ]);
+    });
+
     it('records older games once, without moving them, and forgets their handicap where the league is scratch now', async () => {
       const games = [makeGame({ gameId: 'practice' }), makeGame({ gameId: 'a', league: 'Monday', date: at('2026-09-07') })];
       store.games.set(games);

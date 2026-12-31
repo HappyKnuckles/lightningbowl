@@ -307,8 +307,6 @@ export class GameEditService {
   }
 
   private async saveWithSeriesPropagation(updatedGame: Game): Promise<void> {
-    await this.gamesStore.saveGameToLocalStorage(updatedGame);
-
     const seriesMembers = this.gamesStore
       .games()
       .filter((g) => g.seriesId === updatedGame.seriesId && g.gameId !== updatedGame.gameId)
@@ -319,7 +317,8 @@ export class GameEditService {
         isPractice: !updatedGame.league,
       }));
 
-    await this.gamesStore.saveGamesToLocalStorage(seriesMembers);
+    // together, as their handicap in the new league can depend on the whole day
+    await this.gamesStore.saveGamesToLocalStorage([updatedGame, ...seriesMembers]);
   }
 
   private updateGameWithNewFrames(gameId: string, frames: Frame[]): void {

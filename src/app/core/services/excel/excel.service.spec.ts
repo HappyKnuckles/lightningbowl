@@ -11,6 +11,7 @@ import { GameStatsService } from '../game-stats/game-stats.service';
 import { HapticService } from '../haptic/haptic.service';
 import { ToastService } from '../toast/toast.service';
 import { ExcelService } from './excel.service';
+import { makeGame } from 'src/testing/fixtures';
 import { vi } from 'vitest';
 import { createSpyObj, SpyObj } from '../../../../testing/spy-obj';
 
@@ -21,7 +22,7 @@ describe('ExcelService', () => {
   let mockLeaguesStore: SpyObj<LeaguesStore>;
 
   beforeEach(() => {
-    const gamesStoreSpy = createSpyObj(['games', 'saveGamesToLocalStorage']);
+    const gamesStoreSpy = createSpyObj(['games', 'saveGamesToLocalStorage', 'recordHandicaps']);
     const ballsStoreSpy = createSpyObj<BallsStore>(['resolveBallNames', 'knownBalls', 'arsenal', 'saveBallToArsenal', 'findKnownBall']);
     ballsStoreSpy.knownBalls.mockReturnValue([]);
     ballsStoreSpy.findKnownBall.mockReturnValue(undefined);
@@ -483,6 +484,19 @@ describe('ExcelService', () => {
       await service.importExcelFile(file);
 
       expect(mockLeaguesStore.saveLeague).toHaveBeenCalledWith({ name: 'Sunday', type: 'league', createdAt: 5, seasons });
+    });
+
+    it("restores each game's saved handicap, and leaves it out where there is none", async () => {
+      const exporter = service as unknown as { getGameDataForExport: (games: Game[]) => Record<string, string>[] };
+      const rows = exporter.getGameDataForExport([
+        makeGame({ gameId: 'a', league: 'Monday', handicap: { value: 0, league: 'Monday' } }),
+        makeGame({ gameId: 'b', league: 'Monday', handicap: { value: 14, league: 'Friday' } }),
+      ]);
+
+      await service.transformData([{}, ...rows]);
+
+      const saved = mockGamesStore.saveGamesToLocalStorage.mock.calls[0][0];
+      expect(Object.fromEntries(saved.map((game) => [game.gameId, game.handicap]))).toEqual({ a: { value: 0, league: 'Monday' }, b: undefined });
     });
 
     it('imports files without a leagues sheet as before', async () => {

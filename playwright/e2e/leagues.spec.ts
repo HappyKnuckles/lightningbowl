@@ -50,6 +50,32 @@ test.describe('leagues', () => {
     await expect(form).toBeVisible();
   });
 
+  test('keeps the handicap of old games when the league rule changes', async ({ app }) => {
+    const handicap = { basis: 220, percentage: 90, startingAverage: 180 };
+    await app.boot('/tabs/league', {
+      extraIdb: [['league_Monday Night League', { name: 'Monday Night League', type: 'league', seasons: [], createdAt: 1, handicap }]],
+    });
+    const league = new LeaguePage(app.page);
+    await league.openFirstLeague();
+    const modal = app.page.locator('ion-modal.show-modal').first();
+    const current = modal.locator('.current-handicap .value');
+    const before = await current.textContent();
+    await league.openModalTab('Games');
+    const scores = modal.locator('.score-hcp');
+    await expect(scores.first()).toBeVisible();
+    const old = await scores.allTextContents();
+
+    await modal.getByRole('button', { name: 'Edit league' }).click();
+    const form = app.page.locator('ion-modal.show-modal app-league-form');
+    await form.locator('ion-input[label="Basis"] input').fill('240');
+    await form.locator('ion-button', { hasText: 'Save' }).click();
+    await expect(form).toHaveCount(0);
+
+    expect(await scores.allTextContents()).toEqual(old);
+    await league.openModalTab('Overall');
+    await expect(current).not.toHaveText(before!);
+  });
+
   test('opens a league detail modal', async ({ app }) => {
     await app.boot('/tabs/league');
 

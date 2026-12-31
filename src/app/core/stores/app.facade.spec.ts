@@ -60,9 +60,13 @@ describe('AppFacade', () => {
       'updateGamesInMemory',
       'clearGames',
       'migrateBallWeights',
+      'recordHandicaps',
+      'clearScratchHandicaps',
     ]);
     gamesStore.loadGameHistory.mockResolvedValue([]);
     gamesStore.migrateBallWeights.mockResolvedValue(undefined);
+    gamesStore.recordHandicaps.mockResolvedValue(undefined);
+    gamesStore.clearScratchHandicaps.mockResolvedValue(undefined);
     gamesStore.games.mockReturnValue([]);
     gamesStore.saveGamesToLocalStorage.mockResolvedValue(undefined);
 
@@ -238,6 +242,25 @@ describe('AppFacade', () => {
   });
 
   describe('updateLeague', () => {
+    it("saves the games' handicaps by the old rule before the league changes", async () => {
+      await facade.updateLeague({ name: 'Monday', type: 'league', seasons: [], createdAt: 0 }, 'Monday');
+
+      const [before, after] = gamesStore.recordHandicaps.mock.invocationCallOrder;
+      const saved = leaguesStore.saveLeague.mock.invocationCallOrder[0];
+      expect(before).toBeLessThan(saved);
+      expect(after).toBeGreaterThan(saved);
+    });
+
+    it('keeps the saved handicap of the games when the league is renamed', async () => {
+      gamesStore.games.mockReturnValue([makeGame({ gameId: 'a', league: 'Monday', handicap: { value: 20, league: 'Monday' } })]);
+
+      await facade.updateLeague({ name: 'Tuesday', type: 'league', seasons: [], createdAt: 0 }, 'Monday');
+
+      expect(gamesStore.saveGamesToLocalStorage).toHaveBeenCalledWith([
+        expect.objectContaining({ league: 'Tuesday', handicap: { value: 20, league: 'Tuesday' } }),
+      ]);
+    });
+
     it('only saves the league when the name stays', async () => {
       await facade.updateLeague({ name: 'Monday', type: 'league', seasons: [], createdAt: 0 }, 'Monday');
 

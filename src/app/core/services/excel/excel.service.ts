@@ -131,6 +131,8 @@ export class ExcelService {
       }
       await this.leaguesStore.saveLeague(imported);
     }
+    // games from files without saved handicaps get theirs from the rules just imported
+    await this.gamesStore.recordHandicaps();
   }
 
   async transformData(data: ExcelRow[]): Promise<void> {
@@ -255,6 +257,8 @@ export class ExcelService {
             : [],
           note: row['Notes'] as string,
         };
+        const handicap = parseInt(String(row['Handicap'] ?? ''));
+        if (game.league && handicap >= 0) game.handicap = { value: handicap, league: game.league };
 
         gameData.push(game);
       }
@@ -432,6 +436,7 @@ export class ExcelService {
       'Balls',
       'Notes',
       'isPinMode',
+      'Handicap',
     ];
 
     const headers = [...baseHeaders, ...finalStaticHeaders, ...pinHeaders, ...throwBallHeaders];
@@ -495,6 +500,7 @@ export class ExcelService {
         getGameBallLabels(game).join(', ') || '',
         game.note || '',
         game.isPinMode ? 'true' : 'false',
+        game.handicap && game.handicap.league === game.league ? game.handicap.value.toString() : '',
         ...pinData,
         ...throwBallData,
       ];
@@ -524,6 +530,7 @@ export class ExcelService {
       Patterns: 'Optional. One or two pattern names separated by comma and space.',
       Balls: 'Optional. Ball names separated by comma and space.',
       Notes: 'Optional free-text note for the game.',
+      Handicap: 'Optional. Handicap this league game was bowled with. Leave empty to work it out from the league.',
       isPinMode: 'Enter true for pin-layout mode, false for score-only mode.',
     };
 

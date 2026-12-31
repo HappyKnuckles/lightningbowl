@@ -62,6 +62,7 @@ export class AppFacade {
       ]);
       // needs both leagues and games loaded
       await this.leaguesStore.migrateLeaguesOnStart(this.gamesStore.games());
+      await this.gamesStore.recordHandicaps().catch((error) => console.error('Error saving handicaps:', error));
       // Make the balls named in games available offline (fetches only unknown names).
       // Then migrate again, so games take the catalog spelling of balls resolved just now.
       void this.ballsStore
@@ -84,9 +85,17 @@ export class AppFacade {
   /** Saves a league (type, seasons, name). When it was renamed, its games and everything else that refers to it by name follow. */
   async updateLeague(league: League, previousName: string): Promise<void> {
     try {
+      // the games bowled so far keep the handicap of the rule before this change
+      await this.gamesStore.recordHandicaps();
       await this.leaguesStore.saveLeague(league, previousName);
       if (league.name !== previousName) {
-        const updatedGames = this.gamesStore.games().map((game) => (game.league === previousName ? { ...game, league: league.name } : game));
+        const updatedGames = this.gamesStore
+          .games()
+          .map((game) =>
+            game.league === previousName
+              ? { ...game, league: league.name, ...(game.handicap && { handicap: { ...game.handicap, league: league.name } }) }
+              : game,
+          );
         await this.gamesStore.saveGamesToLocalStorage(updatedGames.filter((game) => game.league === league.name));
         // saving moves the saved games to the top; keep the order they had
         this.gamesStore.updateGamesInMemory(() => updatedGames);
@@ -95,6 +104,8 @@ export class AppFacade {
         this.gameDraftService.renameLeague(previousName, league.name);
         renameRecentLeague(previousName, league.name);
       }
+      await this.gamesStore.clearScratchHandicaps(league);
+      await this.gamesStore.recordHandicaps();
       this.analyticsService.trackLeagueEdited();
     } catch (error) {
       console.error('Error editing league:', error);

@@ -1,7 +1,7 @@
 import { League } from 'src/app/core/models/league.model';
 import { makeGame } from 'src/testing/fixtures';
 
-import { calculateHandicaps, currentHandicap, handicapFromAverage, normalizeHandicap } from './handicap.utils';
+import { calculateHandicaps, currentHandicap, handicapFromAverage, normalizeHandicap, withSavedHandicaps } from './handicap.utils';
 
 const at = (iso: string) => new Date(`${iso}T20:00:00`).getTime();
 const day = (iso: string) => new Date(`${iso}T00:00:00`).getTime();
@@ -66,6 +66,18 @@ describe('handicap utils', () => {
 
       expect(calculateHandicaps(games, leagues(thursday, scratch)).size).toBe(0);
     });
+  });
+
+  it("leaves a first day without a starting average open until it's over", () => {
+    const league: League = { name: 'Thursday', type: 'league', seasons: [], createdAt: 0, handicap: { basis: 220, percentage: 90 } };
+    const leagues = new Map([['Thursday', league]]);
+    const games = [180, 200].map((totalScore, i) => makeGame({ gameId: `g${i}`, league: 'Thursday', date: at('2026-09-03') + i, totalScore }));
+
+    expect(withSavedHandicaps(games, games, leagues, at('2026-09-03'))).toEqual(games);
+    expect(withSavedHandicaps(games, games, leagues, at('2026-09-04')).map((game) => game.handicap)).toEqual([
+      { value: 27, league: 'Thursday' },
+      { value: 27, league: 'Thursday' },
+    ]);
   });
 
   describe('currentHandicap', () => {

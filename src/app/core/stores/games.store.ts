@@ -5,6 +5,9 @@ import { STORAGE_PREFIX, StorageKeys } from 'src/app/core/services/storage/stora
 import { StorageRepository } from 'src/app/core/services/storage/storage.repository';
 import { Ball } from 'src/app/core/models/ball.model';
 import { getBallTracking, migrateGameBalls } from '../utils/game-utils/game-ball.utils';
+import { League } from '../models/league.model';
+import { isScratchWithHandicap, withSavedHandicaps } from '../utils/league-utils/handicap.utils';
+import { LeaguesStore } from './leagues.store';
 import { sortGameHistoryByDate } from '../utils/sort-utils/sort.utils';
 
 @Injectable({ providedIn: 'root' })
@@ -15,6 +18,7 @@ export class GamesStore {
   constructor(
     private storageRepository: StorageRepository,
     private loadingService: LoadingService,
+    private leaguesStore: LeaguesStore,
   ) {}
 
   async loadGameHistory(): Promise<Game[]> {
@@ -115,8 +119,32 @@ export class GamesStore {
     this.games.update((games) => games.map((game) => byId.get(game.gameId) ?? game));
   }
 
-  async saveGameToLocalStorage(gameData: Game): Promise<void> {
+  /**
+   * Saves with every game the handicap it was bowled with, for games that don't have theirs yet. Runs
+   * at startup and before a league's rule changes, so the old games keep the handicap of the old rule.
+   */
+  async recordHandicaps(): Promise<void> {
+    const games = this.games();
+    const recorded = withSavedHandicaps(games, games, this.leaguesStore.leaguesByName());
+    await this.replaceGames(recorded.filter((game, index) => game !== games[index]));
+  }
+
+  /** Drops the saved handicaps of a league's games where it is scratch now, so switching handicap on again works them out anew. */
+  async clearScratchHandicaps(league: League): Promise<void> {
+    await this.replaceGames(
+      this.games()
+        .filter((game) => isScratchWithHandicap(game, league))
+        .map((game) => {
+          const copy = { ...game };
+          delete copy.handicap;
+          return copy;
+        }),
+    );
+  }
+
+  async saveGameToLocalStorage(game: Game): Promise<void> {
     try {
+      const [gameData] = this.withHandicaps([game]);
       const key = StorageKeys.game(gameData.gameId);
       await this.storageRepository.set(key, gameData);
       const previousGame = this.games().find((game) => game.gameId === gameData.gameId);
@@ -138,8 +166,9 @@ export class GamesStore {
     }
   }
 
-  async saveGamesToLocalStorage(gameData: Game[]): Promise<void> {
+  async saveGamesToLocalStorage(gamesToSave: Game[]): Promise<void> {
     try {
+      const gameData = this.withHandicaps(gamesToSave);
       // Save all games in parallel
       await Promise.all(gameData.map((game) => this.storageRepository.set(StorageKeys.game(game.gameId), game)));
 
@@ -266,5 +295,24 @@ export class GamesStore {
       }
     }
     return true;
+  }
+
+  /** Saves changed games without moving them in the list. */
+  private async replaceGames(changed: Game[]): Promise<void> {
+    if (changed.length === 0) return;
+    await Promise.all(changed.map((game) => this.storageRepository.set(StorageKeys.game(game.gameId), game)));
+    const byId = new Map(changed.map((game) => [game.gameId, game]));
+    this.games.update((games) => games.map((game) => byId.get(game.gameId) ?? game));
+  }
+
+  /** Games about to be saved, with the handicap they already had in the list or the one they are bowled with now. */
+  private withHandicaps(games: Game[]): Game[] {
+    const current = new Map(this.games().map((game) => [game.gameId, game]));
+    const saved = games.map((game) => {
+      const handicap = game.handicap ?? current.get(game.gameId)?.handicap;
+      return handicap && !game.handicap ? { ...game, handicap } : game;
+    });
+    for (const game of saved) current.set(game.gameId, game);
+    return withSavedHandicaps(saved, [...current.values()], this.leaguesStore.leaguesByName());
   }
 }

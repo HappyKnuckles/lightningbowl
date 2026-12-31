@@ -1,6 +1,6 @@
 import { Game } from '../../models/game.model';
 import { HandicapRule, League } from '../../models/league.model';
-import { currentSeason, isInRange, seasonRanges, startOfDay } from './league.utils';
+import { currentSeason, isInRange, seasonForDate, seasonRanges, startOfDay } from './league.utils';
 
 /** (basis − average) × percentage, rounded down, never below 0 and at most the rule's max. */
 export function handicapFromAverage(rule: HandicapRule, average: number): number {
@@ -8,21 +8,35 @@ export function handicapFromAverage(rule: HandicapRule, average: number): number
   return rule.max !== undefined ? Math.min(handicap, rule.max) : handicap;
 }
 
+interface WorkedOutHandicap {
+  value: number;
+  /** A first day without a starting average goes by its own average, which is only known once the day is over. */
+  open: boolean;
+}
+
+/** The handicap a game was saved with, unless it has moved to another league since. */
+function savedHandicap(game: Game): number | undefined {
+  return game.handicap && game.handicap.league === game.league ? game.handicap.value : undefined;
+}
+
 /**
- * The handicap of every game played in an event with a handicap rule, by game id. In a league with
- * seasons the season's rule and average count, otherwise the event's. A game gets the handicap of
- * the average before its day. Until there is such an average the rule's starting average is used, and
- * without one the first day is given handicap from its own average.
+ * The handicap of every game played in an event with a handicap rule, by game id: the one saved with
+ * the game, otherwise worked out. In a league with seasons the season's rule and average count,
+ * otherwise the event's. A game gets the handicap of the average before its day. Until there is such an
+ * average the rule's starting average is used, and without one the first day goes by its own average.
  */
-export function calculateHandicaps(games: Game[], leagues: ReadonlyMap<string, League>): Map<string, number> {
-  const handicaps = new Map<string, number>();
+function workOutHandicaps(games: Game[], leagues: ReadonlyMap<string, League>, now: number): Map<string, WorkedOutHandicap> {
+  const handicaps = new Map<string, WorkedOutHandicap>();
   const gamesByLeague = new Map<string, Game[]>();
   for (const game of games) {
     const league = game.league ? leagues.get(game.league) : undefined;
     if (!league?.handicap && !league?.seasons.some((season) => season.handicap)) continue;
-    gamesByLeague.set(game.league!, [...(gamesByLeague.get(game.league!) ?? []), game]);
+    const leagueGames = gamesByLeague.get(game.league!);
+    if (leagueGames) leagueGames.push(game);
+    else gamesByLeague.set(game.league!, [game]);
   }
 
+  const today = startOfDay(now);
   for (const [name, leagueGames] of gamesByLeague) {
     const league = leagues.get(name)!;
     const parts = league.seasons.length
@@ -38,9 +52,11 @@ export function calculateHandicaps(games: Game[], leagues: ReadonlyMap<string, L
         const day = startOfDay(seasonGames[index].date);
         const sameDay: Game[] = [];
         while (index < seasonGames.length && startOfDay(seasonGames[index].date) === day) sameDay.push(seasonGames[index++]);
-        const average = count > 0 ? pins / count : (rule.startingAverage ?? averageScore(sameDay));
+        const average = count > 0 ? pins / count : rule.startingAverage;
+        const value = handicapFromAverage(rule, average ?? averageScore(sameDay));
         for (const game of sameDay) {
-          handicaps.set(game.gameId, handicapFromAverage(rule, average));
+          const saved = savedHandicap(game);
+          handicaps.set(game.gameId, saved === undefined ? { value, open: average === undefined && day >= today } : { value: saved, open: false });
           pins += game.totalScore;
           count++;
         }
@@ -48,6 +64,28 @@ export function calculateHandicaps(games: Game[], leagues: ReadonlyMap<string, L
     }
   }
   return handicaps;
+}
+
+/** The handicap to show for every game played in an event with a handicap rule, by game id. */
+export function calculateHandicaps(games: Game[], leagues: ReadonlyMap<string, League>): Map<string, number> {
+  return new Map([...workOutHandicaps(games, leagues, Date.now())].map(([id, { value }]) => [id, value]));
+}
+
+/** `games` with the handicap they were bowled with. Games that have one, or whose handicap isn't settled yet, stay the same object. */
+export function withSavedHandicaps(games: Game[], allGames: Game[], leagues: ReadonlyMap<string, League>, now = Date.now()): Game[] {
+  const handicaps = workOutHandicaps(allGames, leagues, now);
+  return games.map((game) => {
+    const handicap = handicaps.get(game.gameId);
+    if (!handicap || handicap.open || savedHandicap(game) !== undefined) return game;
+    return { ...game, handicap: { value: handicap.value, league: game.league! } };
+  });
+}
+
+/** Whether a game has a saved handicap although its event (or that season) is scratch. */
+export function isScratchWithHandicap(game: Game, league: League): boolean {
+  if (!game.handicap || game.league !== league.name) return false;
+  const rule = league.seasons.length ? seasonForDate(league, game.date)?.handicap : league.handicap;
+  return !rule;
 }
 
 /** The handicap for the next day bowled in an event. */

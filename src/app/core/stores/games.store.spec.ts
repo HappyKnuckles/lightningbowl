@@ -1,11 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { Game } from 'src/app/core/models/game.model';
+import { League } from 'src/app/core/models/league.model';
+import { calculateHandicaps } from 'src/app/core/utils/league-utils/handicap.utils';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { StorageKeys } from 'src/app/core/services/storage/storage-keys';
 import { StorageRepository } from 'src/app/core/services/storage/storage.repository';
 import { createSpyObj, SpyObj } from 'src/testing/spy-obj';
 import { makeBall, makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
 import { GamesStore } from './games.store';
+import { LeaguesStore } from './leagues.store';
 
 describe('GamesStore', () => {
   let store: GamesStore;
@@ -49,6 +52,56 @@ describe('GamesStore', () => {
       ]);
       expect(store.games()[1]).toBe(current);
       expect(storageRepository.set).toHaveBeenCalledExactlyOnceWith(StorageKeys.game('old'), store.games()[0]);
+    });
+  });
+
+  describe('handicaps', () => {
+    const at = (iso: string) => new Date(`${iso}T20:00:00`).getTime();
+    const monday = (basis: number): League => ({
+      name: 'Monday',
+      type: 'league',
+      seasons: [],
+      createdAt: 0,
+      handicap: { basis, percentage: 100, startingAverage: 180 },
+    });
+    const shown = () => calculateHandicaps(store.games(), TestBed.inject(LeaguesStore).leaguesByName());
+
+    beforeEach(() => TestBed.inject(LeaguesStore).saveLeague(monday(200)));
+
+    it('keeps the handicap a game was saved with when the rule or an older game changes', async () => {
+      await store.saveGameToLocalStorage(makeGame({ gameId: 'a', league: 'Monday', date: at('2026-09-07'), totalScore: 190 }));
+      await store.saveGamesToLocalStorage([makeGame({ gameId: 'b', league: 'Monday', date: at('2026-09-14'), totalScore: 190 })]);
+      expect([...shown()]).toEqual(expect.arrayContaining([...Object.entries({ a: 20, b: 10 })]));
+
+      await TestBed.inject(LeaguesStore).saveLeague(monday(230));
+      await store.saveGameToLocalStorage(makeGame({ gameId: 'a', league: 'Monday', date: at('2026-09-07'), totalScore: 150 }));
+      await store.saveGameToLocalStorage(makeGame({ gameId: 'c', league: 'Monday', date: at('2026-09-21'), totalScore: 200 }));
+
+      expect(Object.fromEntries(shown())).toEqual({ a: 20, b: 10, c: 60 }); // 230 − 170
+    });
+
+    it('works the handicap out again when a game moves to another league', async () => {
+      await TestBed.inject(LeaguesStore).saveLeague({ ...monday(220), name: 'Friday' });
+      await store.saveGameToLocalStorage(makeGame({ gameId: 'a', league: 'Monday', date: at('2026-09-07') }));
+      await store.saveGameToLocalStorage({ ...store.games()[0], league: 'Friday' });
+
+      expect(store.games()[0].handicap).toEqual({ value: 40, league: 'Friday' });
+    });
+
+    it('records older games once, without moving them, and forgets their handicap where the league is scratch now', async () => {
+      const games = [makeGame({ gameId: 'practice' }), makeGame({ gameId: 'a', league: 'Monday', date: at('2026-09-07') })];
+      store.games.set(games);
+
+      await store.recordHandicaps();
+      expect(store.games().map((game) => game.handicap?.value)).toEqual([undefined, 20]);
+      storageRepository.set.mockClear();
+      await store.recordHandicaps();
+      await store.clearScratchHandicaps(monday(200));
+      expect(storageRepository.set).not.toHaveBeenCalled();
+
+      await store.clearScratchHandicaps({ ...monday(200), handicap: undefined });
+      expect(store.games()[1].handicap).toBeUndefined();
+      expect(storageRepository.set).toHaveBeenCalledOnce();
     });
   });
 

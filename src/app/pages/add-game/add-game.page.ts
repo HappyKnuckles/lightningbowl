@@ -1,4 +1,5 @@
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, HostListener, OnInit, QueryList, signal, untracked, ViewChildren } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ImpactStyle } from '@capacitor/haptics';
 import { ModalController, Platform } from '@ionic/angular/lazy';
 import {
@@ -95,6 +96,7 @@ defineCustomElements(window);
   styleUrls: ['add-game.page.scss'],
   providers: [ModalController],
   imports: [
+    NgTemplateOutlet,
     IonHeader,
     IonToolbar,
     IonButton,
@@ -115,51 +117,33 @@ defineCustomElements(window);
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class AddGamePage implements OnInit {
-  // Live stats
-  liveSeriesStats: LiveSeriesStats | null = null;
-  allStats = this.gameStatsService.overallStats;
-  isLiveStatsOpen = false;
+  // View Children & DOM References
+  @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
+  // Game Data State
+  games = signal(Array.from({ length: 19 }, () => createEmptyGame()));
   readonly hasLiveStats = computed(() => {
     const active = new Set(this.getActiveTrackIndexes());
     const games = this.games().filter((_, i) => active.has(i));
     return games.map(toCompletedFramesGame).some((g) => g.frames.length > 0);
   });
-  readonly liveStatDefinitions: StatDefinition[] = LIVE_SERIES_STAT_DEFINTIONS;
-
-  // UI State
-  segments = signal<string[]>(['Game 1']);
-  selectedSegment = signal('Game 1');
-  selectedMode = signal<SeriesMode>(SeriesMode.Single);
-  sheetOpen = false;
-  isAlertOpen = false;
-  is300 = false;
-  showScoreToolbar = false;
-  toolbarOffset = 0;
-  toolbarDisabledState = { strikeDisabled: true, spareDisabled: true };
-
-  // Game Data State
-  games = signal(Array.from({ length: 19 }, () => createEmptyGame()));
   totalScores = signal(new Array(19).fill(0));
-  maxScores = signal(new Array(19).fill(300));
-
-  // Pin input mode state
-  isPinInputMode = signal(true);
-
-  pinModeState = signal<PinModeState[]>(
-    Array.from({ length: 19 }, () => ({
-      currentFrameIndex: 0,
-      currentThrowIndex: 0,
-      throwsData: Array.from({ length: 10 }, () => []),
-    })),
-  );
-
   // computed state
   seriesCurrentScore = computed(() => {
     return this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.totalScores()[idx], 0);
   });
 
+  maxScores = signal(new Array(19).fill(300));
   /** The most the series can still reach. */
   seriesMaxscore = computed(() => this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0));
+  // UI State
+  segments = signal<string[]>(['Game 1']);
+  selectedSegment = signal('Game 1');
+  /** Index of the game the segment view is currently showing. */
+  readonly activeSegmentIndex = computed(() => {
+    const index = this.segments().indexOf(this.selectedSegment());
+    return index === -1 ? 0 : index;
+  });
+  selectedMode = signal<SeriesMode>(SeriesMode.Single);
   /**
    * The bars above Clear and Save: the open game, plus the series when there is one. Each runs to a
    * perfect score (300 per game); `reachable` is the most it can still get, and `max` repeats it as a
@@ -180,22 +164,6 @@ export class AddGamePage implements OnInit {
     return [game, bar('Series', this.seriesCurrentScore(), this.seriesMaxscore(), 300 * this.getActiveTrackIndexes().length)];
   });
   saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : 'Save series'));
-
-  // View Children & DOM References
-  @ViewChildren(GameComponent) gameComponents!: QueryList<GameComponent>;
-  presentingElement!: HTMLElement | null;
-
-  // Internal Logic State
-  private isStorageReady = false;
-  private seriesId = '';
-  private activeGameIndex = 0;
-
-  /** Index of the game the segment view is currently showing. */
-  readonly activeSegmentIndex = computed(() => {
-    const index = this.segments().indexOf(this.selectedSegment());
-    return index === -1 ? 0 : index;
-  });
-
   /**
    * Most recently saved game bowled with a ball per throw, limited to balls still in the arsenal.
    * Seeds the carry-over of a new session, so the next game starts on the balls the last one ended on.
@@ -229,10 +197,8 @@ export class AddGamePage implements OnInit {
       carryOverGames: this.getCarryOverGames(index),
     })),
   );
-
   /** The game the deck's sheet is bowling, i.e. the one the segment view shows. */
   readonly pinSheetVm = computed(() => this.gameVms()[this.activeSegmentIndex()]);
-
   /** The throw the sheet is entering: game, frame and throw. */
   readonly #pinSheetThrowKey = computed(() => {
     const vm = this.pinSheetVm();
@@ -245,22 +211,59 @@ export class AddGamePage implements OnInit {
    */
   readonly #pinSheetDraft = signal<{ key: string; pins: number[] } | undefined>(undefined);
 
-  /**
-   * Mobile installed presents the deck as a bottom sheet over the score grid.
-   */
-  readonly sheetPinInput = this.platform.is('mobile');
-
   /** The draft for the throw on the sheet; a draft left on another throw doesn't carry over. */
   readonly pinSheetSelection = computed(() => {
     const draft = this.#pinSheetDraft();
     return draft?.key === this.#pinSheetThrowKey() ? draft.pins : [];
   });
 
+  // Pin input mode state
+  isPinInputMode = signal(true);
+
+  pinModeState = signal<PinModeState[]>(
+    Array.from({ length: 19 }, () => ({
+      currentFrameIndex: 0,
+      currentThrowIndex: 0,
+      throwsData: Array.from({ length: 10 }, () => []),
+    })),
+  );
   /**
    * Whether the deck's sheet is up. Raised by tapping a score cell, and put away
    * once the game is complete or the user taps outside it.
    */
   readonly pinSheetOpen = signal(false);
+  // Live stats
+  liveSeriesStats: LiveSeriesStats | null = null;
+
+  allStats = this.gameStatsService.overallStats;
+  isLiveStatsOpen = false;
+
+  readonly liveStatDefinitions: StatDefinition[] = LIVE_SERIES_STAT_DEFINTIONS;
+  sheetOpen = false;
+  isAlertOpen = false;
+
+  is300 = false;
+
+  showScoreToolbar = false;
+
+  toolbarOffset = 0;
+
+  toolbarDisabledState = { strikeDisabled: true, spareDisabled: true };
+
+  presentingElement!: HTMLElement | null;
+
+  /**
+   * Phones present the deck as a bottom sheet over the score grid; bigger screens show the same
+   * deck inline under the games. Either way it's one page-level deck, not one per game.
+   */
+  readonly sheetPinInput = this.platform.is('mobile');
+
+  // Internal Logic State
+  private isStorageReady = false;
+
+  private seriesId = '';
+
+  private activeGameIndex = 0;
 
   constructor(
     private actionSheetCtrl: ActionSheetController,
@@ -756,6 +759,15 @@ export class AddGamePage implements OnInit {
     }
   }
 
+  onSeriesStatsClick(): void {
+    const active = new Set(this.getActiveTrackIndexes());
+    const games = this.games().filter((_, i) => active.has(i));
+    this.liveSeriesStats = this.gameStatsService.calculateLiveSeriesStats(games);
+    if (this.liveSeriesStats) {
+      this.isLiveStatsOpen = true;
+    }
+  }
+
   private async processAndSaveGames(games: Game[], isSeries = false, seriesId = ''): Promise<boolean> {
     if (!games.every((g) => this.isGameValid(g))) {
       this.hapticService.vibrate(ImpactStyle.Heavy);
@@ -857,15 +869,6 @@ export class AddGamePage implements OnInit {
     const countMatch = this.selectedMode().match(/\d+/);
     const count = countMatch ? parseInt(countMatch[0], 10) : 1;
     return Array.from({ length: count }, (_, i) => i);
-  }
-
-  onSeriesStatsClick(): void {
-    const active = new Set(this.getActiveTrackIndexes());
-    const games = this.games().filter((_, i) => active.has(i));
-    this.liveSeriesStats = this.gameStatsService.calculateLiveSeriesStats(games);
-    if (this.liveSeriesStats) {
-      this.isLiveStatsOpen = true;
-    }
   }
 
   private propagateMetadataToSeries(): void {

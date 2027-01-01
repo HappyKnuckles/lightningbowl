@@ -200,7 +200,7 @@ test.describe('add game — series mode', () => {
     await new AddGamePage(app.page).selectMode('3-Series');
 
     // The game on screen gets the grid; the other two fold into one line each.
-    await expect(app.active().locator('.game-line')).toHaveCount(2);
+    await expect(app.active().locator('.game-line:visible')).toHaveCount(2);
     const bars = app.active().locator('ion-footer .score-bar-head');
     await expect(bars.nth(0)).toHaveText(/Game 1\s*0\s*max 300/);
     await expect(bars.nth(1)).toHaveText(/Series\s*0\s*max 900/);
@@ -215,7 +215,8 @@ test.describe('add game — switching games in a series', () => {
 
     await app.active().locator('.game-line', { hasText: 'G3' }).click();
 
-    await expect(app.active().locator('.game-line .game-line-label')).toHaveText(['G1', 'G2']);
+    await expect(app.active().locator('.game-line-label:visible')).toHaveText(['G1', 'G2']);
+    await expect(app.active().locator('app-game:visible')).toHaveCount(1);
   });
 });
 

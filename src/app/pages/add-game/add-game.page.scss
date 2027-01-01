@@ -95,6 +95,35 @@
   }
 }
 
+// A game's line and its grid each sit in a fold. Switching games closes one and opens the other at the
+// same pace, so the lines in between slide instead of jumping. Closed folds can't be tapped or focused.
+.game-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 300ms;
+
+  &.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.game-fold-content {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 // One line per game that isn't on screen: tap it to switch.
 .game-line {
   display: flex;
@@ -154,6 +183,7 @@
   }
 }
 
-.active-game {
+.active-game app-game {
+  display: block;
   margin-bottom: 4px;
 }

@@ -1,0 +1,10 @@
+@if (options().length) {
+  <ion-item>
+    <ion-select name="season" label="Season" interface="popover" [ngModel]="selected()" (ionChange)="select($event.detail.value)">
+      <ion-select-option value="">Any</ion-select-option>
+      @for (option of options(); track option.key) {
+        <ion-select-option [value]="option.key">{{ option.label }}</ion-select-option>
+      }
+    </ion-select>
+  </ion-item>
+}

@@ -2,6 +2,8 @@ import { Directive } from '@angular/core';
 import { Game } from 'src/app/core/models/game.model';
 
 export interface GameCardContext {
+  /** Leaves out the score captions: the series has them above its games. */
+  hideLabels?: boolean;
   game: Game;
   inSeries: boolean;
   /** Card headline: league/'Practice', 'Game N' (league page), or '#N' inside a series */

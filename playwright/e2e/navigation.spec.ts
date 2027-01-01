@@ -18,7 +18,7 @@ test.describe('tab navigation', () => {
 
     await app.tapTab('league');
     await expect(app.page).toHaveURL(/\/tabs\/league/);
-    await expect(app.active().locator('ion-title').first()).toContainText('Leagues');
+    await expect(app.active().locator('ion-title').first()).toContainText('All Events');
 
     await app.tapTab('add');
     await expect(app.page).toHaveURL(/\/tabs\/add/);

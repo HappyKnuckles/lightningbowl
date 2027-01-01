@@ -4,6 +4,7 @@ import { FILTER_ALL, FILTER_NONE } from 'src/app/core/constants/app.constants';
 import { formatThrowBall, parseStoredBall } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { sortGamesByLeagues } from 'src/app/core/utils/sort-utils/sort.utils';
 import { GameFilterBallsComponent } from 'src/app/shared/components/game-filter/game-filter-balls.component';
+import { GameFilterSeasonComponent } from 'src/app/shared/components/game-filter/game-filter-season.component';
 import { GameFilterTimeRangeComponent } from 'src/app/shared/components/game-filter/game-filter-time-range.component';
 import { FilterConfig, FilterOption, GameFilter } from '../../models/filter.model';
 
@@ -67,6 +68,14 @@ export const GAME_FILTER_CONFIGS: FilterConfig<GameFilter>[] = [
     inputLabel: 'League',
     type: 'array',
     input: { kind: 'select', multiple: true, options: leagueOptions, emptyValue: [FILTER_ALL] },
+  },
+  {
+    // Sets the league and the time range, which have their own chips.
+    key: 'leagues',
+    label: 'Season',
+    type: 'array',
+    chip: false,
+    input: { kind: 'component', component: GameFilterSeasonComponent },
   },
   {
     key: 'balls',

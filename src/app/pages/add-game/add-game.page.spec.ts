@@ -3,6 +3,7 @@ import { SegmentCustomEvent } from '@ionic/angular/lazy';
 import { vi } from 'vitest';
 
 import { GamesStore } from 'src/app/core/stores/games.store';
+import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
 
 import { AddGamePage } from './add-game.page';
@@ -29,6 +30,17 @@ describe('AddGamePage', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('moves a game being entered along when its league is renamed', async () => {
+    component.onLeagueChange('Monday');
+
+    await TestBed.inject(LeaguesStore).saveLeague({ name: 'Tuesday', type: 'league', seasons: [], createdAt: 1 }, 'Monday');
+    fixture.detectChanges();
+
+    expect(component.games()[0].league).toBe('Tuesday');
+    expect(component.gameComponents.first.leagueSelector.selectedLeague()).toBe('Tuesday');
+    await TestBed.inject(LeaguesStore).deleteLeague('Tuesday');
   });
 
   describe('pin input sheet', () => {

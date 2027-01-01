@@ -34,6 +34,16 @@ describe('GameFilterService.filterGames', () => {
     nextId = 0;
   });
 
+  it('follows a renamed league, also in the saved filter', () => {
+    service.filters.set({ ...baseFilters(), leagues: ['Monday', 'Friday'] });
+
+    service.renameLeague('Monday', 'Tuesday');
+
+    expect(service.filters().leagues).toEqual(['Tuesday', 'Friday']);
+    expect(JSON.parse(localStorage.getItem('game-filter')!).leagues).toEqual(['Tuesday', 'Friday']);
+    localStorage.removeItem('game-filter');
+  });
+
   it('returns every game with the default (no-op) filters', () => {
     const games = [makeGame({ totalScore: 150 }), makeGame({ totalScore: 200 }), makeGame({ totalScore: 90 })];
     expect(service.filterGames(games, baseFilters()).length).toBe(3);
@@ -181,6 +191,43 @@ describe('GameFilterService.filterGames', () => {
     });
 
     expect(ids(result)).toEqual([match.gameId]);
+  });
+});
+
+describe('GameFilterService league filters', () => {
+  let service: GameFilterService;
+  const at = (iso: string) => new Date(iso).getTime();
+  const localDay = (iso: string) => new Date(`${iso}T00:00:00`).getTime();
+  const game = (gameId: string, league: string, iso: string): Game => ({ ...createEmptyGame(), gameId, league, date: at(iso) });
+
+  beforeEach(() => {
+    localStorage.removeItem('game-filter');
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(GameFilterService);
+  });
+
+  it("shows a season's games of its league: from its first day to the day before the next season", () => {
+    const games = [
+      game('before', 'Thursday', '2026-09-02T20:00:00'),
+      game('first-day', 'Thursday', '2026-09-03T20:00:00'),
+      game('other-league', 'Sunday', '2026-09-10T20:00:00'),
+      game('last-day', 'Thursday', '2027-01-06T20:00:00'),
+      game('next-season', 'Thursday', '2027-01-07T20:00:00'),
+    ];
+    const filters = { ...service.defaultFilters, ...service.leagueFilter('Thursday', localDay('2026-09-03'), localDay('2027-01-07')) };
+
+    expect(service.filterGames(games, filters).map((g) => g.gameId)).toEqual(['first-day', 'last-day']);
+  });
+
+  it('keeps the whole time range open on the sides a season has no limit', () => {
+    const filters = service.leagueFilter('Thursday', undefined, undefined);
+
+    expect(filters).toEqual({
+      leagues: ['Thursday'],
+      timeRange: TimeRange.ALL,
+      startDate: service.defaultFilters.startDate,
+      endDate: service.defaultFilters.endDate,
+    });
   });
 });
 

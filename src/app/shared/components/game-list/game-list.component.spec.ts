@@ -37,6 +37,8 @@ const mockPatternsStore = {
 
 const mockLeaguesStore = {
   leagues: vi.fn().mockReturnValue([]),
+  leagueList: vi.fn().mockReturnValue([]),
+  leaguesByName: vi.fn().mockReturnValue(new Map()),
 };
 
 describe('GameListComponent', () => {
@@ -78,6 +80,30 @@ describe('GameListComponent', () => {
       [2, 191],
       [1, 150],
     ]);
+  });
+
+  it('shows scratch and handicap scores of the games and the series total', () => {
+    const rule = { basis: 220, percentage: 90, startingAverage: 200 };
+    const leagues = new Map([['Thursday', { name: 'Thursday', type: 'league', seasons: [], createdAt: 0, handicap: rule }]]);
+    const date = new Date(2026, 10, 20, 20).getTime();
+    const games = [180, 210].map((totalScore, i) =>
+      makeGame({ gameId: `g${i}`, league: 'Thursday', seriesId: 's', date: date + i * 1000, totalScore }),
+    );
+    mockGamesStore.games.mockReturnValue(games);
+    mockLeaguesStore.leaguesByName.mockReturnValue(leagues);
+    fixture = TestBed.createComponent(GameListComponent);
+    fixture.componentRef.setInput('games', [...games, makeGame({ gameId: 'practice', date: date - 86400000, totalScore: 150 })]);
+    fixture.componentInstance.loadedCount.set(25);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const texts = (selector: string) => [...element.querySelectorAll(selector)].map((node) => node.textContent?.trim());
+
+    expect(texts('.series-columns.labels .score-col')).toEqual(['Scratch', 'Hcp +18']);
+    expect(texts('.score-hcp')).toEqual(['198', '228']);
+    expect(texts('.series-columns.totals .score-col')).toEqual(['390', '426']);
+    expect(texts('.score-text')).toEqual(['180', '210', '150']);
+    mockGamesStore.games.mockReturnValue([]);
+    mockLeaguesStore.leaguesByName.mockReturnValue(new Map());
   });
 
   describe('ball thumbnails', () => {

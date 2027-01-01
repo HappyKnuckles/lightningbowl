@@ -17,6 +17,7 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
+  ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { addOutline, checkmarkOutline, chevronExpandOutline, createOutline, trashOutline, trophyOutline } from 'ionicons/icons';
@@ -25,9 +26,12 @@ import { SearchBlurDirective } from 'src/app/core/directives/search-blur/search-
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-league/hidden-league.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
-import { AppFacade } from 'src/app/core/stores/app.facade';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
+import { currentSeason } from 'src/app/core/utils/league-utils/league.utils';
+import { readRecentLeagues, saveRecentLeagues } from 'src/app/core/utils/league-utils/recent-leagues.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
+
+import { LeagueFormComponent } from '../league-form/league-form.component';
 
 @Component({
   selector: 'app-league-selector',
@@ -65,13 +69,24 @@ export class LeagueSelectorComponent implements OnInit {
   searchTerm = signal('');
   presentingElement!: HTMLElement | null;
 
-  private recentLeagues = signal<string[]>(this.readRecentLeagues());
+  private recentLeagues = signal<string[]>(readRecentLeagues());
 
   private analyticsService = inject(AnalyticsService);
+  private modalController = inject(ModalController);
+
+  /** Under each name: "Tournament", or the season games added now count toward. */
+  readonly leagueDetails = computed(() => {
+    const details: Record<string, string> = {};
+    for (const league of this.leaguesStore.leagueList()) {
+      const season = currentSeason(league);
+      const kind = league.type === 'tournament' ? 'Tournament' : season ? `Season ${season.name}` : '';
+      details[league.name] = league.finished ? [kind, 'Finished'].filter(Boolean).join(' · ') : kind;
+    }
+    return details;
+  });
 
   constructor(
     public leaguesStore: LeaguesStore,
-    private appFacade: AppFacade,
     private toastService: ToastService,
     private alertController: AlertController,
     private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
@@ -90,7 +105,9 @@ export class LeagueSelectorComponent implements OnInit {
     this.hiddenLeagueSelectionService.selectionState();
     const savedJson = localStorage.getItem('leagueSelection');
     const savedSelection: Record<string, boolean> = savedJson ? JSON.parse(savedJson) : {};
-    const visibleLeagues = savedLeagues.filter((league) => savedSelection[league] !== false);
+    // finished events take no new games, but one the game is already in stays pickable
+    const isOpen = (league: string) => !this.leaguesStore.getLeague(league)?.finished || league === this.selectedLeague();
+    const visibleLeagues = savedLeagues.filter((league) => savedSelection[league] !== false && isOpen(league));
     return this.sortByRecency([...new Set([...visibleLeagues, ...this.leagues()])]);
   });
 
@@ -109,7 +126,7 @@ export class LeagueSelectorComponent implements OnInit {
 
   openPicker(): void {
     // Other selector instances (e.g. game-list rows) may have updated the recency since this one was created.
-    this.recentLeagues.set(this.readRecentLeagues());
+    this.recentLeagues.set(readRecentLeagues());
     this.searchTerm.set('');
     this.isPickerOpen.set(true);
   }
@@ -126,58 +143,34 @@ export class LeagueSelectorComponent implements OnInit {
     if (this.isAddPage()) {
       this.selectLeague(league);
     } else {
-      void this.openEditAlert(league);
+      void this.openLeagueForm(league);
     }
   }
 
+  /** Type, seasons, name: everything about a league, in the league form. */
+  async openLeagueForm(name: string): Promise<void> {
+    const league = this.leaguesStore.getLeague(name) ?? (await this.leaguesStore.addLeague(name));
+    const modal = await this.modalController.create({ component: LeagueFormComponent, componentProps: { league } });
+    await modal.present();
+    const { data, role } = await modal.onWillDismiss<{ name: string }>();
+    if (name !== this.selectedLeague()) return;
+    if (role === 'confirm' && data && data.name !== name) this.applySelection(data.name);
+    if (role === 'delete') this.applySelection('');
+  }
+
+  /** Opens the New Event form with the searched name, and picks the event once it's saved. */
   async createLeague(): Promise<void> {
     const name = this.creatableName();
     if (!name) return;
-    try {
-      await this.leaguesStore.addLeague(name);
-      this.toastService.showToast(TOAST_MESSAGES.leagueSaveSuccess, 'add');
-      void this.analyticsService.trackLeagueCreated({ name });
-      if (this.isAddPage()) {
-        this.selectLeague(name);
-      } else {
-        this.searchTerm.set('');
-      }
-    } catch (error) {
-      console.error('Error adding league:', error);
-      this.toastService.showToast(TOAST_MESSAGES.leagueSaveError, 'bug', true);
+    const modal = await this.modalController.create({ component: LeagueFormComponent, componentProps: { suggestedName: name } });
+    await modal.present();
+    const { data, role } = await modal.onWillDismiss<{ name: string }>();
+    if (role !== 'confirm' || !data) return;
+    if (this.isAddPage()) {
+      this.selectLeague(data.name);
+    } else {
+      this.searchTerm.set('');
     }
-  }
-
-  async openEditAlert(league: string): Promise<void> {
-    const alert = await this.alertController.create({
-      header: 'Edit League',
-      message: 'Enter the new league name',
-      inputs: [{ name: 'league', type: 'text', value: league, placeholder: 'League name', cssClass: 'league-alert-input' }],
-      buttons: [
-        {
-          text: 'Cancel',
-          role: 'cancel',
-        },
-        {
-          text: 'Save',
-          handler: async (data: { league: string }) => {
-            const newName = data.league?.trim();
-            if (!newName || newName === league) return;
-            try {
-              await this.appFacade.editLeague(newName, league);
-              this.toastService.showToast(TOAST_MESSAGES.leagueEditSuccess, 'checkmark-outline');
-              if (league === this.selectedLeague()) {
-                this.applySelection(newName);
-              }
-            } catch (error) {
-              console.error('Error editing league:', error);
-              this.toastService.showToast(TOAST_MESSAGES.leagueEditError, 'bug', true);
-            }
-          },
-        },
-      ],
-    });
-    await alert.present();
   }
 
   async openDeleteAlert(league: string): Promise<void> {
@@ -229,13 +222,8 @@ export class LeagueSelectorComponent implements OnInit {
 
   private touchRecency(league: string): void {
     if (!league) return;
-    const updated = [league, ...this.recentLeagues().filter((recent) => recent !== league)].slice(0, 10);
+    const updated = [league, ...readRecentLeagues().filter((recent) => recent !== league)].slice(0, 10);
     this.recentLeagues.set(updated);
-    localStorage.setItem('leagueRecency', JSON.stringify(updated));
-  }
-
-  private readRecentLeagues(): string[] {
-    const savedJson = localStorage.getItem('leagueRecency');
-    return savedJson ? JSON.parse(savedJson) : [];
+    saveRecentLeagues(updated);
   }
 }

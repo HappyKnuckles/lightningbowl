@@ -12,6 +12,8 @@ export const StorageKeys = {
   searchHistory: (context: string): string => `${STORAGE_PREFIX.searchHistory}_${context}`,
   ballCache: 'ball_cache',
   patternCache: 'pattern_cache',
+  /** Set once leagues only games refer to were created; must not start with a STORAGE_PREFIX. */
+  leaguesMigrated: 'migrated_leagues',
 } as const;
 
 // Single-record keys.

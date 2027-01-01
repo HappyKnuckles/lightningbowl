@@ -8,6 +8,7 @@ import { GameFilterService } from 'src/app/core/services/game-filter/game-filter
 import { GameScoreCalculatorService } from 'src/app/core/services/game-score-calculator/game-score-calculator.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
+import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { Frame, Game, Throw } from '../../models/game.model';
 import { sameGameBall, toGameBall, toThrowBall } from '../../utils/game-utils/game-ball.utils';
@@ -48,6 +49,7 @@ export class PinpalService {
     private patternsStore: PatternsStore,
     private patternService: PatternService,
     private gamesStore: GamesStore,
+    private leaguesStore: LeaguesStore,
     private scoreCalculator: GameScoreCalculatorService,
     private gameFilterService: GameFilterService,
     private toastService: ToastService,
@@ -107,6 +109,8 @@ export class PinpalService {
       }
 
       const sortedGames = sortGameHistoryByDate(games);
+      // leagues the games refer to
+      await this.leaguesStore.migrateLeagues(games);
       await this.gamesStore.saveGamesToLocalStorage(sortedGames);
       const used = games.flatMap((game) => game.balls ?? []);
       const owned = (ball: Ball) => this.ballsStore.arsenal().some((b) => sameGameBall(toThrowBall(b), toThrowBall(ball)));

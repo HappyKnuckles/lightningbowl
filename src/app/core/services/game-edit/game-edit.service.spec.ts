@@ -87,7 +87,6 @@ describe('GameEditService', () => {
       const store = TestBed.inject(GamesStore);
       const games = seriesGames();
       vi.spyOn(store, 'games').mockReturnValue(games);
-      const saveOne = vi.spyOn(store, 'saveGameToLocalStorage').mockResolvedValue();
       const saveMany = vi.spyOn(store, 'saveGamesToLocalStorage').mockResolvedValue();
       const [game] = games;
       service.startEdit(game);
@@ -95,8 +94,9 @@ describe('GameEditService', () => {
 
       expect(await service.saveEdit(game)).toBe(true);
 
-      expect(saveOne).toHaveBeenCalledWith(expect.objectContaining({ gameId: 'g1', league: 'City Classic' }));
+      expect(saveMany).toHaveBeenCalledOnce();
       expect(saveMany.mock.calls[0][0].map((g) => [g.gameId, g.league])).toEqual([
+        ['g1', 'City Classic'],
         ['g2', 'City Classic'],
         ['g3', 'City Classic'],
       ]);

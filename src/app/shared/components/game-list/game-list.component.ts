@@ -74,6 +74,8 @@ import { GameReadonlyComponent } from '../game-readonly/game-readonly.component'
 import { GameComponent } from '../game/game.component';
 import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahead.component';
 import { GameCardTemplateDirective } from './game-card-template.directive';
+import { LeaguesStore } from 'src/app/core/stores/leagues.store';
+import { calculateHandicaps } from 'src/app/core/utils/league-utils/handicap.utils';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
@@ -105,6 +107,14 @@ interface SeriesRow {
   avg: number;
   firstNumber: number;
   lastNumber: number;
+  /** Set when every game of the series has a handicap. */
+  handicap?: SeriesHandicap;
+}
+
+interface SeriesHandicap {
+  total: number;
+  /** The games' shared handicap; undefined when it differs, e.g. for a series over midnight. */
+  perGame?: number;
 }
 
 type DisplayRow = MonthRow | SingleRow | SeriesRow;
@@ -186,6 +196,7 @@ export class GameListComponent implements OnInit {
   public ballsStore = inject(BallsStore);
   public settingsStore = inject(SettingsStore);
   public patternsStore = inject(PatternsStore);
+  private leaguesStore = inject(LeaguesStore);
 
   private alertController = inject(AlertController);
   private toastService = inject(ToastService);
@@ -210,6 +221,17 @@ export class GameListComponent implements OnInit {
     const arsenal = this.ballsStore.arsenal();
     const known = this.ballsStore.knownBalls();
     return Object.fromEntries(this.games().map((game) => [game.gameId, ballPickerFor(game.balls, arsenal, known)]));
+  });
+
+  /** Handicap and handicap total of games in events with handicap; averages come from all games. */
+  handicaps = computed(() => {
+    const handicaps = calculateHandicaps(this.gamesStore.games(), this.leaguesStore.leaguesByName());
+    const totals = new Map<string, { handicap: number; total: number }>();
+    for (const game of this.games()) {
+      const handicap = handicaps.get(game.gameId);
+      if (handicap !== undefined) totals.set(game.gameId, { handicap, total: game.totalScore + handicap });
+    }
+    return totals;
   });
 
   showingGames = computed(() => {
@@ -324,6 +346,7 @@ export class GameListComponent implements OnInit {
             avg: Math.round(total / run.length),
             firstNumber: numbers.get(run[0].gameId) ?? 0,
             lastNumber: numbers.get(run[run.length - 1].gameId) ?? 0,
+            handicap: this.seriesHandicap(run),
           });
           i = j;
           continue;
@@ -716,5 +739,15 @@ export class GameListComponent implements OnInit {
     await alert.present();
     const { role } = await alert.onDidDismiss();
     return role === 'confirm';
+  }
+
+  private seriesHandicap(games: Game[]): SeriesHandicap | undefined {
+    const handicaps = games.map((game) => this.handicaps().get(game.gameId));
+    if (!handicaps.every((entry) => entry !== undefined)) return undefined;
+    const [first, ...rest] = handicaps.map((entry) => entry.handicap);
+    return {
+      total: handicaps.reduce((sum, entry) => sum + entry.total, 0),
+      perGame: rest.every((handicap) => handicap === first) ? first : undefined,
+    };
   }
 }

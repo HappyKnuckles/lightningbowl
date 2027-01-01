@@ -103,18 +103,13 @@ export class GameOcrImportComponent {
   }
 
   onLeagueChange(league: string): void {
-    const isPractice = league === '' || league === 'New';
+    const isPractice = league === '';
     this.gameData.update((current) => ({ ...current, league, isPractice }));
   }
 
   async confirm(modal: IonModal): Promise<void> {
     if (!isGameValid(this.gameData())) {
       this.hapticService.vibrate(ImpactStyle.Heavy);
-      return;
-    }
-
-    if (this.gameData().league === 'New') {
-      this.toastService.showToast(TOAST_MESSAGES.selectLeague, 'bug', true);
       return;
     }
 

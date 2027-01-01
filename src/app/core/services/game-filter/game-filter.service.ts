@@ -80,8 +80,30 @@ export class GameFilterService implements FilterSource<GameFilter> {
     });
   }
 
+  /**
+   * The filter values that show one league ('' for practice), optionally only the games from `from`
+   * to before `to` (a season). Dates are compared by day here, so a range is passed as the middle
+   * of its first and last day, which keeps the day the same in every time zone.
+   */
+  leagueFilter(league: string, from?: number, to?: number): Pick<GameFilter, 'leagues' | 'timeRange' | 'startDate' | 'endDate'> {
+    const halfDay = 12 * 60 * 60 * 1000;
+    return {
+      leagues: [league],
+      timeRange: TimeRange.ALL,
+      startDate: from !== undefined ? new Date(from + halfDay).toISOString() : this.defaultFilters.startDate,
+      endDate: to !== undefined ? new Date(to - halfDay).toISOString() : this.defaultFilters.endDate,
+    };
+  }
+
   saveFilters(): void {
     localStorage.setItem('game-filter', JSON.stringify(this.filters()));
+  }
+
+  /** Lets the filter follow a renamed league; under the old name it would match no games. */
+  renameLeague(from: string, to: string): void {
+    if (!this.filters().leagues.includes(from)) return;
+    this.filters.update((filters) => ({ ...filters, leagues: [...new Set(filters.leagues.map((league) => (league === from ? to : league)))] }));
+    this.saveFilters();
   }
 
   /** How many games match some filters; the filter modal's count for its draft. */

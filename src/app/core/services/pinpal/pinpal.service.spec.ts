@@ -13,6 +13,7 @@ import { BallsStore } from 'src/app/core/stores/balls.store';
 import { NetworkService } from 'src/app/core/services/network/network.service';
 import { PatternService } from 'src/app/core/services/pattern/pattern.service';
 import { GamesStore } from 'src/app/core/stores/games.store';
+import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { PatternsStore } from 'src/app/core/stores/patterns.store';
 import { makeBall, makePattern } from 'src/testing/fixtures';
 import { createSpyObj, SpyObj } from 'src/testing/spy-obj';
@@ -47,6 +48,7 @@ function frameRows(rows: Partial<Record<number, Partial<FrameRowInput>>> = {}): 
 describe('PinpalService', () => {
   let service: PinpalService;
   let gamesStore: SpyObj<GamesStore>;
+  let leaguesStore: SpyObj<LeaguesStore>;
   let ballsStore: SpyObj<BallsStore>;
   let isOffline: boolean;
   let ballService: SpyObj<BallService>;
@@ -115,6 +117,8 @@ describe('PinpalService', () => {
     allBalls.set([]);
     myPatterns.set([]);
 
+    leaguesStore = createSpyObj<LeaguesStore>(['migrateLeagues']);
+    leaguesStore.migrateLeagues.mockResolvedValue(true);
     gamesStore = createSpyObj<GamesStore>(['saveGamesToLocalStorage']);
     gamesStore.saveGamesToLocalStorage.mockResolvedValue(undefined);
 
@@ -140,6 +144,7 @@ describe('PinpalService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: GamesStore, useValue: gamesStore },
+        { provide: LeaguesStore, useValue: leaguesStore },
         { provide: BallsStore, useValue: ballsStore },
         { provide: BallService, useValue: ballService },
         {
@@ -167,6 +172,7 @@ describe('PinpalService', () => {
       });
 
       const imported = await service.importFromFile(pinpalFile());
+      expect(leaguesStore.migrateLeagues).toHaveBeenCalledWith(gamesStore.saveGamesToLocalStorage.mock.calls[0][0]);
 
       expect(imported).toBe(1);
       expect(savedGames()).toHaveLength(1);

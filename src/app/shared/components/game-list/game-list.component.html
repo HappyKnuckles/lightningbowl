@@ -39,6 +39,9 @@
                       <span class="series-date">
                         <span>{{ lead.date | date: "MM.dd.yyyy" }}</span>
                         <span>#{{ row.firstNumber }}–{{ row.lastNumber }}</span>
+                        @if (row.handicap) {
+                          <span>{{ row.count }}-Series</span>
+                        }
                       </span>
                       <span class="series-label">{{ lead.league || "Practice" }}</span>
                     </div>
@@ -49,17 +52,21 @@
                       </p>
                     }
                   </div>
-                  <div class="series-score">
-                    <div class="series-games">{{ row.count }}-Series</div>
-                    <div class="series-total">{{ row.total }}</div>
-                    <div class="score-bar">
-                      <div
-                        class="score-fill"
-                        [style.--fill]="(row.total / (row.count * 300)) * 100"
-                        [style.width.%]="(row.total / (row.count * 300)) * 100"></div>
+                  @if (!row.handicap) {
+                    <div class="series-score">
+                      <div class="series-games">{{ row.count }}-Series</div>
+                      <div class="series-total">{{ row.total }}</div>
+                      <div class="score-bar">
+                        <div
+                          class="score-fill"
+                          [style.--fill]="(row.total / (row.count * 300)) * 100"
+                          [style.width.%]="(row.total / (row.count * 300)) * 100"></div>
+                      </div>
+                      <div class="series-avg">avg {{ row.avg }}</div>
                     </div>
-                    <div class="series-avg">avg {{ row.avg }}</div>
-                  </div>
+                  } @else {
+                    <span class="series-average">avg {{ row.avg }}</span>
+                  }
                 </div>
               </ion-item>
             </ion-item-sliding>
@@ -101,10 +108,26 @@
                 </div>
               </div>
             }
+            @if (row.handicap; as hcp) {
+              <div class="series-columns labels">
+                <span class="score-col">Scratch</span>
+                <span class="score-col">Hcp{{ hcp.perGame !== undefined ? " +" + hcp.perGame : "" }}</span>
+              </div>
+            }
             @for (game of row.games; track game.gameId; let idx = $index) {
               <ng-container
-                *ngTemplateOutlet="gameCard; context: { game: game, inSeries: true, title: 'Game ' + (idx + 1), meta: '', numberTag: '' }">
+                *ngTemplateOutlet="
+                  gameCard;
+                  context: { game: game, inSeries: true, title: 'Game ' + (idx + 1), meta: '', numberTag: '', hideLabels: !!row.handicap }
+                ">
               </ng-container>
+            }
+            @if (row.handicap; as hcp) {
+              <div class="series-columns totals">
+                <span class="totals-label">Series total</span>
+                <span class="score-col scratch">{{ row.total }}</span>
+                <span class="score-col">{{ hcp.total }}</span>
+              </div>
             }
           </div>
         }
@@ -116,7 +139,15 @@
   <ion-infinite-scroll-content loadingSpinner="bubbles" loadingText="Loading more games..."></ion-infinite-scroll-content>
 </ion-infinite-scroll>
 
-<ng-template #gameCard appGameCard let-game="game" let-inSeries="inSeries" let-meta="meta" let-numberTag="numberTag" let-title="title">
+<ng-template
+  #gameCard
+  appGameCard
+  let-game="game"
+  let-hideLabels="hideLabels"
+  let-inSeries="inSeries"
+  let-meta="meta"
+  let-numberTag="numberTag"
+  let-title="title">
   @let balls = ballVms()[game.gameId];
   <ion-item-sliding #slidingItem class="sliding">
     <ion-item-options side="end" (ionSwipe)="deleteGame(game.gameId); slidingItem.closeOpened()">
@@ -176,14 +207,31 @@
               }
             </span>
           }
-          <div class="score-badge" slot="end">
-            <div class="score-text">
-              {{ game.totalScore }}
+          @if (handicaps().get(game.gameId); as hcp) {
+            <div class="score-columns" slot="end">
+              <span class="score-col scratch">
+                @if (!hideLabels) {
+                  <span class="score-label">Scratch</span>
+                }
+                <span class="score-text">{{ game.totalScore }}</span>
+              </span>
+              <span class="score-col">
+                @if (!hideLabels) {
+                  <span class="score-label">Hcp +{{ hcp.handicap }}</span>
+                }
+                <span class="score-hcp">{{ hcp.total }}</span>
+              </span>
             </div>
-            <div class="score-bar">
-              <div class="score-fill" [style.--fill]="(game.totalScore / 300) * 100" [style.width.%]="(game.totalScore / 300) * 100"></div>
+          } @else {
+            <div class="score-badge" slot="end">
+              <div class="score-text">
+                {{ game.totalScore }}
+              </div>
+              <div class="score-bar">
+                <div class="score-fill" [style.--fill]="(game.totalScore / 300) * 100" [style.width.%]="(game.totalScore / 300) * 100"></div>
+              </div>
             </div>
-          </div>
+          }
         </ion-item>
         @if (delayedClose.isVisible(game.gameId)) {
           <div class="content" slot="content">

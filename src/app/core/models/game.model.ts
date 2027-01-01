@@ -71,6 +71,12 @@ export interface GameDraft {
   segments: string[];
 }
 
+/** The handicap a game was bowled with. It only counts while the game is still in `league`. */
+export interface GameHandicap {
+  value: number;
+  league: string;
+}
+
 /**
  * Represents a complete bowling game
  */
@@ -91,4 +97,6 @@ export interface Game {
   patterns: string[];
   balls?: ThrowBall[];
   ballTracking?: BallTracking;
+  /** Kept from when the game was bowled, so later averages and rule changes don't alter it. */
+  handicap?: GameHandicap;
 }

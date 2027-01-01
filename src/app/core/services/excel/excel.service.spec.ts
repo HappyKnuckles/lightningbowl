@@ -1,3 +1,4 @@
+import { League } from 'src/app/core/models/league.model';
 import { TestBed } from '@angular/core/testing';
 import { Ball } from 'src/app/core/models/ball.model';
 import { Game, ThrowBall } from 'src/app/core/models/game.model';
@@ -10,6 +11,7 @@ import { GameStatsService } from '../game-stats/game-stats.service';
 import { HapticService } from '../haptic/haptic.service';
 import { ToastService } from '../toast/toast.service';
 import { ExcelService } from './excel.service';
+import { makeGame } from 'src/testing/fixtures';
 import { vi } from 'vitest';
 import { createSpyObj, SpyObj } from '../../../../testing/spy-obj';
 
@@ -20,11 +22,11 @@ describe('ExcelService', () => {
   let mockLeaguesStore: SpyObj<LeaguesStore>;
 
   beforeEach(() => {
-    const gamesStoreSpy = createSpyObj(['games', 'saveGamesToLocalStorage']);
+    const gamesStoreSpy = createSpyObj(['games', 'saveGamesToLocalStorage', 'recordHandicaps']);
     const ballsStoreSpy = createSpyObj<BallsStore>(['resolveBallNames', 'knownBalls', 'arsenal', 'saveBallToArsenal', 'findKnownBall']);
     ballsStoreSpy.knownBalls.mockReturnValue([]);
     ballsStoreSpy.findKnownBall.mockReturnValue(undefined);
-    const leaguesStoreSpy = createSpyObj(['addLeague']);
+    const leaguesStoreSpy = createSpyObj(['migrateLeagues', 'getLeague', 'saveLeague', 'leagueList']);
 
     TestBed.configureTestingModule({
       providers: [
@@ -80,7 +82,7 @@ describe('ExcelService', () => {
     // Mock storage service methods
     mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
     mockBallsStore.arsenal.mockReturnValue([]);
-    mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
+    mockLeaguesStore.migrateLeagues.mockResolvedValue(true);
     mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
     mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
 
@@ -158,7 +160,7 @@ describe('ExcelService', () => {
     // Mock storage service methods
     mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
     mockBallsStore.arsenal.mockReturnValue([]);
-    mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
+    mockLeaguesStore.migrateLeagues.mockResolvedValue(true);
     mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
     mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
 
@@ -232,7 +234,7 @@ describe('ExcelService', () => {
     // key the throw as its own ball and split the ball's per-throw stats across two entries.
     mockBallsStore.knownBalls.mockReturnValue([]);
     mockBallsStore.arsenal.mockReturnValue([]);
-    mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
+    mockLeaguesStore.migrateLeagues.mockResolvedValue(true);
     mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
     mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
 
@@ -292,7 +294,7 @@ describe('ExcelService', () => {
       mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
       mockBallsStore.saveBallToArsenal.mockReturnValue(Promise.resolve([]));
       mockGamesStore.saveGamesToLocalStorage.mockReturnValue(Promise.resolve());
-      mockLeaguesStore.addLeague.mockReturnValue(Promise.resolve());
+      mockLeaguesStore.migrateLeagues.mockResolvedValue(true);
 
       const header: Record<string, string> = {
         Game: 'Game',
@@ -327,6 +329,188 @@ describe('ExcelService', () => {
 
       expect(game.balls).toEqual([{ name: 'Phaze II', weight: '15' }]);
       expect(mockBallsStore.saveBallToArsenal).toHaveBeenCalledExactlyOnceWith(heavy);
+    });
+  });
+
+  describe('leagues sheet', () => {
+    const day = (iso: string) => new Date(`${iso}T00:00:00`).getTime();
+    // the test build resolves exceljs to its Node entry; the app gets the browser bundle
+    const loadExcelJs = async () => {
+      type ExcelJs = typeof import('exceljs');
+      // @ts-expect-error the browser bundle has no type declarations of its own
+      const bundle: unknown = await import('exceljs/dist/exceljs.min.js');
+      const module = bundle as ExcelJs & { default?: ExcelJs };
+      return module.default ?? module;
+    };
+
+    /** A workbook as the export writes it: the games first, then the leagues. */
+    const exportedFile = async (leagues: League[]): Promise<File> => {
+      const ExcelJS = await loadExcelJs();
+      const workbook = new ExcelJS.Workbook();
+      workbook.addWorksheet('Game History').addRow(['Game', 'Date']);
+      (service as unknown as { addLeagueWorksheet: (workbook: unknown, leagues: League[]) => void }).addLeagueWorksheet(workbook, leagues);
+      const buffer = await workbook.xlsx.writeBuffer();
+      return new File([buffer as ArrayBuffer], 'game_data.xlsx');
+    };
+
+    beforeEach(async () => {
+      const excelJs = await loadExcelJs();
+      vi.spyOn(service as unknown as { loadExcelJs: () => Promise<unknown> }, 'loadExcelJs').mockResolvedValue(excelJs);
+      mockBallsStore.arsenal.mockReturnValue([]);
+      mockBallsStore.resolveBallNames.mockResolvedValue(undefined);
+      mockGamesStore.saveGamesToLocalStorage.mockResolvedValue(undefined);
+      mockLeaguesStore.saveLeague.mockResolvedValue(undefined);
+      mockLeaguesStore.getLeague.mockReturnValue(undefined);
+    });
+
+    it('imports a file with only the leagues sheet as leagues, without games', async () => {
+      const ExcelJS = await loadExcelJs();
+      const workbook = new ExcelJS.Workbook();
+      (service as unknown as { addLeagueWorksheet: (workbook: unknown, leagues: League[]) => void }).addLeagueWorksheet(workbook, [
+        { name: 'Thursday', type: 'league', createdAt: 1, seasons: [{ id: 'a', name: '2026/27', start: day('2026-09-03') }] },
+      ]);
+      const file = new File([(await workbook.xlsx.writeBuffer()) as ArrayBuffer], 'leagues.xlsx');
+
+      await service.importExcelFile(file);
+
+      expect(mockGamesStore.saveGamesToLocalStorage).not.toHaveBeenCalled();
+      expect(mockLeaguesStore.saveLeague).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Thursday', seasons: [expect.objectContaining({ name: '2026/27', start: day('2026-09-03') })] }),
+      );
+    });
+
+    it('reads a season start Excel stored as a date as that day', async () => {
+      const ExcelJS = await loadExcelJs();
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet('Leagues');
+      sheet.addRow(['League', 'Type', 'Season', 'Season Start']);
+      sheet.addRow(['Thursday', 'League', '2026/27', new Date(Date.UTC(2026, 8, 3))]);
+      const file = new File([(await workbook.xlsx.writeBuffer()) as ArrayBuffer], 'leagues.xlsx');
+
+      await service.importExcelFile(file);
+
+      expect(mockLeaguesStore.saveLeague.mock.calls[0][0].seasons[0].start).toBe(day('2026-09-03'));
+    });
+
+    it('restores the type and seasons of exported leagues', async () => {
+      const file = await exportedFile([
+        {
+          name: 'Thursday',
+          type: 'league',
+          createdAt: 1,
+          seasons: [
+            { id: 'a', name: '2025/26', start: day('2025-09-04') },
+            { id: 'b', name: '2026/27', start: day('2026-09-03') },
+          ],
+        },
+        {
+          name: 'Cup',
+          type: 'tournament',
+          createdAt: 1,
+          seasons: [],
+          finished: true,
+          sanctioned: true,
+          note: 'Lanes 1-8',
+          handicap: { basis: 220, percentage: 90, max: 60, startingAverage: 175 },
+        },
+      ]);
+
+      await service.importExcelFile(file);
+
+      const saved = mockLeaguesStore.saveLeague.mock.calls.map(([league]) => league);
+      expect(saved.map((league) => [league.name, league.type, league.seasons.map((season) => [season.name, season.start])])).toEqual([
+        [
+          'Thursday',
+          'league',
+          [
+            ['2025/26', day('2025-09-04')],
+            ['2026/27', day('2026-09-03')],
+          ],
+        ],
+        ['Cup', 'tournament', []],
+      ]);
+      expect(saved[1]).toMatchObject({
+        finished: true,
+        sanctioned: true,
+        note: 'Lanes 1-8',
+        handicap: { basis: 220, percentage: 90, max: 60, startingAverage: 175 },
+      });
+      expect(saved[0].handicap).toBeUndefined();
+    });
+
+    it("restores each season's own handicap", async () => {
+      const old = { basis: 200, percentage: 80 };
+      const current = { basis: 220, percentage: 90, startingAverage: 175 };
+      const file = await exportedFile([
+        {
+          name: 'Thursday',
+          type: 'league',
+          createdAt: 1,
+          seasons: [
+            { id: 's', name: '2023/24', start: day('2023-09-07') },
+            { id: 'a', name: '2024/25', start: day('2024-09-05'), handicap: old },
+            { id: 'b', name: '2025/26', start: day('2025-09-04'), handicap: current },
+          ],
+        },
+      ]);
+
+      await service.importExcelFile(file);
+
+      const [saved] = mockLeaguesStore.saveLeague.mock.calls[0];
+      expect(saved.handicap).toBeUndefined();
+      expect(saved.seasons.map((season) => season.handicap)).toEqual([undefined, old, current]);
+    });
+
+    it('keeps a league waiting to be set up waiting after export and import', async () => {
+      const file = await exportedFile([
+        { name: 'Monday', type: 'league', createdAt: 1, seasons: [], needsReview: true },
+        { name: 'Friday', type: 'league', createdAt: 1, seasons: [] },
+      ]);
+
+      await service.importExcelFile(file);
+
+      const saved = mockLeaguesStore.saveLeague.mock.calls.map(([league]) => [league.name, league.needsReview]);
+      expect(saved).toEqual([
+        ['Monday', true],
+        ['Friday', undefined],
+      ]);
+    });
+
+    it('keeps seasons set up here when the file has none for that league', async () => {
+      const seasons = [{ id: 'x', name: '2026', start: day('2026-01-11') }];
+      mockLeaguesStore.getLeague.mockReturnValue({ name: 'Sunday', type: 'league', createdAt: 5, seasons });
+      const file = await exportedFile([{ name: 'Sunday', type: 'league', createdAt: 1, seasons: [] }]);
+
+      await service.importExcelFile(file);
+
+      expect(mockLeaguesStore.saveLeague).toHaveBeenCalledWith({ name: 'Sunday', type: 'league', createdAt: 5, seasons });
+    });
+
+    it("restores each game's saved handicap, and leaves it out where there is none", async () => {
+      const exporter = service as unknown as { getGameDataForExport: (games: Game[]) => Record<string, string>[] };
+      const rows = exporter.getGameDataForExport([
+        makeGame({ gameId: 'a', league: 'Monday', handicap: { value: 0, league: 'Monday' } }),
+        makeGame({ gameId: 'b', league: 'Monday', handicap: { value: 14, league: 'Friday' } }),
+      ]);
+
+      await service.transformData([{}, ...rows]);
+
+      const saved = mockGamesStore.saveGamesToLocalStorage.mock.calls[0][0];
+      expect(Object.fromEntries(saved.map((game) => [game.gameId, game.handicap]))).toEqual({ a: { value: 0, league: 'Monday' }, b: undefined });
+    });
+
+    it('imports files without a leagues sheet as before', async () => {
+      const ExcelJS = await loadExcelJs();
+      const workbook = new ExcelJS.Workbook();
+      workbook.addWorksheet('Game History').addRow(['Game', 'Date']);
+      const file = new File([(await workbook.xlsx.writeBuffer()) as ArrayBuffer], 'old.xlsx');
+
+      await service.importExcelFile(file);
+
+      expect(mockGamesStore.saveGamesToLocalStorage).toHaveBeenCalled();
+      // the leagues come from the games, as leagues without seasons
+      expect(mockLeaguesStore.migrateLeagues).toHaveBeenCalled();
+      expect(mockLeaguesStore.saveLeague).not.toHaveBeenCalled();
     });
   });
 });

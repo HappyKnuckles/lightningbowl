@@ -36,4 +36,17 @@ export class HiddenLeagueSelectionService {
       return next;
     });
   }
+
+  /** Keeps a renamed league hidden or shown. */
+  renameLeague(from: string, to: string): void {
+    const rename = (selection: Record<string, boolean>): Record<string, boolean> => {
+      const { [from]: visible, ...others } = selection;
+      // `to` can still be there from a league deleted earlier
+      delete others[to];
+      return visible === undefined ? others : { ...others, [to]: visible };
+    };
+    const savedJson = localStorage.getItem('leagueSelection');
+    if (savedJson) localStorage.setItem('leagueSelection', JSON.stringify(rename(JSON.parse(savedJson))));
+    this._selectionState.update((selection) => ({ [to]: true, ...rename(selection) }));
+  }
 }

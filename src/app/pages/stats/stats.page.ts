@@ -40,6 +40,7 @@ import Chart from 'chart.js/auto';
 import { addIcons } from 'ionicons';
 import { calendarNumber, calendarNumberOutline, filterOutline, trendingDownOutline, trendingUpOutline } from 'ionicons/icons';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
+import { Game } from 'src/app/core/models/game.model';
 import { ChartGenerationService } from 'src/app/core/services/chart/chart-generation.service';
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { GameStatsService } from 'src/app/core/services/game-stats/game-stats.service';
@@ -323,15 +324,17 @@ export class StatsPage implements OnInit {
   ) {
     addIcons({ filterOutline, calendarNumberOutline, calendarNumber, trendingUpOutline, trendingDownOutline });
 
+    let drawnGames: Game[] | undefined;
     effect(() => {
-      const hasGames = this.gameFilterService.filteredGames().length > 0;
+      const games = this.gameFilterService.filteredGames();
       // Draw the charts of the segment on screen, and again whenever a deferred canvas appears (the other segments
       // and the charts below the fold render when first shown).
       this.selectedSegment();
       this.chartCanvases();
-      if (hasGames) {
-        // Update the existing charts in place instead of rebuilding them.
-        untracked(() => this.generateCharts());
+      if (games.length > 0) {
+        const gamesChanged = games !== drawnGames;
+        drawnGames = games;
+        untracked(() => this.generateCharts(gamesChanged));
       }
     });
   }

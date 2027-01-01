@@ -13,16 +13,16 @@ export class LeaguesStore {
   /** Names of all leagues, which is how games refer to them. */
   readonly leagues = computed(() => this.#leagueList().map((league) => league.name));
   readonly leaguesByName = computed(() => new Map(this.#leagueList().map((league) => [league.name, league])));
-  /** Leagues and tournaments with their type and seasons, most recently added first. */
-  readonly leagueList = this.#leagueList.asReadonly();
-  /** Leagues loaded from an older shape (plain names), rewritten by `migrateLeagues`. */
-  readonly #legacyNames = new Set<string>();
   /** Leagues carried over from before leagues had a type, seasons and handicap, not set up since. */
   readonly leaguesNeedingReview = computed(() => this.#leagueList().filter((league) => league.needsReview));
-
   readonly #lastRename = signal<{ from: string; to: string } | undefined>(undefined);
+  /** Leagues and tournaments with their type and seasons, most recently added first. */
+  readonly leagueList = this.#leagueList.asReadonly();
+
   /** The latest rename, for open pages that hold a league by its name. */
   readonly lastRename = this.#lastRename.asReadonly();
+  /** Leagues loaded from an older shape (plain names), rewritten by `migrateLeagues`. */
+  readonly #legacyNames = new Set<string>();
 
   constructor(
     private storageRepository: StorageRepository,

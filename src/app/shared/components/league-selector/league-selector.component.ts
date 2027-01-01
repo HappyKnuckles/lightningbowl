@@ -59,21 +59,14 @@ import { LeagueFormComponent } from '../league-form/league-form.component';
   ],
 })
 export class LeagueSelectorComponent implements OnInit {
-  isAddPage = input<boolean>(false);
-  selectedLeague = model<string>('');
-  icon = input<string>('');
-  leagues = input<string[]>([]);
-  leagueChanged = output<string>();
-
-  isPickerOpen = signal(false);
-  searchTerm = signal('');
-  presentingElement!: HTMLElement | null;
-
-  private recentLeagues = signal<string[]>(readRecentLeagues());
-
   private analyticsService = inject(AnalyticsService);
   private modalController = inject(ModalController);
+  isAddPage = input<boolean>(false);
+  icon = input<string>('');
+  leagues = input<string[]>([]);
 
+  selectedLeague = model<string>('');
+  leagueChanged = output<string>();
   /** Under each name: "Tournament", or the season games added now count toward. */
   readonly leagueDetails = computed(() => {
     const details: Record<string, string> = {};
@@ -84,19 +77,6 @@ export class LeagueSelectorComponent implements OnInit {
     }
     return details;
   });
-
-  constructor(
-    public leaguesStore: LeaguesStore,
-    private toastService: ToastService,
-    private alertController: AlertController,
-    private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
-  ) {
-    addIcons({ trophyOutline, addOutline, checkmarkOutline, createOutline, trashOutline, chevronExpandOutline });
-  }
-
-  ngOnInit(): void {
-    this.presentingElement = getPresentingElement();
-  }
 
   availableLeagues = computed(() => {
     const savedLeagues = this.leaguesStore.leagues();
@@ -111,6 +91,7 @@ export class LeagueSelectorComponent implements OnInit {
     return this.sortByRecency([...new Set([...visibleLeagues, ...this.leagues()])]);
   });
 
+  searchTerm = signal('');
   filteredLeagues = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     const leagues = this.availableLeagues();
@@ -123,6 +104,25 @@ export class LeagueSelectorComponent implements OnInit {
     const exists = this.leaguesStore.leagues().some((league) => league.toLowerCase() === name.toLowerCase());
     return exists ? '' : name;
   });
+
+  isPickerOpen = signal(false);
+
+  private recentLeagues = signal<string[]>(readRecentLeagues());
+
+  presentingElement!: HTMLElement | null;
+
+  constructor(
+    public leaguesStore: LeaguesStore,
+    private toastService: ToastService,
+    private alertController: AlertController,
+    private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
+  ) {
+    addIcons({ trophyOutline, addOutline, checkmarkOutline, createOutline, trashOutline, chevronExpandOutline });
+  }
+
+  ngOnInit(): void {
+    this.presentingElement = getPresentingElement();
+  }
 
   openPicker(): void {
     // Other selector instances (e.g. game-list rows) may have updated the recency since this one was created.

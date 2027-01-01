@@ -161,17 +161,10 @@ export class LeaguePage {
   @ViewChild('modalContent') content!: IonContent;
   @ViewChild('scoreChart', { static: false }) scoreChart?: ElementRef;
   @ViewChild('pinChart', { static: false }) pinChart?: ElementRef;
-  imagesUrl = environment.imagesUrl;
-  selectedSegment = 'Overall';
-  segments: string[] = ['Overall', 'Spares', 'Pins', 'Games'];
-  readonly practice = PRACTICE;
-  readonly allSeasons = ALL_SEASONS;
-
   gamesByLeague: Signal<Record<string, Game[]>> = computed(() => {
     const games = this.gamesStore.games();
     return sortGamesByLeagues(games, true);
   });
-
   /** Leagues with games (most played first), then saved leagues without games yet; finished ones last. */
   leagueKeys: Signal<string[]> = computed(() => {
     const withGames = Object.keys(this.gamesByLeague());
@@ -180,7 +173,6 @@ export class LeaguePage {
     const isFinished = (name: string) => !!this.leaguesStore.getLeague(name)?.finished;
     return [...all.filter((name) => !isFinished(name)), ...all.filter(isFinished)];
   });
-
   /** Which events the list shows; practice only shows with all of them. */
   readonly view = signal<LeagueView>(readStoredView());
   readonly viewTitle = computed(() => VIEW_TITLES[this.view()]);
@@ -225,10 +217,12 @@ export class LeaguePage {
 
   selectedLeague = signal<string | null>(null);
   readonly detailLeague = computed<League | undefined>(() => this.leaguesStore.getLeague(this.selectedLeague() ?? undefined));
+
   readonly detailAllGames = computed(() => {
     const league = this.selectedLeague();
     return league ? (this.gamesByLeague()[league] ?? []) : [];
   });
+
   /** Seasons of the opened league, newest first, with their games. */
   readonly seasonOptions = computed(() => {
     const games = this.detailAllGames();
@@ -236,8 +230,10 @@ export class LeaguePage {
       .map((range) => ({ range, games: games.filter((game) => isInRange(game.date, range)) }))
       .reverse();
   });
+
   /** Season id, or 'all'. */
   selectedSeason = signal<string>(ALL_SEASONS);
+
   readonly #selectedRange = computed<SeasonRange | undefined>(
     () => this.seasonOptions().find((option) => option.range.season.id === this.selectedSeason())?.range,
   );
@@ -293,26 +289,27 @@ export class LeaguePage {
       worst: this.statService.calculateWorstSpares(all),
     };
   });
-
-  statDefinitions = LEAGUE_STAT_DEFINITIONS;
-  PIN_STAT_DEFINITIONS = PIN_STAT_DEFINITIONS;
-
-  private scoreChartInstance?: Chart;
-  private pinChartInstance?: Chart;
-
-  isVisibilityEdit = signal(false);
-  isRefreshing = signal(false);
-
   /** Whether every event of the current view is hidden. */
   readonly noLeaguesShown = computed(() => {
     const selection = this.hiddenLeagueSelectionService.selectionState();
     return !this.shownLeagueKeys().some((name) => selection[name]);
   });
-
+  isVisibilityEdit = signal(false);
+  isRefreshing = signal(false);
+  imagesUrl = environment.imagesUrl;
+  selectedSegment = 'Overall';
+  segments: string[] = ['Overall', 'Spares', 'Pins', 'Games'];
+  readonly practice = PRACTICE;
+  readonly allSeasons = ALL_SEASONS;
+  statDefinitions = LEAGUE_STAT_DEFINITIONS;
+  PIN_STAT_DEFINITIONS = PIN_STAT_DEFINITIONS;
   readonly leagueSelectionState = this.hiddenLeagueSelectionService.selectionState;
 
-  private previousLeagueSelectionState: Record<string, boolean> = {};
   chartViewMode: 'week' | 'game' | 'session' | 'monthly' | 'yearly' = 'session';
+
+  private scoreChartInstance?: Chart;
+  private pinChartInstance?: Chart;
+  private previousLeagueSelectionState: Record<string, boolean> = {};
 
   constructor(
     public gamesStore: GamesStore,

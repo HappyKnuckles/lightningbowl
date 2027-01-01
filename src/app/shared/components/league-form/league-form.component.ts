@@ -162,13 +162,12 @@ export class LeagueFormComponent implements OnInit {
       number | undefined
     >;
   });
-  readonly name = signal('');
-
   readonly type = signal<LeagueType>('league');
+
   /** Newest first, the way they are listed. */
   readonly seasons = signal<SeasonDraft[]>([]);
-
   readonly #handicapSeasonId = signal<string | null>(null);
+
   /** The season whose handicap is shown, the newest unless another is picked; none when the event has no seasons. */
   readonly handicapSeason = computed(() => {
     if (this.type() === 'tournament') return undefined;
@@ -178,6 +177,7 @@ export class LeagueFormComponent implements OnInit {
   readonly #eventHandicap = signal<HandicapDraft>(NO_HANDICAP);
   /** The handicap shown, as typed. */
   readonly handicap = computed(() => this.handicapSeason()?.handicap ?? this.#eventHandicap());
+  readonly name = signal('');
   readonly error = computed(() => {
     const name = this.name().trim();
     if (!name) return 'Enter a name.';

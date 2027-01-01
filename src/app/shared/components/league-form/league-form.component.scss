@@ -22,15 +22,27 @@
 }
 
 .season {
+  width: 100%;
+
+  .season-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .season-row ion-input[type="date"] {
+    flex: 1 1 0;
+    font-size: 0.875rem;
+  }
+
   .season-games {
-    margin: 0 8px;
     font-size: 0.75rem;
     white-space: nowrap;
   }
+}
 
-  .season-start {
-    flex: 0 0 136px;
-  }
+.merge {
+  margin: 32px 16px 0;
 }
 
 .delete {

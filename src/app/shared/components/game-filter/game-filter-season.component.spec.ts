@@ -48,6 +48,15 @@ describe('GameFilterSeasonComponent', () => {
     expect(service.filters().leagues).toEqual(service.defaultFilters.leagues);
   });
 
+  it('filters a season with an end through its last day', () => {
+    const end = day('2026-04-30');
+    const { component, draft, service } = create([{ ...thursday, seasons: [{ ...thursday.seasons[0], end }, thursday.seasons[1]] }]);
+
+    component.select(component.options()[1].key);
+
+    expect(draft()).toMatchObject(service.leagueFilter('Thursday', undefined, day('2026-05-01')));
+  });
+
   it('goes back to every league and date with "Any"', () => {
     const { component, draft, service } = create([thursday]);
     component.select(component.options()[0].key);

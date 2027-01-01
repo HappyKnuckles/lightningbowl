@@ -44,6 +44,17 @@ describe('GameFilterService.filterGames', () => {
     localStorage.removeItem('game-filter');
   });
 
+  it('drops a deleted league, and shows every league once none is left', () => {
+    service.filters.set({ ...baseFilters(), leagues: ['Monday', 'Friday'] });
+
+    service.renameLeague('Monday', '');
+    expect(service.filters().leagues).toEqual(['Friday']);
+
+    service.renameLeague('Friday', '');
+    expect(service.filters().leagues).toEqual(service.defaultFilters.leagues);
+    localStorage.removeItem('game-filter');
+  });
+
   it('returns every game with the default (no-op) filters', () => {
     const games = [makeGame({ totalScore: 150 }), makeGame({ totalScore: 200 }), makeGame({ totalScore: 90 })];
     expect(service.filterGames(games, baseFilters()).length).toBe(3);

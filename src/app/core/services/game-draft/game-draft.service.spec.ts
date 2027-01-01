@@ -24,6 +24,13 @@ describe('GameDraftService', () => {
     service.renameLeague('Monday', 'Tuesday');
 
     expect(service.load()?.games.map((saved) => saved.league)).toEqual(['Tuesday', 'Friday']);
+
+    service.renameLeague('Tuesday', '');
+
+    expect(service.load()?.games.map((saved) => [saved.league, saved.isPractice])).toEqual([
+      ['', true],
+      ['Friday', game.isPractice],
+    ]);
     service.clear();
   });
 });

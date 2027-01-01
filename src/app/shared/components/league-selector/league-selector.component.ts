@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, model, OnInit, output, signal } from '@angular/core';
-import { AlertController } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -21,11 +20,10 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { addOutline, checkmarkOutline, chevronExpandOutline, createOutline, trashOutline, trophyOutline } from 'ionicons/icons';
-import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { SearchBlurDirective } from 'src/app/core/directives/search-blur/search-blur.directive';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-league/hidden-league.service';
-import { ToastService } from 'src/app/core/services/toast/toast.service';
+import { LeagueDialogService } from 'src/app/core/services/league-dialog/league-dialog.service';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { currentSeason } from 'src/app/core/utils/league-utils/league.utils';
 import { readRecentLeagues, saveRecentLeagues } from 'src/app/core/utils/league-utils/recent-leagues.utils';
@@ -59,44 +57,25 @@ import { LeagueFormComponent } from '../league-form/league-form.component';
   ],
 })
 export class LeagueSelectorComponent implements OnInit {
-  isAddPage = input<boolean>(false);
-  selectedLeague = model<string>('');
-  icon = input<string>('');
-  leagues = input<string[]>([]);
-  leagueChanged = output<string>();
-
-  isPickerOpen = signal(false);
-  searchTerm = signal('');
-  presentingElement!: HTMLElement | null;
-
-  private recentLeagues = signal<string[]>(readRecentLeagues());
-
   private analyticsService = inject(AnalyticsService);
   private modalController = inject(ModalController);
+  isAddPage = input<boolean>(false);
+  icon = input<string>('');
+  leagues = input<string[]>([]);
 
+  selectedLeague = model<string>('');
+  leagueChanged = output<string>();
   /** Under each name: "Tournament", or the season games added now count toward. */
   readonly leagueDetails = computed(() => {
     const details: Record<string, string> = {};
     for (const league of this.leaguesStore.leagueList()) {
       const season = currentSeason(league);
-      const kind = league.type === 'tournament' ? 'Tournament' : season ? `Season ${season.name}` : '';
+      const noSeason = league.seasons.length > 0 ? 'No season running' : '';
+      const kind = league.type === 'tournament' ? 'Tournament' : season ? `Season ${season.name}` : noSeason;
       details[league.name] = league.finished ? [kind, 'Finished'].filter(Boolean).join(' · ') : kind;
     }
     return details;
   });
-
-  constructor(
-    public leaguesStore: LeaguesStore,
-    private toastService: ToastService,
-    private alertController: AlertController,
-    private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
-  ) {
-    addIcons({ trophyOutline, addOutline, checkmarkOutline, createOutline, trashOutline, chevronExpandOutline });
-  }
-
-  ngOnInit(): void {
-    this.presentingElement = getPresentingElement();
-  }
 
   availableLeagues = computed(() => {
     const savedLeagues = this.leaguesStore.leagues();
@@ -111,6 +90,7 @@ export class LeagueSelectorComponent implements OnInit {
     return this.sortByRecency([...new Set([...visibleLeagues, ...this.leagues()])]);
   });
 
+  searchTerm = signal('');
   filteredLeagues = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     const leagues = this.availableLeagues();
@@ -123,6 +103,24 @@ export class LeagueSelectorComponent implements OnInit {
     const exists = this.leaguesStore.leagues().some((league) => league.toLowerCase() === name.toLowerCase());
     return exists ? '' : name;
   });
+
+  isPickerOpen = signal(false);
+
+  private recentLeagues = signal<string[]>(readRecentLeagues());
+
+  presentingElement!: HTMLElement | null;
+
+  constructor(
+    public leaguesStore: LeaguesStore,
+    private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
+    private leagueDialogService: LeagueDialogService,
+  ) {
+    addIcons({ trophyOutline, addOutline, checkmarkOutline, createOutline, trashOutline, chevronExpandOutline });
+  }
+
+  ngOnInit(): void {
+    this.presentingElement = getPresentingElement();
+  }
 
   openPicker(): void {
     // Other selector instances (e.g. game-list rows) may have updated the recency since this one was created.
@@ -155,7 +153,7 @@ export class LeagueSelectorComponent implements OnInit {
     const { data, role } = await modal.onWillDismiss<{ name: string }>();
     if (name !== this.selectedLeague()) return;
     if (role === 'confirm' && data && data.name !== name) this.applySelection(data.name);
-    if (role === 'delete') this.applySelection('');
+    if (role === 'delete') this.applySelection(data?.name ?? '');
   }
 
   /** Opens the New Event form with the searched name, and picks the event once it's saved. */
@@ -174,32 +172,8 @@ export class LeagueSelectorComponent implements OnInit {
   }
 
   async openDeleteAlert(league: string): Promise<void> {
-    const alert = await this.alertController.create({
-      header: 'Confirm Deletion',
-      message: `Are you sure you want to delete "${league}"?`,
-      buttons: [
-        {
-          text: 'Cancel',
-          role: 'cancel',
-        },
-        {
-          text: 'Delete',
-          handler: async () => {
-            try {
-              await this.leaguesStore.deleteLeague(league);
-              this.toastService.showToast(TOAST_MESSAGES.leagueDeleteSuccess, 'remove-outline');
-              if (league === this.selectedLeague()) {
-                this.applySelection('');
-              }
-            } catch (error) {
-              console.error('Error deleting league:', error);
-              this.toastService.showToast(TOAST_MESSAGES.leagueDeleteError, 'bug', true);
-            }
-          },
-        },
-      ],
-    });
-    await alert.present();
+    const movedTo = await this.leagueDialogService.deleteLeague(league);
+    if (movedTo && league === this.selectedLeague()) this.applySelection(movedTo.name);
   }
 
   private selectLeague(league: string): void {

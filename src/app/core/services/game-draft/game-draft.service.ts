@@ -51,11 +51,11 @@ export class GameDraftService {
     }
   }
 
-  /** Keeps a game in progress in its league when that is renamed. */
+  /** Keeps a game in progress in its league when that is renamed or merged into `to`; '' makes it practice. */
   renameLeague(from: string, to: string): void {
     const draft = this.load();
     if (!draft?.games.some((game) => game.league === from)) return;
-    const games = draft.games.map((game) => (game.league === from ? { ...game, league: to } : game));
+    const games = draft.games.map((game) => (game.league === from ? { ...game, league: to, isPractice: !to } : game));
     localStorage.setItem(this.DRAFT_KEY, JSON.stringify({ ...draft, games }));
   }
 

@@ -152,6 +152,26 @@ describe('LeaguePage', () => {
     expect(component.leagueSummaries()['Thursday'].handicap).toBeUndefined();
   });
 
+  it('shows the last season once it has ended, and games after it only under "All"', () => {
+    const handicap = { basis: 220, percentage: 90 };
+    const end = new Date('2026-04-30T00:00:00').getTime();
+    leagueList.set([{ ...thursday, seasons: [{ ...thursday.seasons[0], end, handicap }] }]);
+    gamesSignal.set([
+      makeGame({ gameId: 'last', league: 'Thursday', date: day('2026-04-30'), totalScore: 150 }),
+      makeGame({ gameId: 'summer', league: 'Thursday', date: day('2026-06-01'), totalScore: 200 }),
+    ]);
+    fixture.detectChanges();
+
+    expect(component.leagueSummaries()['Thursday']).toMatchObject({ season: '2025/26', seasonEnded: true, games: 1, average: 150 });
+    expect(component.leagueSummaries()['Thursday'].handicap).toBeUndefined();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.season-line')?.textContent).toContain('Season 2025/26 · Ended');
+
+    component.openLeague('Thursday');
+    expect(component.detailGames().map((game) => game.gameId)).toEqual(['last']);
+    component.selectSeason('all');
+    expect(component.detailGames()).toHaveLength(2);
+  });
+
   it("shows an event's current handicap in the list and next to the running season", () => {
     const handicap = { basis: 220, percentage: 90 };
     leagueList.set([

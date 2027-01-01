@@ -1,5 +1,7 @@
 import { Injectable } from '@angular/core';
+import { Game } from 'src/app/core/models/game.model';
 import { League } from 'src/app/core/models/league.model';
+import { mergeLeagues } from 'src/app/core/utils/league-utils/league-merge.utils';
 import { createLeague } from 'src/app/core/utils/league-utils/league.utils';
 import { renameRecentLeague } from 'src/app/core/utils/league-utils/recent-leagues.utils';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
@@ -89,16 +91,7 @@ export class AppFacade {
       await this.gamesStore.recordHandicaps();
       await this.leaguesStore.saveLeague(league, previousName);
       if (league.name !== previousName) {
-        const updatedGames = this.gamesStore
-          .games()
-          .map((game) =>
-            game.league === previousName
-              ? { ...game, league: league.name, ...(game.handicap && { handicap: { ...game.handicap, league: league.name } }) }
-              : game,
-          );
-        await this.gamesStore.saveGamesToLocalStorage(updatedGames.filter((game) => game.league === league.name));
-        // saving moves the saved games to the top; keep the order they had
-        this.gamesStore.updateGamesInMemory(() => updatedGames);
+        await this.moveGames(previousName, league.name, true);
         this.gameFilterService.renameLeague(previousName, league.name);
         this.hiddenLeagueSelectionService.renameLeague(previousName, league.name);
         this.gameDraftService.renameLeague(previousName, league.name);
@@ -113,6 +106,56 @@ export class AppFacade {
     }
   }
 
+  /**
+   * Merges a league into another one: its seasons are added there, its games move over with the handicap
+   * they were bowled with, and it is removed last, so a failure on the way loses nothing.
+   */
+  async mergeLeague(sourceName: string, targetName: string): Promise<League> {
+    try {
+      const source = this.leaguesStore.getLeague(sourceName);
+      const target = this.leaguesStore.getLeague(targetName);
+      if (!source || !target) throw new Error('League not found');
+      await this.gamesStore.recordHandicaps();
+      const { league } = mergeLeagues(source, target, this.gamesStore.games());
+      await this.leaguesStore.saveLeague(league);
+      await this.moveGames(sourceName, targetName, true);
+      await this.leaguesStore.deleteLeague(sourceName, targetName);
+      this.forgetLeague(sourceName, targetName);
+      await this.gamesStore.clearScratchHandicaps(league);
+      await this.gamesStore.recordHandicaps();
+      return league;
+    } catch (error) {
+      console.error('Error merging leagues:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Deletes a league, never its games: they move to the league `moveTo` ('' for practice), or keep the
+   * league's name without it. Games in progress have to go somewhere that exists, so they become practice then.
+   */
+  async deleteLeague(name: string, moveTo?: string): Promise<void> {
+    try {
+      if (moveTo !== undefined) {
+        // the games of the other league keep the handicap from before more games count toward its average
+        await this.gamesStore.recordHandicaps();
+        await this.moveGames(name, moveTo, false);
+      }
+      await this.leaguesStore.deleteLeague(name, moveTo);
+      if (moveTo === undefined) {
+        // the kept games can still be filtered and hidden by the name
+        this.gameDraftService.renameLeague(name, '');
+        renameRecentLeague(name, '');
+        return;
+      }
+      this.forgetLeague(name, moveTo);
+      await this.gamesStore.recordHandicaps();
+    } catch (error) {
+      console.error('Error deleting league:', error);
+      throw error;
+    }
+  }
+
   async deleteAllData(): Promise<void> {
     try {
       await this.storageRepository.clear();
@@ -123,6 +166,29 @@ export class AppFacade {
       console.error('Error deleting all data:', error);
       throw error;
     }
+  }
+
+  /** Moves the games of a league to another one, or to practice ('' as the name). */
+  private async moveGames(from: string, to: string, keepHandicap: boolean): Promise<void> {
+    const isMoved = (game: Game) => game.league === from;
+    const games = this.gamesStore.games();
+    if (!games.some(isMoved)) return;
+    const updatedGames = games.map((game) =>
+      isMoved(game)
+        ? { ...game, league: to, isPractice: !to, ...(keepHandicap && game.handicap && { handicap: { ...game.handicap, league: to } }) }
+        : game,
+    );
+    await this.gamesStore.saveGamesToLocalStorage(updatedGames.filter((_, index) => isMoved(games[index])));
+    // saving moves the saved games to the top; keep the order they had
+    this.gamesStore.updateGamesInMemory(() => updatedGames);
+  }
+
+  /** Points everything that holds a league by name, other than games, to the one its games moved to ('' for practice). */
+  private forgetLeague(name: string, movedTo: string): void {
+    this.gameFilterService.renameLeague(name, movedTo);
+    this.hiddenLeagueSelectionService.removeLeague(name);
+    this.gameDraftService.renameLeague(name, movedTo);
+    renameRecentLeague(name, movedTo);
   }
 
   private async runInit(): Promise<void> {

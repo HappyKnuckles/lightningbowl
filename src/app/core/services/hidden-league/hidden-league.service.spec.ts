@@ -26,4 +26,15 @@ describe('HiddenLeagueService', () => {
     expect(JSON.parse(localStorage.getItem('leagueSelection')!)).toEqual({ Tuesday: false, Old: true });
     localStorage.removeItem('leagueSelection');
   });
+
+  it('forgets a removed league and leaves the others as they were', () => {
+    service.setAvailableLeagues(['Monday', 'Friday']);
+    service.updateSelection('Monday', false);
+
+    service.removeLeague('Monday');
+
+    expect(service.selectionState()).toEqual({ Friday: true });
+    expect(JSON.parse(localStorage.getItem('leagueSelection')!)).toEqual({ Friday: true });
+    localStorage.removeItem('leagueSelection');
+  });
 });

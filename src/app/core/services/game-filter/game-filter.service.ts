@@ -8,6 +8,7 @@ import { GamesStore } from 'src/app/core/stores/games.store';
 
 import { getGameBalls, getThrowBallKey, toGameBall } from '../../utils/game-utils/game-ball.utils';
 import { countActiveFilters } from '../../utils/filter-utils/filter.utils';
+import { toDateInput } from '../../utils/league-utils/league.utils';
 import { DEFAULT_GAME_FILTERS, FIFTY_YEARS_MS, FILTER_ALL, FILTER_NONE } from '../../constants/app.constants';
 
 @Injectable({
@@ -67,7 +68,8 @@ export class GameFilterService implements FilterSource<GameFilter> {
 
       return (
         gameDate >= startDate &&
-        gameDate <= endDate &&
+        // west of UTC an evening game is already on the next day there; the day it was bowled counts too
+        (gameDate <= endDate || toDateInput(game.date) <= endDate) &&
         game.totalScore >= filters.minScore &&
         game.totalScore <= filters.maxScore &&
         (filters.excludePractice ? !game.isPractice : true) &&
@@ -99,10 +101,13 @@ export class GameFilterService implements FilterSource<GameFilter> {
     localStorage.setItem('game-filter', JSON.stringify(this.filters()));
   }
 
-  /** Lets the filter follow a renamed league; under the old name it would match no games. */
+  /** Lets the filter follow a league that was renamed or merged into `to`, under the old name it would match no games; '' drops it. */
   renameLeague(from: string, to: string): void {
     if (!this.filters().leagues.includes(from)) return;
-    this.filters.update((filters) => ({ ...filters, leagues: [...new Set(filters.leagues.map((league) => (league === from ? to : league)))] }));
+    this.filters.update((filters) => {
+      const leagues = [...new Set(filters.leagues.map((league) => (league === from ? to : league)))].filter(Boolean);
+      return { ...filters, leagues: leagues.length > 0 ? leagues : [FILTER_ALL] };
+    });
     this.saveFilters();
   }
 

@@ -15,6 +15,11 @@ describe('TransformGameDataService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('saves a game without a league as practice', () => {
+    expect(service.transformGameData(makeGame({ league: '', isPractice: false })).isPractice).toBe(true);
+    expect(service.transformGameData(makeGame({ league: 'Monday', isPractice: true })).isPractice).toBe(false);
+  });
+
   describe('ball tracking', () => {
     it('keeps the user’s selection for a game-tracked game', () => {
       const game = makeGame({

@@ -5,16 +5,16 @@
         <ion-menu-button menu="main-menu"></ion-menu-button>
       </ion-buttons>
       <ion-buttons slot="end">
-        <ion-button type="button" class="action-sheet" fill="clear" (click)="addLeague()">
-          <ion-icon slot="icon-only" name="add-outline"></ion-icon>
+        <ion-button class="action-sheet" fill="clear" type="button" (click)="addLeague()">
+          <ion-icon name="add-outline" slot="icon-only"></ion-icon>
         </ion-button>
       </ion-buttons>
     } @else {
       <ion-buttons slot="end">
-        <ion-button type="button" class="action-sheet" fill="clear" strong="true" (click)="editVisibility()"> Save </ion-button>
+        <ion-button class="action-sheet" fill="clear" strong="true" type="button" (click)="editVisibility()"> Save </ion-button>
       </ion-buttons>
       <ion-buttons slot="start">
-        <ion-button type="button" class="action-sheet" fill="clear" (click)="cancelEdit()"> Cancel </ion-button>
+        <ion-button class="action-sheet" fill="clear" type="button" (click)="cancelEdit()"> Cancel </ion-button>
       </ion-buttons>
     }
     <ion-title>
@@ -51,7 +51,7 @@
         <p>To show them correctly, edit each league marked <strong>Needs setup</strong> and set its type, seasons and handicap.</p>
         <div class="review-actions">
           <ion-button size="small" (click)="editLeague(leaguesNeedingReview()[0])">Set up {{ leaguesNeedingReview()[0] }}</ion-button>
-          <ion-button size="small" fill="clear" (click)="keepLeaguesAsTheyAre()">Keep as they are</ion-button>
+          <ion-button fill="clear" size="small" (click)="keepLeaguesAsTheyAre()">Keep as they are</ion-button>
         </div>
       </ion-card-content>
     </ion-card>
@@ -64,13 +64,13 @@
       <ion-text class="no-game-text"> No {{ view() === "tournament" ? "tournaments" : "leagues" }} yet! </ion-text>
     }
   } @else if (noLeaguesShown() && !isVisibilityEdit()) {
-    <ion-text class="no-game-text" (longPressed)="editVisibility()" [delay]="1000" appLongPress> No leagues selected to show! </ion-text>
+    <ion-text appLongPress class="no-game-text" [delay]="1000" (longPressed)="editVisibility()"> No leagues selected to show! </ion-text>
   } @else {
     @for (league of shownLeagueKeys(); track league) {
       @if (isVisibilityEdit()) {
         @if (leagueSelectionState(); as selectionState) {
           <div class="sliding">
-            <ion-item button (longPressed)="editVisibility()" [delay]="1000" appLongPress detail="false">
+            <ion-item appLongPress button detail="false" [delay]="1000" (longPressed)="editVisibility()">
               <ion-checkbox [checked]="selectionState[league]" (ionChange)="updateLeagueSelection(league, $event.detail.checked)">
                 <ng-container [ngTemplateOutlet]="leagueInfo" [ngTemplateOutletContext]="{ $implicit: league }"></ng-container>
               </ion-checkbox>
@@ -81,23 +81,23 @@
         @if (leagueSelectionState()[league]) {
           @if (league === practice) {
             <div class="sliding">
-              <ion-item button (click)="openLeague(league)" (longPressed)="editVisibility()" [delay]="1000" appLongPress>
+              <ion-item appLongPress button [delay]="1000" (click)="openLeague(league)" (longPressed)="editVisibility()">
                 <ng-container [ngTemplateOutlet]="leagueInfo" [ngTemplateOutletContext]="{ $implicit: league }"></ng-container>
               </ion-item>
             </div>
           } @else {
-            <ion-item-sliding class="sliding" #slidingItem>
+            <ion-item-sliding #slidingItem class="sliding">
               <ion-item-options side="end" (ionSwipe)="deleteLeague(league); slidingItem.closeOpened()">
                 <ion-item-option color="danger" expandable (click)="deleteLeague(league); slidingItem.closeOpened()">
-                  <ion-icon class="title" style="transform: translateY(-2px)" name="trash-outline"></ion-icon>
+                  <ion-icon class="title" name="trash-outline" style="transform: translateY(-2px)"></ion-icon>
                 </ion-item-option>
               </ion-item-options>
               <ion-item-options side="start" (ionSwipe)="editLeague(league); slidingItem.closeOpened()">
                 <ion-item-option expandable (click)="editLeague(league); slidingItem.closeOpened()">
-                  <ion-icon class="title" style="transform: translateY(-2px)" name="create-outline"></ion-icon>
+                  <ion-icon class="title" name="create-outline" style="transform: translateY(-2px)"></ion-icon>
                 </ion-item-option>
               </ion-item-options>
-              <ion-item button (click)="openLeague(league)" (longPressed)="editVisibility()" [delay]="1000" appLongPress>
+              <ion-item appLongPress button [delay]="1000" (click)="openLeague(league)" (longPressed)="editVisibility()">
                 <ng-container [ngTemplateOutlet]="leagueInfo" [ngTemplateOutletContext]="{ $implicit: league }"></ng-container>
               </ion-item>
             </ion-item-sliding>
@@ -108,7 +108,7 @@
   }
 </ion-content>
 
-<ion-modal [isOpen]="selectedLeague() !== null" (didPresent)="generateCharts(true)" (didDismiss)="closeLeague()">
+<ion-modal [isOpen]="selectedLeague() !== null" (didDismiss)="closeLeague()" (didPresent)="generateCharts(true)">
   <ng-template>
     @if (selectedLeague(); as league) {
       <ion-header [translucent]="true">
@@ -132,15 +132,15 @@
           <ion-toolbar class="seasons">
             <div class="season-chips">
               <ion-chip
-                [outline]="selectedSeason() !== allSeasons"
                 [class.selected]="selectedSeason() === allSeasons"
+                [outline]="selectedSeason() !== allSeasons"
                 (click)="selectSeason(allSeasons)">
                 <ion-label>All</ion-label>
               </ion-chip>
               @for (option of seasonOptions(); track option.range.season.id) {
                 <ion-chip
-                  [outline]="selectedSeason() !== option.range.season.id"
                   [class.selected]="selectedSeason() === option.range.season.id"
+                  [outline]="selectedSeason() !== option.range.season.id"
                   (click)="selectSeason(option.range.season.id)">
                   <ion-label>{{ option.range.season.name }}</ion-label>
                 </ion-chip>
@@ -157,7 +157,7 @@
           <ion-toolbar>
             <ion-segment [value]="selectedSegment" (ionChange)="onSegmentChanged($event)">
               @for (segment of segments; track segment) {
-                <ion-segment-button [value]="segment" [contentId]="segment + '-' + league">
+                <ion-segment-button [contentId]="segment + '-' + league" [value]="segment">
                   <ion-label class="segment-label">{{ segment }}</ion-label>
                 </ion-segment-button>
               }
@@ -184,20 +184,20 @@
                     </div>
                   }
                   <app-stat-display
-                    [statDefinitions]="statDefinitions"
-                    [title]="detailTitle()"
                     [currentStats]="detailStats()"
-                    [prevStats]="compareStats()">
+                    [prevStats]="compareStats()"
+                    [statDefinitions]="statDefinitions"
+                    [title]="detailTitle()">
                   </app-stat-display>
                   @for (highlight of detailHighlights(); track highlight.title) {
                     <app-stat-highlight-item
-                      [title]="highlight.title"
-                      [item]="highlight.item"
                       [allItems]="highlight.allItems"
-                      [sortMode]="highlight.sortMode"
-                      [totalGames]="detailStats().totalGames"
                       [emptyMessage]="highlight.emptyMessage"
-                      [roundImage]="highlight.roundImage">
+                      [item]="highlight.item"
+                      [roundImage]="highlight.roundImage"
+                      [sortMode]="highlight.sortMode"
+                      [title]="highlight.title"
+                      [totalGames]="detailStats().totalGames">
                     </app-stat-highlight-item>
                   }
                 }
@@ -210,7 +210,7 @@
 
             <ion-segment-content id="Spares-{{ league }}">
               <section class="tab">
-                <app-stat-spare [title]="'Spare Stats'" [prevStats]="compareStats()" [stats]="detailStats()" id="league-spareStats"> </app-stat-spare>
+                <app-stat-spare id="league-spareStats" [prevStats]="compareStats()" [stats]="detailStats()" [title]="'Spare Stats'"> </app-stat-spare>
                 <h2 class="sec-heading"><span>Spare Distribution</span><span class="divider-line"></span></h2>
                 <figure class="chart-card">
                   <canvas #pinChart class="average-score" style="width: 300px; height: 400px; max-height: 500px"></canvas>
@@ -221,20 +221,20 @@
             <ion-segment-content id="Pins-{{ league }}">
               <section class="tab">
                 <app-stat-display
-                  [title]="'Pin Stats'"
-                  [statDefinitions]="PIN_STAT_DEFINITIONS"
                   [currentStats]="detailStats()"
-                  [prevStats]="compareStats()">
+                  [prevStats]="compareStats()"
+                  [statDefinitions]="PIN_STAT_DEFINITIONS"
+                  [title]="'Pin Stats'">
                 </app-stat-display>
-                <app-stat-pin-leave [title]="'Strongest Spares'" [leaveStats]="detailLeaves().best"></app-stat-pin-leave>
-                <app-stat-pin-leave [title]="'Weakest Spares'" [leaveStats]="detailLeaves().worst"></app-stat-pin-leave>
-                <app-stat-pin-leave [title]="'Most Common Leaves'" [leaveStats]="detailLeaves().common" [allLeaves]="detailLeaves().all">
+                <app-stat-pin-leave [leaveStats]="detailLeaves().best" [title]="'Strongest Spares'"></app-stat-pin-leave>
+                <app-stat-pin-leave [leaveStats]="detailLeaves().worst" [title]="'Weakest Spares'"></app-stat-pin-leave>
+                <app-stat-pin-leave [allLeaves]="detailLeaves().all" [leaveStats]="detailLeaves().common" [title]="'Most Common Leaves'">
                 </app-stat-pin-leave>
               </section>
             </ion-segment-content>
 
             <ion-segment-content id="Games-{{ league }}">
-              <app-game-list [games]="detailGames()" [isLeaguePage]="true" [batchSize]="30"> </app-game-list>
+              <app-game-list [batchSize]="30" [games]="detailGames()" [isLeaguePage]="true"> </app-game-list>
             </ion-segment-content>
           </ion-segment-view>
         }
@@ -264,7 +264,7 @@
     </div>
     @if (leagueSummaries()[league]; as summary) {
       @if (summary.season) {
-        <div class="season-line">Season {{ summary.season }}{{ summary.games ? "" : " · No games yet" }}</div>
+        <div class="season-line">Season {{ summary.season }}{{ summary.seasonEnded ? " · Ended" : summary.games ? "" : " · No games yet" }}</div>
       }
       <div class="numbers">
         <div class="number">

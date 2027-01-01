@@ -1,7 +1,14 @@
 import { League } from 'src/app/core/models/league.model';
 import { makeGame } from 'src/testing/fixtures';
 
-import { calculateHandicaps, currentHandicap, handicapFromAverage, normalizeHandicap, withSavedHandicaps } from './handicap.utils';
+import {
+  calculateHandicaps,
+  currentHandicap,
+  handicapFromAverage,
+  isScratchWithHandicap,
+  normalizeHandicap,
+  withSavedHandicaps,
+} from './handicap.utils';
 
 const at = (iso: string) => new Date(`${iso}T20:00:00`).getTime();
 const day = (iso: string) => new Date(`${iso}T00:00:00`).getTime();
@@ -58,6 +65,24 @@ describe('handicap utils', () => {
       expect(handicaps.get('old')).toBe(45); // (220 − 170) × 0.9
       expect(handicaps.get('new')).toBe(15); // (200 − 185) × 1
       expect(handicaps.has('scratch')).toBe(false);
+    });
+
+    it('gives games after the end of the season none, and no current handicap either', () => {
+      const handicap = { basis: 220, percentage: 90, startingAverage: 170 };
+      const league: League = {
+        ...thursday,
+        handicap: undefined,
+        seasons: [{ id: 'a', name: '2024/25', start: day('2024-09-05'), end: day('2025-04-30'), handicap }],
+      };
+      const last = makeGame({ gameId: 'last', league: 'Thursday', date: at('2025-04-30') });
+      const summer = makeGame({ gameId: 'summer', league: 'Thursday', date: at('2025-07-01'), handicap: { value: 10, league: 'Thursday' } });
+
+      const handicaps = calculateHandicaps([last, summer], leagues(league));
+
+      expect(handicaps.get('last')).toBe(45);
+      expect(handicaps.has('summer')).toBe(false);
+      expect(isScratchWithHandicap(summer, league)).toBe(true);
+      expect(currentHandicap(league, [last, summer])).toBeUndefined();
     });
 
     it('leaves games of scratch events and practice alone', () => {

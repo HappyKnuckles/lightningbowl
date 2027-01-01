@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { Game } from 'src/app/core/models/game.model';
 import { League } from 'src/app/core/models/league.model';
+import { LeagueDialogService } from 'src/app/core/services/league-dialog/league-dialog.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { AppFacade } from 'src/app/core/stores/app.facade';
 import { GamesStore } from 'src/app/core/stores/games.store';
@@ -19,6 +20,7 @@ describe('LeagueFormComponent', () => {
   const games = signal<Game[]>([]);
   const leagueList = signal<League[]>([]);
   const leaguesStore = {
+    leagueList,
     leagues: computed(() => leagueList().map((league) => league.name)),
     addLeague: vi.fn(),
   };
@@ -27,6 +29,7 @@ describe('LeagueFormComponent', () => {
   const toast = { showToast: vi.fn() };
   const alert = { present: vi.fn(), onDidDismiss: vi.fn() };
   const alertCtrl = { create: vi.fn() };
+  const leagueDialog = { deleteLeague: vi.fn(), mergeLeague: vi.fn(), mergeTargets: vi.fn() };
 
   let fixture: ComponentFixture<LeagueFormComponent>;
   let component: LeagueFormComponent;
@@ -50,6 +53,7 @@ describe('LeagueFormComponent', () => {
     modalCtrl.dismiss.mockResolvedValue(true);
     alertCtrl.create.mockResolvedValue(alert);
     alert.onDidDismiss.mockResolvedValue({ role: 'destructive' });
+    leagueDialog.mergeTargets.mockReturnValue(['Sunday']);
     TestBed.configureTestingModule({
       imports: [LeagueFormComponent],
       providers: [
@@ -59,6 +63,7 @@ describe('LeagueFormComponent', () => {
         { provide: ModalController, useValue: modalCtrl },
         { provide: AlertController, useValue: alertCtrl },
         { provide: ToastService, useValue: toast },
+        { provide: LeagueDialogService, useValue: leagueDialog },
       ],
     });
   });
@@ -197,6 +202,48 @@ describe('LeagueFormComponent', () => {
     });
   });
 
+  describe('merging and deleting', () => {
+    const thursday: League = { name: 'Thursday', type: 'league', seasons: [], createdAt: 1 };
+    const mergeButton = () => (fixture.nativeElement as HTMLElement).querySelector('.merge');
+
+    it('closes with the merged league, and waits for changes to be saved first', async () => {
+      const merged: League = { name: 'Sunday', type: 'league', seasons: [], createdAt: 0 };
+      leagueDialog.mergeLeague.mockResolvedValue(merged);
+      create(thursday);
+      expect(mergeButton()).not.toBeNull();
+
+      component.setNote(input('Lanes 1-8'));
+      await component.merge();
+      expect(leagueDialog.mergeLeague).not.toHaveBeenCalled();
+
+      component.setNote(input(''));
+      await component.merge();
+      expect(leagueDialog.mergeLeague).toHaveBeenCalledWith(thursday);
+      expect(modalCtrl.dismiss).toHaveBeenCalledWith(merged, 'confirm');
+    });
+
+    it("doesn't offer merging for tournaments, new events or without another league", () => {
+      create({ ...thursday, type: 'tournament' });
+      expect(mergeButton()).toBeNull();
+      create();
+      expect(mergeButton()).toBeNull();
+      leagueDialog.mergeTargets.mockReturnValue([]);
+      create(thursday);
+      expect(mergeButton()).toBeNull();
+    });
+
+    it('closes once the league is deleted, with the one its games are in now', async () => {
+      create(thursday);
+      leagueDialog.deleteLeague.mockResolvedValueOnce(null);
+      await component.delete();
+      expect(modalCtrl.dismiss).not.toHaveBeenCalled();
+
+      leagueDialog.deleteLeague.mockResolvedValueOnce({ name: 'Sunday' });
+      await component.delete();
+      expect(modalCtrl.dismiss).toHaveBeenCalledWith({ name: 'Sunday' }, 'delete');
+    });
+  });
+
   it('marks a league carried over from the old design as set up once it is saved', async () => {
     const league: League = { name: 'Monday', type: 'league', seasons: [], createdAt: 7, needsReview: true };
     leagueList.set([league]);
@@ -233,6 +280,38 @@ describe('LeagueFormComponent', () => {
     await component.save();
 
     expect(appFacade.updateLeague.mock.calls[0][0].seasons).toEqual([{ id: 's', name: 'Fall', start: day('2026-09-10') }]);
+  });
+
+  it('saves the end of a season once it fits, and counts the games after it', async () => {
+    const league: League = {
+      name: 'Thursday',
+      type: 'league',
+      seasons: [
+        { id: 'a', name: '2024/25', start: day('2024-09-05') },
+        { id: 'b', name: '2025/26', start: day('2025-09-04') },
+      ],
+      createdAt: 1,
+    };
+    leagueList.set([league]);
+    games.set([
+      makeGame({ gameId: 'last', league: 'Thursday', date: day('2025-04-30') + 72000000 }),
+      makeGame({ gameId: 'summer', league: 'Thursday', date: day('2025-07-01') }),
+    ]);
+    create(league);
+    expect(component.gamesWithoutSeason()).toBe(0);
+
+    component.setSeason('a', 'end', input('2025-09-04'));
+    expect(component.error()).toBe('"2024/25" must end before "2025/26" starts.');
+    component.setSeason('a', 'end', input('2024-09-04'));
+    expect(component.error()).toBe('"2024/25" can\'t end before it starts.');
+    component.setSeason('a', 'end', input('2025-04-30'));
+    expect(component.error()).toBeNull();
+    expect(component.seasonGameCounts()['a']).toBe(1);
+    expect(component.gamesWithoutSeason()).toBe(1);
+
+    await component.save();
+    const saved: League = appFacade.updateLeague.mock.calls[0][0];
+    expect(saved.seasons.map((season) => season.end)).toEqual([day('2025-04-30'), undefined]);
   });
 
   it('saves handicap, sanctioned, finished and note', async () => {

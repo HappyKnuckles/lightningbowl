@@ -51,7 +51,8 @@ export class GameDataTransformerService {
         isSeries: seriesConfig?.isSeries ?? game.isSeries,
         seriesId: seriesConfig?.seriesId ?? game.seriesId,
         note: game.note,
-        isPractice: game.isPractice,
+        // as when a game is edited; the league can be taken away while the game is entered, by deleting it
+        isPractice: !game.league,
         isPinMode: game.isPinMode ?? false,
         league: game.league,
         isClean,

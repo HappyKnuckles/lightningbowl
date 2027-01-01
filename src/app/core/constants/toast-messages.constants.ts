@@ -26,6 +26,8 @@ export const TOAST_MESSAGES = {
   leagueDeleteError: 'Error deleting league.',
   leagueEditSuccess: 'League edited successfully.',
   leagueEditError: 'Error editing league.',
+  leagueMergeSuccess: 'Leagues merged successfully.',
+  leagueMergeError: 'Error merging leagues.',
   leaguesKeptAsTheyAre: 'Leagues kept as they are. You can still edit them anytime.',
   patternLoadError: 'Error loading patterns.',
   patternAddError: 'Error adding pattern.',

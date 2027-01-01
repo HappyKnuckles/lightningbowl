@@ -2,7 +2,7 @@ import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, ElementRef, Signal, signal, ViewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AlertController, RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
+import { RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -59,13 +59,14 @@ import { ChartGenerationService } from 'src/app/core/services/chart/chart-genera
 import { GameStatsService } from 'src/app/core/services/game-stats/game-stats.service';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-league/hidden-league.service';
+import { LeagueDialogService } from 'src/app/core/services/league-dialog/league-dialog.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { CurrentHandicap, currentHandicap } from 'src/app/core/utils/league-utils/handicap.utils';
-import { currentSeason, isInRange, seasonRanges } from 'src/app/core/utils/league-utils/league.utils';
+import { currentSeason, isInRange, latestSeason, seasonRanges } from 'src/app/core/utils/league-utils/league.utils';
 import { sortGameHistoryByDate, sortGamesByLeagues } from 'src/app/core/utils/sort-utils/sort.utils';
 import { buildHighlights } from 'src/app/core/utils/stat-utils/stat.utils';
 import { GameListComponent } from 'src/app/shared/components/game-list/game-list.component';
@@ -93,8 +94,9 @@ interface LeagueSummary {
   /** Carried over from before leagues had a type, seasons and handicap; not set up since. */
   needsReview: boolean;
   note?: string;
-  /** The running season, when the league has seasons; the numbers are that season's, otherwise all games'. */
+  /** The running season or the last one that ended, when the league has seasons; the numbers are that season's, otherwise all games'. */
   season?: string;
+  seasonEnded: boolean;
   games: number;
   /** Undefined without games. */
   average?: number;
@@ -161,17 +163,10 @@ export class LeaguePage {
   @ViewChild('modalContent') content!: IonContent;
   @ViewChild('scoreChart', { static: false }) scoreChart?: ElementRef;
   @ViewChild('pinChart', { static: false }) pinChart?: ElementRef;
-  imagesUrl = environment.imagesUrl;
-  selectedSegment = 'Overall';
-  segments: string[] = ['Overall', 'Spares', 'Pins', 'Games'];
-  readonly practice = PRACTICE;
-  readonly allSeasons = ALL_SEASONS;
-
   gamesByLeague: Signal<Record<string, Game[]>> = computed(() => {
     const games = this.gamesStore.games();
     return sortGamesByLeagues(games, true);
   });
-
   /** Leagues with games (most played first), then saved leagues without games yet; finished ones last. */
   leagueKeys: Signal<string[]> = computed(() => {
     const withGames = Object.keys(this.gamesByLeague());
@@ -180,7 +175,6 @@ export class LeaguePage {
     const isFinished = (name: string) => !!this.leaguesStore.getLeague(name)?.finished;
     return [...all.filter((name) => !isFinished(name)), ...all.filter(isFinished)];
   });
-
   /** Which events the list shows; practice only shows with all of them. */
   readonly view = signal<LeagueView>(readStoredView());
   readonly viewTitle = computed(() => VIEW_TITLES[this.view()]);
@@ -199,7 +193,7 @@ export class LeaguePage {
     const summaries: Record<string, LeagueSummary> = {};
     for (const name of this.leagueKeys()) {
       const league = this.leaguesStore.getLeague(name);
-      const season = currentSeason(league);
+      const season = latestSeason(league);
       const range = seasonRanges(league).find((candidate) => candidate.season.id === season?.id) ?? {};
       const leagueGames = this.gamesByLeague()[name] ?? [];
       const scores = leagueGames.filter((game) => isInRange(game.date, range)).map((game) => game.totalScore);
@@ -210,6 +204,7 @@ export class LeaguePage {
         needsReview: !!league?.needsReview,
         note: league?.note,
         season: season?.name,
+        seasonEnded: !!season && !currentSeason(league),
         games: scores.length,
         ...(scores.length > 0 && { average: scores.reduce((sum, score) => sum + score, 0) / scores.length, high: Math.max(...scores) }),
         handicap: league?.finished ? undefined : currentHandicap(league, leagueGames),
@@ -225,10 +220,12 @@ export class LeaguePage {
 
   selectedLeague = signal<string | null>(null);
   readonly detailLeague = computed<League | undefined>(() => this.leaguesStore.getLeague(this.selectedLeague() ?? undefined));
+
   readonly detailAllGames = computed(() => {
     const league = this.selectedLeague();
     return league ? (this.gamesByLeague()[league] ?? []) : [];
   });
+
   /** Seasons of the opened league, newest first, with their games. */
   readonly seasonOptions = computed(() => {
     const games = this.detailAllGames();
@@ -236,8 +233,10 @@ export class LeaguePage {
       .map((range) => ({ range, games: games.filter((game) => isInRange(game.date, range)) }))
       .reverse();
   });
+
   /** Season id, or 'all'. */
   selectedSeason = signal<string>(ALL_SEASONS);
+
   readonly #selectedRange = computed<SeasonRange | undefined>(
     () => this.seasonOptions().find((option) => option.range.season.id === this.selectedSeason())?.range,
   );
@@ -293,26 +292,27 @@ export class LeaguePage {
       worst: this.statService.calculateWorstSpares(all),
     };
   });
-
-  statDefinitions = LEAGUE_STAT_DEFINITIONS;
-  PIN_STAT_DEFINITIONS = PIN_STAT_DEFINITIONS;
-
-  private scoreChartInstance?: Chart;
-  private pinChartInstance?: Chart;
-
-  isVisibilityEdit = signal(false);
-  isRefreshing = signal(false);
-
   /** Whether every event of the current view is hidden. */
   readonly noLeaguesShown = computed(() => {
     const selection = this.hiddenLeagueSelectionService.selectionState();
     return !this.shownLeagueKeys().some((name) => selection[name]);
   });
-
+  isVisibilityEdit = signal(false);
+  isRefreshing = signal(false);
+  imagesUrl = environment.imagesUrl;
+  selectedSegment = 'Overall';
+  segments: string[] = ['Overall', 'Spares', 'Pins', 'Games'];
+  readonly practice = PRACTICE;
+  readonly allSeasons = ALL_SEASONS;
+  statDefinitions = LEAGUE_STAT_DEFINITIONS;
+  PIN_STAT_DEFINITIONS = PIN_STAT_DEFINITIONS;
   readonly leagueSelectionState = this.hiddenLeagueSelectionService.selectionState;
 
-  private previousLeagueSelectionState: Record<string, boolean> = {};
   chartViewMode: 'week' | 'game' | 'session' | 'monthly' | 'yearly' = 'session';
+
+  private scoreChartInstance?: Chart;
+  private pinChartInstance?: Chart;
+  private previousLeagueSelectionState: Record<string, boolean> = {};
 
   constructor(
     public gamesStore: GamesStore,
@@ -321,12 +321,12 @@ export class LeaguePage {
     private hapticService: HapticService,
     private statService: GameStatsService,
     public loadingService: LoadingService,
-    private alertController: AlertController,
     private modalController: ModalController,
     private actionSheetController: ActionSheetController,
     private toastService: ToastService,
     private chartService: ChartGenerationService,
     private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
+    private leagueDialogService: LeagueDialogService,
   ) {
     addIcons({
       addOutline,
@@ -347,10 +347,10 @@ export class LeaguePage {
     });
   }
 
-  /** Opens a league on its running season, or on all games when that season has none yet. */
+  /** Opens a league on its running season (or the last one that ended), or on all games when that season has none yet. */
   openLeague(name: string): void {
     const league = this.leaguesStore.getLeague(name);
-    const season = currentSeason(league);
+    const season = latestSeason(league);
     const games = this.gamesByLeague()[name] ?? [];
     const range = seasonRanges(league).find((candidate) => candidate.season.id === season?.id);
     const hasGames = range && games.some((game) => isInRange(game.date, range));
@@ -517,30 +517,7 @@ export class LeaguePage {
 
   async deleteLeague(league: string): Promise<void> {
     this.hapticService.vibrate(ImpactStyle.Heavy);
-    const alert = await this.alertController.create({
-      header: 'Confirm Deletion',
-      message: 'Are you sure you want to delete this league?',
-      buttons: [
-        {
-          text: 'Cancel',
-          role: 'cancel',
-        },
-        {
-          text: 'Delete',
-          handler: async () => {
-            try {
-              await this.leaguesStore.deleteLeague(league);
-              this.toastService.showToast(TOAST_MESSAGES.leagueDeleteSuccess, 'remove-outline');
-            } catch (error) {
-              this.toastService.showToast(TOAST_MESSAGES.leagueDeleteError, 'bug', true);
-              console.error('Error deleting league:', error);
-            }
-          },
-        },
-      ],
-    });
-
-    await alert.present();
+    await this.leagueDialogService.deleteLeague(league);
   }
 
   private async openLeagueForm(league?: League, newSeason = false): Promise<string | undefined> {

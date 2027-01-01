@@ -37,3 +37,23 @@ export function createPartialPatternTypeaheadConfig(
     },
   };
 }
+
+/** A pattern category as an item of the generic typeahead. */
+export interface PatternCategoryItem {
+  name: string;
+}
+
+/** Category picker of the pattern filter: searches the categories locally, any number can be chosen. */
+export function createPatternCategoryTypeaheadConfig(): TypeaheadConfig<PatternCategoryItem> {
+  return {
+    title: 'Select Categories',
+    searchPlaceholder: 'Search for categories',
+    loadingText: 'Loading more categories...',
+    noDataText: 'No categories found!',
+    displayFields: [{ key: 'name', isPrimary: true }],
+    searchKeys: [{ name: 'name', weight: 1 }],
+    identifierKey: 'name',
+    valueKey: 'name',
+    searchMode: 'local',
+  };
+}

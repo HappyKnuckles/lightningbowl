@@ -43,6 +43,7 @@ import {
   heart,
   heartOutline,
   openOutline,
+  shareOutline,
 } from 'ionicons/icons';
 import { debounceTime, Subject } from 'rxjs';
 import { BALL_FILTER_CONFIGS } from 'src/app/core/configs/filter/ball-filter.config';
@@ -60,11 +61,13 @@ import { FavoritesService } from 'src/app/core/services/favorites/favorites.serv
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { NetworkService } from 'src/app/core/services/network/network.service';
+import { ShareService } from 'src/app/core/services/share/share.service';
 import { BallSortService } from 'src/app/core/services/sort/ball-sort.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { buildBallQueryParams } from 'src/app/core/utils/ball-utils/ball-query.utils';
 import { buildSearchSuggestions } from 'src/app/core/utils/search-utils/suggestion.utils';
+import { buildBallShareMessage } from 'src/app/core/utils/share-utils/share-message.utils';
 import { GenericFilterComponent } from 'src/app/shared/components/generic-filter/generic-filter.component';
 import { BallListComponent } from 'src/app/shared/components/ball-list/ball-list.component';
 import { GenericFilterActiveComponent } from 'src/app/shared/components/generic-filter-active/generic-filter-active.component';
@@ -162,6 +165,8 @@ export class BallsPage implements OnInit {
   private firstPageLoading = false;
   /** The sort that was active when the search started, restored when it's cleared. */
   private sortBeforeSearch: BallSortOption | null = null;
+  /** The filters of the last query; new ones (from the filter modal) show the skeleton while the list reloads. */
+  private lastFilters: object | null = null;
 
   // Offline: client-side search/filter/sort over your known balls.
   private readonly offlineDisplayCount = signal(100);
@@ -234,8 +239,21 @@ export class BallsPage implements OnInit {
     private networkService: NetworkService,
     public favoritesService: FavoritesService,
     private analyticsService: AnalyticsService,
+    private shareService: ShareService,
   ) {
-    addIcons({ filterOutline, closeCircle, globeOutline, openOutline, addOutline, camera, heart, heartOutline, chevronDownOutline, chevronForward });
+    addIcons({
+      filterOutline,
+      closeCircle,
+      globeOutline,
+      openOutline,
+      addOutline,
+      camera,
+      heart,
+      heartOutline,
+      chevronDownOutline,
+      chevronForward,
+      shareOutline,
+    });
     this.searchSubject.subscribe((query) => {
       this.setSearchTerm(query);
       if (this.content) {
@@ -251,7 +269,7 @@ export class BallsPage implements OnInit {
     });
     toObservable(this.query)
       .pipe(debounceTime(150), takeUntilDestroyed())
-      .subscribe(({ online }) => this.onQueryChange(online));
+      .subscribe(({ online, filters }) => this.onQueryChange(online, filters));
   }
 
   ngOnInit(): void {
@@ -315,13 +333,17 @@ export class BallsPage implements OnInit {
   }
 
   /** A new search, filter or sort (debounced): reload the list. Filters change only once the filter modal confirms. */
-  onQueryChange(online: boolean): void {
+  onQueryChange(online: boolean, filters: object): void {
+    const filtersChanged = filters !== this.lastFilters;
+    this.lastFilters = filters;
     this.offlineDisplayCount.set(100);
     if (!online) {
       this.isPageLoading.set(false);
-    } else {
-      void this.loadFirstPage();
+      return;
     }
+    // New filters replace the whole list, so it shows the skeleton; a search or sort keeps the list until the new one arrives.
+    if (filtersChanged) this.isPageLoading.set(true);
+    void this.loadFirstPage();
   }
 
   /** Loads page 0 for the current query, replacing the list. */
@@ -465,6 +487,18 @@ export class BallsPage implements OnInit {
       sort_field: sortOption.field,
       sort_direction: sortOption.direction,
       sort_label: sortOption.label,
+    });
+  }
+
+  /** Shares the ball's card as a picture, with its specs as text. */
+  shareBall(event: Event, ball: Ball): void {
+    event.stopPropagation();
+    const card = (event.target as HTMLElement).closest('ion-card');
+    void this.shareService.share({
+      element: card instanceof HTMLElement ? card : undefined,
+      fileName: `ball_${ball.ball_id}`,
+      title: ball.ball_name,
+      text: buildBallShareMessage(ball),
     });
   }
 

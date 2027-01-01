@@ -1,4 +1,4 @@
-import { BallFilter, Market, CoreType, GameFilter, TimeRange } from "../models/filter.model";
+import { BallFilter, Market, CoreType, GameFilter, PatternFilter, TimeRange } from "../models/filter.model";
 
 export const BOWWWL_URL = 'https://bowwwl.com';
 export const PINS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -47,6 +47,23 @@ export const DEFAULT_BALL_FILTERS: BallFilter = {
   minDiff: 0,
   maxDiff: 0.1,
   inArsenal: false,
+};
+
+/** Ranges start wide open; only ends changed from these are sent or applied. */
+export const DEFAULT_PATTERN_FILTERS: Readonly<PatternFilter> = {
+  categories: [],
+  minDistance: 0,
+  maxDistance: 60,
+  minVolume: 0,
+  maxVolume: 50,
+  minForward: 0,
+  maxForward: 50,
+  minReverse: 0,
+  maxReverse: 50,
+  minRatio: 0,
+  maxRatio: 30,
+  minPump: 0,
+  maxPump: 100,
 };
 
 export const FIFTY_YEARS_MS = 50 * 365.25 * 24 * 60 * 60 * 1000;

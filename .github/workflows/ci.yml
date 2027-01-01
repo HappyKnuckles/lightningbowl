@@ -40,6 +40,14 @@ jobs:
       command: npm run generate:ball-api -- --check
       timeout-minutes: 10
 
+  pattern-api-types:
+    uses: HappyKnuckles/github-workflows/.github/workflows/node-run.yml@v1
+    with:
+      npm-version: "11"
+      # Pattern API types match the deployed pattern API's spec.
+      command: npm run generate:pattern-api -- --check
+      timeout-minutes: 10
+
   coverage:
     permissions:
       contents: read

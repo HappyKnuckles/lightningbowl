@@ -106,7 +106,12 @@ export class BallFilterService implements FilterSource<BallFilter> {
   }
 
   loadInitialFilters(): BallFilter {
-    const storedFilter = localStorage.getItem('ball-filter');
-    return storedFilter ? JSON.parse(storedFilter) : { ...DEFAULT_BALL_FILTERS };
+    try {
+      const stored = localStorage.getItem('ball-filter');
+      // merged over the defaults, so a filter added later starts at its default
+      return stored ? { ...DEFAULT_BALL_FILTERS, ...JSON.parse(stored) } : { ...DEFAULT_BALL_FILTERS };
+    } catch {
+      return { ...DEFAULT_BALL_FILTERS };
+    }
   }
 }

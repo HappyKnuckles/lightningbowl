@@ -33,6 +33,12 @@ export type BallFilter = {
   inArsenal: boolean;
 };
 
+/** The ranges of PatternFilter, each kept as `min<Name>` and `max<Name>`. */
+export type PatternRangeName = 'Distance' | 'Volume' | 'Forward' | 'Reverse' | 'Ratio' | 'Pump';
+
+/** Pattern list filter; ranges are inclusive and only applied once changed from their defaults. */
+export type PatternFilter = { categories: string[] } & Record<`${'min' | 'max'}${PatternRangeName}`, number>;
+
 export enum TimeRange {
   TODAY = 0,
   WEEK = 1,
@@ -55,7 +61,7 @@ export enum CoreType {
   SYMMETRIC = 'Symmetric',
 }
 
-export type AppFilter = GameFilter | BallFilter;
+export type AppFilter = GameFilter | BallFilter | PatternFilter;
 
 export type FilterValue = string | number | boolean | string[] | null | undefined;
 

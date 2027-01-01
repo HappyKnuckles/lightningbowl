@@ -44,7 +44,7 @@ import {
   resolveBallTracking,
   setThrowBall,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
-import { cloneFrames, createEmptyGame, frameMarks, recordThrow, removeThrow, toCompletedFramesGame } from 'src/app/core/utils/game-utils/frame.utils';
+import { cloneFrames, createEmptyGame, recordThrow, removeThrow, toCompletedFramesGame } from 'src/app/core/utils/game-utils/frame.utils';
 import {
   canRecordSpare,
   canRecordStrike,
@@ -53,7 +53,7 @@ import {
   isValidFrameScore,
 } from 'src/app/core/utils/game-utils/game-validation.utils';
 import { applyPinModeUndo, getAvailablePins, isCellAccessible, processPinThrow } from 'src/app/core/utils/game-utils/pin.utils';
-import { parseInputValue } from 'src/app/core/utils/game-utils/score-input.utils';
+import { formatThrowDisplay, parseInputValue } from 'src/app/core/utils/game-utils/score-input.utils';
 import { UtilsService } from 'src/app/core/utils/utils.service';
 import { GameScoreToolbarComponent } from 'src/app/shared/components/game-score-toolbar/game-score-toolbar.component';
 import { GameComponent } from 'src/app/shared/components/game/game.component';
@@ -183,7 +183,7 @@ export class AddGamePage implements OnInit {
     this.segments().map((segment, index) => ({
       segment,
       game: this.games()[index],
-      marks: frameMarks(this.games()[index].frames),
+      marks: this.getMarks(index),
       pinsLeftStanding: this.getPinsLeftStanding(index),
       currentFrameIndex: this.getCurrentFrameIndex(index),
       currentThrowIndex: this.getCurrentThrowIndex(index),
@@ -393,6 +393,15 @@ export class AddGamePage implements OnInit {
     const game = this.games()[gameIndex];
     if (!game || !this.isPinInputMode()) return false;
     return resolveBallTracking(game, this.settingsStore.ballTracking()) === 'throw';
+  }
+
+  /** The game's throws as the score grid shows them, one group per bowled frame. */
+  getMarks(gameIndex: number): string {
+    const { frames } = this.games()[gameIndex];
+    return frames
+      .map((frame, frameIndex) => frame.throws.map((_, throwIndex) => formatThrowDisplay(frame, throwIndex, frameIndex === 9)).join(''))
+      .filter(Boolean)
+      .join(' ');
   }
 
   /** Games a game's ball carry-over continues from, oldest first: the last saved game, then the earlier games of this series. */

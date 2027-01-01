@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { GamesStore } from 'src/app/core/stores/games.store';
+import { numberArraysToFrames } from 'src/app/core/utils/game-utils/frame.utils';
 import { makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
 
 import { AddGamePage } from './add-game.page';
@@ -216,6 +217,13 @@ describe('AddGamePage', () => {
       component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3, 4, 5, 6, 7] }, 1);
 
       expect(component.gameVms().map((vm) => vm.marks)).toEqual(['', '7', '']);
+    });
+
+    it('write strikes, spares and misses like the score grid, and list every ball of the tenth frame', () => {
+      const frames = numberArraysToFrames([[10], [8, 2], [9, 0], [10], [9, 1], [6, 1], [10], [10], [10], [0, 10, 10]]);
+      component.games.update((games) => games.map((game, i) => (i === 0 ? { ...game, frames } : game)));
+
+      expect(component.gameVms()[0].marks).toBe('X 8/ 9– X 9/ 61 X X X –/X');
     });
   });
 

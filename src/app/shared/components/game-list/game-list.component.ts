@@ -1,5 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, OnInit, computed, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ImpactStyle } from '@capacitor/haptics';
@@ -53,7 +53,7 @@ import {
 } from 'src/app/core/utils/game-utils/game-ball.utils';
 import { Pattern } from 'src/app/core/models/pattern.model';
 import { GameEditService } from 'src/app/core/services/game-edit/game-edit.service';
-import { GameShareService } from 'src/app/core/services/game-share/game-share.service';
+import { ShareService } from 'src/app/core/services/share/share.service';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
@@ -78,6 +78,7 @@ import { LeagueSelectorComponent } from '../league-selector/league-selector.comp
 import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
+import { buildGameShareMessage } from 'src/app/core/utils/share-utils/share-message.utils';
 
 interface MonthRow {
   kind: 'month';
@@ -193,7 +194,8 @@ export class GameListComponent implements OnInit {
   private utilsService = inject(UtilsService);
   private router = inject(Router);
   private modalCtrl = inject(ModalController);
-  private shareService = inject(GameShareService);
+  private shareService = inject(ShareService);
+  private locale = inject(LOCALE_ID);
   private typeaheadConfigService = inject(TypeaheadConfigService);
 
   // Computed
@@ -500,7 +502,12 @@ export class GameListComponent implements OnInit {
     if (!this.isAccordionOpen(game.gameId)) this.openAccordion(game.gameId);
 
     try {
-      await this.shareService.shareGame(game, scoreTemplate);
+      await this.shareService.share({
+        element: scoreTemplate,
+        fileName: `score_${game.gameId}`,
+        title: 'Game Score',
+        text: buildGameShareMessage(game, this.locale),
+      });
     } finally {
       this.accordionGroup().value = previousValue;
       this.delayedClose().clear(game.gameId);

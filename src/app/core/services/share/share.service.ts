@@ -1,12 +1,9 @@
-import { inject, Injectable, LOCALE_ID } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { toCanvas, toPng } from 'html-to-image';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
-import { Ball } from 'src/app/core/models/ball.model';
-import { Game } from 'src/app/core/models/game.model';
 import { drawImagesOnto } from 'src/app/core/utils/share-utils/share-image.utils';
-import { buildBallShareMessage, buildGameShareMessage } from 'src/app/core/utils/share-utils/share-message.utils';
 
 import { LoadingService } from '../loader/loading.service';
 import { ToastService } from '../toast/toast.service';
@@ -35,31 +32,10 @@ const isWebKit = (): boolean => /AppleWebKit/i.test(navigator.userAgent) && !/Ch
 /** Shares any part of the app: a screenshot of an element plus a text, through the system share sheet. */
 @Injectable({ providedIn: 'root' })
 export class ShareService {
-  private locale = inject(LOCALE_ID);
-
   constructor(
     private loadingService: LoadingService,
     private toastService: ToastService,
   ) {}
-
-  shareGame(game: Game, scoreTemplate: HTMLElement): Promise<void> {
-    return this.share({
-      element: scoreTemplate,
-      fileName: `score_${game.gameId}`,
-      title: 'Game Score',
-      text: buildGameShareMessage(game, this.locale),
-    });
-  }
-
-  /** `owned`: the ball is from the arsenal, so its weight and layout are shared too. */
-  shareBall(ball: Ball, element?: HTMLElement, owned = false): Promise<void> {
-    return this.share({
-      element,
-      fileName: `ball_${ball.ball_id}`,
-      title: ball.ball_name,
-      text: buildBallShareMessage(ball, owned),
-    });
-  }
 
   async share({ element, fileName, title, text }: ShareContent): Promise<void> {
     try {

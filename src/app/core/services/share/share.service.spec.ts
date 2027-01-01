@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
-import { makeBall } from 'src/testing/fixtures';
 import { createSpyObj, SpyObj } from 'src/testing/spy-obj';
 import { vi } from 'vitest';
 
 import { LoadingService } from '../loader/loading.service';
 import { ToastService } from '../toast/toast.service';
-import { ShareService } from './share.service';
+import { ShareContent, ShareService } from './share.service';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const CONTENT: ShareContent = { fileName: 'ball_42', title: 'Phaze II', text: 'Check out the Phaze II' };
 
 describe('ShareService', () => {
   let service: ShareService;
@@ -51,28 +51,28 @@ describe('ShareService', () => {
 
   it('shares a screenshot of the element with the text', async () => {
     const element = document.createElement('div');
-    await service.shareBall(makeBall({ ball_id: '42', ball_name: 'Phaze II' }), element);
+    await service.share({ ...CONTENT, element });
 
     expect(renderImage).toHaveBeenCalledWith(element);
     const data = navigatorShare.mock.calls[0][0] as ShareData;
     expect(data.title).toBe('Phaze II');
-    expect(data.text).toContain('Phaze II');
+    expect(data.text).toBe(CONTENT.text);
     expect(data.files?.[0].name).toBe('ball_42.png');
     expect(toastService.showToast).not.toHaveBeenCalled();
   });
 
   it('shares the text alone when the screenshot fails', async () => {
     renderImage.mockResolvedValue(undefined);
-    await service.shareBall(makeBall(), document.createElement('div'));
+    await service.share({ ...CONTENT, element: document.createElement('div') });
 
     const data = navigatorShare.mock.calls[0][0] as ShareData;
     expect(data.files).toBeUndefined();
-    expect(data.text).toContain('Test Ball');
+    expect(data.text).toBe(CONTENT.text);
   });
 
   it('stays quiet when the share sheet is closed', async () => {
     navigatorShare.mockRejectedValue(new DOMException('Share canceled', 'AbortError'));
-    await service.shareBall(makeBall());
+    await service.share(CONTENT);
 
     expect(toastService.showToast).not.toHaveBeenCalled();
   });
@@ -80,7 +80,7 @@ describe('ShareService', () => {
   it('reports other errors', async () => {
     navigatorShare.mockRejectedValue(new Error('boom'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await service.shareBall(makeBall());
+    await service.share(CONTENT);
 
     expect(toastService.showToast).toHaveBeenCalledWith(TOAST_MESSAGES.shareError, 'bug', true);
   });
@@ -90,9 +90,9 @@ describe('ShareService', () => {
     // Capacitor's plugin proxy can't be spied on, so stub the native path itself
     const nativeShare = vi.fn().mockResolvedValue(undefined);
     (service as unknown as { shareViaCapacitor: unknown }).shareViaCapacitor = nativeShare;
-    await service.shareBall(makeBall({ ball_id: '42', ball_name: 'Phaze II' }), document.createElement('div'));
+    await service.share({ ...CONTENT, element: document.createElement('div') });
 
-    expect(nativeShare).toHaveBeenCalledWith('Phaze II', expect.stringContaining('Phaze II'), PNG, 'ball_42');
+    expect(nativeShare).toHaveBeenCalledWith('Phaze II', CONTENT.text, PNG, 'ball_42');
     expect(toastService.showToast).toHaveBeenCalledWith(TOAST_MESSAGES.shareSuccess, 'share-social-outline');
   });
 });

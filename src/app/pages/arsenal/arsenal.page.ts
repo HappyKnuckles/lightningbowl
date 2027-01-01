@@ -86,6 +86,7 @@ import { TypeaheadConfigService } from 'src/app/core/services/typeahead-config/t
 import { ShareService } from 'src/app/core/services/share/share.service';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
+import { buildBallShareMessage } from 'src/app/core/utils/share-utils/share-message.utils';
 
 @Component({
   selector: 'app-arsenal',
@@ -248,7 +249,12 @@ export class ArsenalPage implements OnInit {
   /** Shares the ball's row (picture, weight, layout chips) as a picture, with its specs, weight and layout as text. */
   shareBall(event: Event, ball: Ball): void {
     const item = (event.target as HTMLElement).closest('ion-item-sliding')?.querySelector('ion-item');
-    void this.shareService.shareBall(ball, item instanceof HTMLElement ? item : undefined, true);
+    void this.shareService.share({
+      element: item instanceof HTMLElement ? item : undefined,
+      fileName: `ball_${ball.ball_id}`,
+      title: ball.ball_name,
+      text: buildBallShareMessage(ball, true),
+    });
   }
 
   private generateBallDistributionChart(): void {

@@ -67,6 +67,7 @@ import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { buildBallQueryParams } from 'src/app/core/utils/ball-utils/ball-query.utils';
 import { buildSearchSuggestions } from 'src/app/core/utils/search-utils/suggestion.utils';
+import { buildBallShareMessage } from 'src/app/core/utils/share-utils/share-message.utils';
 import { GenericFilterComponent } from 'src/app/shared/components/generic-filter/generic-filter.component';
 import { BallListComponent } from 'src/app/shared/components/ball-list/ball-list.component';
 import { GenericFilterActiveComponent } from 'src/app/shared/components/generic-filter-active/generic-filter-active.component';
@@ -487,7 +488,12 @@ export class BallsPage implements OnInit {
   shareBall(event: Event, ball: Ball): void {
     event.stopPropagation();
     const card = (event.target as HTMLElement).closest('ion-card');
-    void this.shareService.shareBall(ball, card instanceof HTMLElement ? card : undefined);
+    void this.shareService.share({
+      element: card instanceof HTMLElement ? card : undefined,
+      fileName: `ball_${ball.ball_id}`,
+      title: ball.ball_name,
+      text: buildBallShareMessage(ball),
+    });
   }
 
   toggleFavorite(event: Event, ball: Ball): void {

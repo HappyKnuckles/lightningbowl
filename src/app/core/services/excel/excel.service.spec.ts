@@ -389,7 +389,24 @@ describe('ExcelService', () => {
 
       await service.importExcelFile(file);
 
-      expect(mockLeaguesStore.saveLeague.mock.calls[0][0].seasons[0].start).toBe(day('2026-09-03'));
+      const [season] = mockLeaguesStore.saveLeague.mock.calls[0][0].seasons;
+      expect(season.start).toBe(day('2026-09-03'));
+      // the file is from before seasons had an end
+      expect(season).not.toHaveProperty('end');
+    });
+
+    it('restores the end of a season', async () => {
+      const seasons = [
+        { id: 'a', name: '2025/26', start: day('2025-09-04'), end: day('2026-04-30') },
+        { id: 'b', name: '2026/27', start: day('2026-09-03') },
+      ];
+      const file = await exportedFile([{ name: 'Thursday', type: 'league', createdAt: 1, seasons }]);
+
+      await service.importExcelFile(file);
+
+      const [first, second] = mockLeaguesStore.saveLeague.mock.calls[0][0].seasons;
+      expect(first.end).toBe(day('2026-04-30'));
+      expect(second).not.toHaveProperty('end');
     });
 
     it('restores the type and seasons of exported leagues', async () => {

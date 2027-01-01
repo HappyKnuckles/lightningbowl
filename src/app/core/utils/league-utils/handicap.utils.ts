@@ -22,7 +22,7 @@ function savedHandicap(game: Game): number | undefined {
 /**
  * The handicap of every game played in an event with a handicap rule, by game id: the one saved with
  * the game, otherwise worked out. In a league with seasons the season's rule and average count,
- * otherwise the event's. A game gets the handicap of the average before its day. Until there is such an
+ * otherwise the event's; games in no season have none. A game gets the handicap of the average before its day. Until there is such an
  * average the rule's starting average is used, and without one the first day goes by its own average.
  */
 function workOutHandicaps(games: Game[], leagues: ReadonlyMap<string, League>, now: number): Map<string, WorkedOutHandicap> {
@@ -81,7 +81,7 @@ export function withSavedHandicaps(games: Game[], allGames: Game[], leagues: Rea
   });
 }
 
-/** Whether a game has a saved handicap although its event (or that season) is scratch. */
+/** Whether a game has a saved handicap although its event (or that season) is scratch, or it is in no season. */
 export function isScratchWithHandicap(game: Game, league: League): boolean {
   if (!game.handicap || game.league !== league.name) return false;
   const rule = league.seasons.length ? seasonForDate(league, game.date)?.handicap : league.handicap;
@@ -96,10 +96,10 @@ export interface CurrentHandicap {
   handicap?: number;
 }
 
-/** The handicap an event's running season (or the event, without seasons) is at now; undefined when it is scratch. */
+/** The handicap an event's running season (or the event, without seasons) is at now; undefined when it is scratch or no season is running. */
 export function currentHandicap(league: League | undefined, leagueGames: Game[]): CurrentHandicap | undefined {
   const season = currentSeason(league);
-  const rule = season ? season.handicap : league?.handicap;
+  const rule = league?.seasons.length ? season?.handicap : league?.handicap;
   if (!rule) return undefined;
   const range = seasonRanges(league).find((candidate) => candidate.season.id === season?.id) ?? {};
   const games = leagueGames.filter((game) => isInRange(game.date, range));

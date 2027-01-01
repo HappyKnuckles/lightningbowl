@@ -35,21 +35,23 @@
     <ion-list lines="full">
       @for (season of seasons(); track season.id) {
         <ion-item-sliding #sliding>
-          <ion-item class="season">
-            <ion-input
-              aria-label="Season name"
-              placeholder="Season name"
-              [value]="season.name"
-              (ionInput)="setSeason(season.id, 'name', $event)"></ion-input>
-            @if (isEdit()) {
-              <ion-note class="season-games">{{ seasonGameCounts()[season.id] ?? 0 }} games</ion-note>
-            }
-            <ion-input
-              aria-label="Season start"
-              class="season-start ion-text-right"
-              type="date"
-              [value]="season.start"
-              (ionInput)="setSeason(season.id, 'start', $event)"></ion-input>
+          <ion-item>
+            <div class="season">
+              <div class="season-row">
+                <ion-input
+                  aria-label="Season name"
+                  placeholder="Season name"
+                  [value]="season.name"
+                  (ionInput)="setSeason(season.id, 'name', $event)"></ion-input>
+                @if (isEdit()) {
+                  <ion-note class="season-games">{{ seasonGameCounts()[season.id] ?? 0 }} games</ion-note>
+                }
+              </div>
+              <div class="season-row">
+                <ion-input label="Start" type="date" [value]="season.start" (ionInput)="setSeason(season.id, 'start', $event)"></ion-input>
+                <ion-input label="End" type="date" [value]="season.end" (ionInput)="setSeason(season.id, 'end', $event)"></ion-input>
+              </div>
+            </div>
           </ion-item>
           <ion-item-options side="end" (ionSwipe)="removeSeason(season.id); sliding.closeOpened()">
             <ion-item-option color="danger" expandable (click)="removeSeason(season.id); sliding.closeOpened()">
@@ -67,7 +69,10 @@
         <ion-label color="primary">Start new season</ion-label>
       </ion-item>
     </ion-list>
-    <p class="hint">A season runs until the next one starts.</p>
+    <p class="hint">Without an end, a season runs until the next one starts. Games after its end count toward no season.</p>
+    @if (gamesWithoutSeason(); as count) {
+      <p class="hint">{{ count }} {{ count === 1 ? "game is" : "games are" }} in no season.</p>
+    }
   }
 
   <h2 class="sec-heading"><span>Handicap</span><span class="divider-line"></span></h2>

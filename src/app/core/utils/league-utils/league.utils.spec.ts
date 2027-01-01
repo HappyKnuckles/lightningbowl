@@ -8,8 +8,10 @@ import {
   gamesInSeason,
   isCurrentLeagueShape,
   isReservedLeagueName,
+  latestSeason,
   leaguesToMigrate,
   normalizeLeague,
+  seasonEndError,
   seasonForDate,
   seasonRanges,
   toDateInput,
@@ -85,6 +87,52 @@ describe('league utils', () => {
     expect(currentSeason(thursday, day('2026-01-01'))?.id).toBe('a');
     expect(currentSeason(thursday, day('2020-01-01'))?.id).toBe('a');
     expect(currentSeason(league([]))).toBeUndefined();
+  });
+
+  describe('with an end', () => {
+    const ended = league([
+      { id: 'a', name: '2025/26', start: '2025-09-04' },
+      { id: 'b', name: '2026/27', start: '2026-09-03' },
+    ]);
+    ended.seasons[0].end = day('2026-04-30');
+
+    it('counts the last day and leaves the time until the next season in none', () => {
+      expect(seasonForDate(ended, new Date('2026-04-30T23:59:59').getTime())?.id).toBe('a');
+      expect(seasonForDate(ended, day('2026-05-01'))).toBeUndefined();
+      expect(seasonForDate(ended, day('2026-09-03'))?.id).toBe('b');
+      expect(seasonForDate(ended, day('2024-01-01'))?.id).toBe('a');
+      const games = [makeGame({ gameId: 'in', date: day('2026-04-30') }), makeGame({ gameId: 'summer', date: day('2026-07-01') })];
+      expect(gamesInSeason(games, ended, 'a').map((game) => game.gameId)).toEqual(['in']);
+    });
+
+    it('runs no season after the end, but still knows the last one', () => {
+      expect(currentSeason(ended, day('2026-04-30'))?.id).toBe('a');
+      expect(currentSeason(ended, day('2026-06-01'))).toBeUndefined();
+      expect(latestSeason(ended, day('2026-06-01'))?.id).toBe('a');
+      expect(latestSeason(ended, day('2026-09-10'))?.id).toBe('b');
+      expect(latestSeason(league([]))).toBeUndefined();
+    });
+
+    it('never runs into the next season, even when stored that way', () => {
+      const overlapping = { ...ended, seasons: [{ ...ended.seasons[0], end: day('2026-12-01') }, ended.seasons[1]] };
+      expect(seasonRanges(overlapping)[0].to).toBe(day('2026-09-03'));
+    });
+
+    it('says when an end is before the start or reaches the next season', () => {
+      const withEnd = (end: string) => seasonEndError([{ ...ended.seasons[0], end: day(end) }, ended.seasons[1]]);
+      expect(withEnd('2025-09-03')).toBe('"2025/26" can\'t end before it starts.');
+      expect(withEnd('2026-09-03')).toBe('"2025/26" must end before "2026/27" starts.');
+      expect(withEnd('2026-09-02')).toBeNull();
+      expect(withEnd('2025-09-04')).toBeNull();
+    });
+
+    it('is read from storage only when it fits the start', () => {
+      const read = (end: unknown) => normalizeLeague({ ...ended, seasons: [{ ...ended.seasons[0], end }] })!.seasons[0];
+      expect(read(day('2026-04-30')).end).toBe(day('2026-04-30'));
+      expect(read(day('2020-01-01'))).not.toHaveProperty('end');
+      expect(read('2026')).not.toHaveProperty('end');
+      expect(read(undefined)).not.toHaveProperty('end');
+    });
   });
 
   it('picks the games of a season by their date', () => {

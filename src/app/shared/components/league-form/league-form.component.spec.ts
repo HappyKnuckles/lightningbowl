@@ -235,6 +235,38 @@ describe('LeagueFormComponent', () => {
     expect(appFacade.updateLeague.mock.calls[0][0].seasons).toEqual([{ id: 's', name: 'Fall', start: day('2026-09-10') }]);
   });
 
+  it('saves the end of a season once it fits, and counts the games after it', async () => {
+    const league: League = {
+      name: 'Thursday',
+      type: 'league',
+      seasons: [
+        { id: 'a', name: '2024/25', start: day('2024-09-05') },
+        { id: 'b', name: '2025/26', start: day('2025-09-04') },
+      ],
+      createdAt: 1,
+    };
+    leagueList.set([league]);
+    games.set([
+      makeGame({ gameId: 'last', league: 'Thursday', date: day('2025-04-30') + 72000000 }),
+      makeGame({ gameId: 'summer', league: 'Thursday', date: day('2025-07-01') }),
+    ]);
+    create(league);
+    expect(component.gamesWithoutSeason()).toBe(0);
+
+    component.setSeason('a', 'end', input('2025-09-04'));
+    expect(component.error()).toBe('"2024/25" must end before "2025/26" starts.');
+    component.setSeason('a', 'end', input('2024-09-04'));
+    expect(component.error()).toBe('"2024/25" can\'t end before it starts.');
+    component.setSeason('a', 'end', input('2025-04-30'));
+    expect(component.error()).toBeNull();
+    expect(component.seasonGameCounts()['a']).toBe(1);
+    expect(component.gamesWithoutSeason()).toBe(1);
+
+    await component.save();
+    const saved: League = appFacade.updateLeague.mock.calls[0][0];
+    expect(saved.seasons.map((season) => season.end)).toEqual([day('2025-04-30'), undefined]);
+  });
+
   it('saves handicap, sanctioned, finished and note', async () => {
     const league: League = { name: 'Thursday', type: 'league', seasons: [], createdAt: 5 };
     leagueList.set([league]);

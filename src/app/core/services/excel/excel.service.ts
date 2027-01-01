@@ -789,6 +789,7 @@ export class ExcelService {
       'Type',
       'Season',
       'Season Start',
+      'Season End',
       'Finished',
       'Sanctioned',
       'Handicap Basis',
@@ -813,12 +814,13 @@ export class ExcelService {
         'Handicap Max': handicap?.max ?? '',
         'Starting Average': handicap?.startingAverage ?? '',
       });
-      if (league.seasons.length === 0) return [{ ...settings, ...handicapCells(league.handicap), Season: '', 'Season Start': '' }];
+      if (league.seasons.length === 0) return [{ ...settings, ...handicapCells(league.handicap), Season: '', 'Season Start': '', 'Season End': '' }];
       return league.seasons.map((season) => ({
         ...settings,
         ...handicapCells(season.handicap),
         Season: season.name,
         'Season Start': toDateInput(season.start),
+        'Season End': season.end === undefined ? '' : toDateInput(season.end),
       }));
     });
     this.addTable(worksheet, 'LeagueTable', 'A1', headers, rows);
@@ -833,6 +835,8 @@ export class ExcelService {
       Season: 'Optional. Season name, e.g. 2026/27. Leave empty to name it after the start date.',
       'Season Start':
         'Optional. Day the season starts, as YYYY-MM-DD. Leave empty for a league without seasons. The first season also takes all earlier games.',
+      'Season End':
+        'Optional. Last day of the season, as YYYY-MM-DD. Leave empty for a season that runs until the next one starts. Later games are in no season.',
       Finished: 'Boolean value: true or false. Finished events are not offered when adding games.',
       Sanctioned: 'Boolean value: true or false.',
       'Handicap Basis':
@@ -859,6 +863,9 @@ export class ExcelService {
     const leagues = new Map<string, League>();
     const text = (value: ExcelCellValue | undefined) => String(value ?? '').trim();
     const number = (value: ExcelCellValue | undefined) => (typeof value === 'number' ? value : parseNumber(text(value)));
+    // Excel keeps dates as UTC midnight; the day is what counts, in local time
+    const day = (value: ExcelCellValue | undefined) =>
+      value instanceof Date ? new Date(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()).getTime() : fromDateInput(text(value));
     for (const row of rows) {
       const name = text(row['League']);
       if (!name) continue;
@@ -876,15 +883,19 @@ export class ExcelService {
         max: number(row['Handicap Max']),
         startingAverage: number(row['Starting Average']),
       });
-      const startCell = row['Season Start'];
-      // Excel keeps dates as UTC midnight; the day is what counts, in local time
-      const start =
-        startCell instanceof Date
-          ? new Date(startCell.getUTCFullYear(), startCell.getUTCMonth(), startCell.getUTCDate()).getTime()
-          : fromDateInput(text(startCell));
+      const start = day(row['Season Start']);
       if (start !== undefined && league.type === 'league') {
         const seasonName = text(row['Season']) || defaultSeasonName(start);
-        league.seasons = sortSeasons([...league.seasons, { id: newSeasonId(), name: seasonName, start, ...(handicap && { handicap }) }]);
+        // missing in files from before seasons had an end
+        const end = day(row['Season End']);
+        const season = {
+          id: newSeasonId(),
+          name: seasonName,
+          start,
+          ...(end !== undefined && end >= start && { end }),
+          ...(handicap && { handicap }),
+        };
+        league.seasons = sortSeasons([...league.seasons, season]);
         // the seasons have their own
         delete league.handicap;
       } else if (handicap && league.seasons.length === 0) {

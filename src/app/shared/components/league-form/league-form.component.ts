@@ -45,6 +45,7 @@ import {
   newSeasonId,
   nextSeasonDraft,
   parseNumber,
+  seasonEndError,
   seasonRanges,
   sortSeasons,
   toDateInput,
@@ -53,11 +54,12 @@ import {
 
 type HandicapField = 'basis' | 'percentage' | 'max' | 'startingAverage';
 
-/** A season as it is being edited: the start is the value of a date input. */
+/** A season as it is being edited: start and end are values of date inputs, the end empty when there is none. */
 interface SeasonDraft {
   id: string;
   name: string;
   start: string;
+  end: string;
   handicap: HandicapDraft;
 }
 
@@ -162,6 +164,11 @@ export class LeagueFormComponent implements OnInit {
       number | undefined
     >;
   });
+  /** Games no season covers with the seasons as entered. */
+  readonly gamesWithoutSeason = computed(() => {
+    const counts = Object.values(this.seasonGameCounts());
+    return counts.length > 0 ? counts.reduce<number>((rest, count) => rest - (count ?? 0), this.#leagueGames().length) : 0;
+  });
   readonly type = signal<LeagueType>('league');
 
   /** Newest first, the way they are listed. */
@@ -188,6 +195,8 @@ export class LeagueFormComponent implements OnInit {
       const starts = this.seasons().map((season) => fromDateInput(season.start));
       if (starts.some((start) => start === undefined)) return 'Every season needs a start date.';
       if (new Set(starts).size !== starts.length) return "Two seasons can't start on the same day.";
+      const endError = seasonEndError(this.#draftLeague().seasons);
+      if (endError) return endError;
     }
     if (!this.handicapSeason()) return handicapError(this.#eventHandicap());
     for (const season of this.seasons()) {
@@ -257,7 +266,7 @@ export class LeagueFormComponent implements OnInit {
     this.#updateHandicap({ [field]: String(event.detail.value ?? '') });
   }
 
-  setSeason(id: string, field: 'name' | 'start', event: CustomEvent): void {
+  setSeason(id: string, field: 'name' | 'start' | 'end', event: CustomEvent): void {
     const value = String(event.detail.value ?? '');
     this.seasons.update((seasons) => seasons.map((season) => (season.id === id ? { ...season, [field]: value } : season)));
   }
@@ -378,8 +387,10 @@ export class LeagueFormComponent implements OnInit {
         : this.seasons().flatMap((draft) => {
             const start = fromDateInput(draft.start);
             if (start === undefined) return [];
+            const end = fromDateInput(draft.end);
             const handicap = toHandicapRule(draft.handicap);
-            return [{ id: draft.id, name: draft.name.trim() || defaultSeasonName(start), start, ...(handicap && { handicap }) }];
+            const name = draft.name.trim() || defaultSeasonName(start);
+            return [{ id: draft.id, name, start, ...(end !== undefined && { end }), ...(handicap && { handicap }) }];
           });
     const league: League = { name: this.name().trim(), type: this.type(), seasons: sortSeasons(seasons), createdAt: this.league?.createdAt ?? 0 };
     if (this.finished()) league.finished = true;
@@ -393,6 +404,12 @@ export class LeagueFormComponent implements OnInit {
   #toDrafts(seasons: Season[]): SeasonDraft[] {
     return sortSeasons(seasons)
       .reverse()
-      .map((season) => ({ id: season.id, name: season.name, start: toDateInput(season.start), handicap: toHandicapDraft(season.handicap) }));
+      .map((season) => ({
+        id: season.id,
+        name: season.name,
+        start: toDateInput(season.start),
+        end: season.end === undefined ? '' : toDateInput(season.end),
+        handicap: toHandicapDraft(season.handicap),
+      }));
   }
 }

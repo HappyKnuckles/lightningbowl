@@ -65,7 +65,7 @@ import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { CurrentHandicap, currentHandicap } from 'src/app/core/utils/league-utils/handicap.utils';
-import { currentSeason, isInRange, seasonRanges } from 'src/app/core/utils/league-utils/league.utils';
+import { currentSeason, isInRange, latestSeason, seasonRanges } from 'src/app/core/utils/league-utils/league.utils';
 import { sortGameHistoryByDate, sortGamesByLeagues } from 'src/app/core/utils/sort-utils/sort.utils';
 import { buildHighlights } from 'src/app/core/utils/stat-utils/stat.utils';
 import { GameListComponent } from 'src/app/shared/components/game-list/game-list.component';
@@ -93,8 +93,9 @@ interface LeagueSummary {
   /** Carried over from before leagues had a type, seasons and handicap; not set up since. */
   needsReview: boolean;
   note?: string;
-  /** The running season, when the league has seasons; the numbers are that season's, otherwise all games'. */
+  /** The running season or the last one that ended, when the league has seasons; the numbers are that season's, otherwise all games'. */
   season?: string;
+  seasonEnded: boolean;
   games: number;
   /** Undefined without games. */
   average?: number;
@@ -191,7 +192,7 @@ export class LeaguePage {
     const summaries: Record<string, LeagueSummary> = {};
     for (const name of this.leagueKeys()) {
       const league = this.leaguesStore.getLeague(name);
-      const season = currentSeason(league);
+      const season = latestSeason(league);
       const range = seasonRanges(league).find((candidate) => candidate.season.id === season?.id) ?? {};
       const leagueGames = this.gamesByLeague()[name] ?? [];
       const scores = leagueGames.filter((game) => isInRange(game.date, range)).map((game) => game.totalScore);
@@ -202,6 +203,7 @@ export class LeaguePage {
         needsReview: !!league?.needsReview,
         note: league?.note,
         season: season?.name,
+        seasonEnded: !!season && !currentSeason(league),
         games: scores.length,
         ...(scores.length > 0 && { average: scores.reduce((sum, score) => sum + score, 0) / scores.length, high: Math.max(...scores) }),
         handicap: league?.finished ? undefined : currentHandicap(league, leagueGames),
@@ -344,10 +346,10 @@ export class LeaguePage {
     });
   }
 
-  /** Opens a league on its running season, or on all games when that season has none yet. */
+  /** Opens a league on its running season (or the last one that ended), or on all games when that season has none yet. */
   openLeague(name: string): void {
     const league = this.leaguesStore.getLeague(name);
-    const season = currentSeason(league);
+    const season = latestSeason(league);
     const games = this.gamesByLeague()[name] ?? [];
     const range = seasonRanges(league).find((candidate) => candidate.season.id === season?.id);
     const hasGames = range && games.some((game) => isInRange(game.date, range));

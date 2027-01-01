@@ -2,15 +2,17 @@
 export type LeagueType = 'league' | 'tournament';
 
 /**
- * A season of a league. It runs from its start until the next season starts, and the first season
- * also takes every game played before it, so each game of a league with seasons is in exactly one.
- * Games aren't linked to a season: it follows from their date.
+ * A season of a league. It runs from its start through its end or, without one, until the next season
+ * starts. The first season also takes every game played before it. Games aren't linked to a season: it
+ * follows from their date, and games after an end and before the next start are in no season.
  */
 export interface Season {
   id: string;
   name: string;
   /** Start of the day the season starts (ms). */
   start: number;
+  /** Start of the last day of the season (ms), which still counts; absent when it runs until the next one starts. */
+  end?: number;
   /** How handicap is given in this season; absent when it is scratch. */
   handicap?: HandicapRule;
 }
@@ -59,6 +61,6 @@ export interface SeasonRange {
   season: Season;
   /** Undefined for the first season, which takes everything before the second one. */
   from?: number;
-  /** Exclusive end: the next season's start. Undefined for the current (last) season. */
+  /** Exclusive end: the day after the season's end or the next season's start. Undefined for a last season without an end. */
   to?: number;
 }

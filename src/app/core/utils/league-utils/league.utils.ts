@@ -10,6 +10,13 @@ export function startOfDay(date: number): number {
   return day.getTime();
 }
 
+/** Start of the local day after the one `date` is in. */
+export function startOfNextDay(date: number): number {
+  const day = new Date(date);
+  day.setHours(24, 0, 0, 0);
+  return day.getTime();
+}
+
 /** "2026/27" for a season starting in the second half of a year (most leagues), "2026" otherwise. */
 export function defaultSeasonName(start: number): string {
   const date = new Date(start);
@@ -61,9 +68,10 @@ export function normalizeLeague(value: unknown): League | null {
     name: stored.name,
     type: stored.type === 'tournament' ? 'tournament' : 'league',
     seasons: sortSeasons(
-      seasons.map(({ handicap: storedHandicap, ...season }) => {
+      seasons.map(({ handicap: storedHandicap, end, ...season }) => {
         const handicap = normalizeHandicap(storedHandicap);
-        return { ...season, id: season.id || newSeasonId(), ...(handicap && { handicap }) };
+        const hasEnd = typeof end === 'number' && end >= season.start;
+        return { ...season, id: season.id || newSeasonId(), ...(hasEnd && { end }), ...(handicap && { handicap }) };
       }),
     ),
     createdAt: typeof stored.createdAt === 'number' ? stored.createdAt : 0,
@@ -117,29 +125,50 @@ export function leaguesToMigrate(leagues: League[], games: Game[]): League[] {
   return [...dated, ...missing];
 }
 
-/** Each season with the dates it covers: until the next one starts, the first one from the beginning. */
+/** Each season with the dates it covers: through its end or until the next one starts, the first one from the beginning. */
 export function seasonRanges(league: League | undefined): SeasonRange[] {
   const seasons = sortSeasons(league?.seasons ?? []);
-  return seasons.map((season, index) => ({
-    season,
-    from: index === 0 ? undefined : season.start,
-    to: seasons[index + 1]?.start,
-  }));
+  return seasons.map((season, index) => {
+    const nextStart = seasons[index + 1]?.start;
+    const end = season.end === undefined ? undefined : startOfNextDay(season.end);
+    return {
+      season,
+      from: index === 0 ? undefined : season.start,
+      to: end !== undefined && nextStart !== undefined ? Math.min(end, nextStart) : (end ?? nextStart),
+    };
+  });
 }
 
 export function isInRange(date: number, range: Pick<SeasonRange, 'from' | 'to'>): boolean {
   return (range.from === undefined || date >= range.from) && (range.to === undefined || date < range.to);
 }
 
-/** The season a game played on `date` belongs to. */
+/** The season a game played on `date` belongs to; undefined after a season's end, until the next one starts. */
 export function seasonForDate(league: League | undefined, date: number): Season | undefined {
   return seasonRanges(league).find((range) => isInRange(date, range))?.season;
 }
 
-/** The season running now: the last one that has started (the first one if none has started yet). */
+/** The season running now, which games played now count toward (the first one if none has started yet). */
 export function currentSeason(league: League | undefined, now = Date.now()): Season | undefined {
-  const seasons = sortSeasons(league?.seasons ?? []);
-  return [...seasons].reverse().find((season) => season.start <= now) ?? seasons[0];
+  return seasonForDate(league, now);
+}
+
+/** The season running now or, when none is, the last one that ended. */
+export function latestSeason(league: League | undefined, now = Date.now()): Season | undefined {
+  const started = sortSeasons(league?.seasons ?? []).filter((season) => season.start <= now);
+  return currentSeason(league, now) ?? started[started.length - 1];
+}
+
+/** What is wrong with the ends of the seasons, for the user; null when they fit. */
+export function seasonEndError(seasons: Season[]): string | null {
+  const sorted = sortSeasons(seasons);
+  for (const [index, { name, start, end }] of sorted.entries()) {
+    if (end === undefined) continue;
+    if (end < start) return `"${name}" can't end before it starts.`;
+    const next = sorted[index + 1];
+    if (next && end >= next.start) return `"${name}" must end before "${next.name}" starts.`;
+  }
+  return null;
 }
 
 export function gamesInSeason(games: Game[], league: League | undefined, seasonId: string): Game[] {

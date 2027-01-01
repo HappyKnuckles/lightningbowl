@@ -8,6 +8,7 @@ import { GamesStore } from 'src/app/core/stores/games.store';
 
 import { getGameBalls, getThrowBallKey, toGameBall } from '../../utils/game-utils/game-ball.utils';
 import { countActiveFilters } from '../../utils/filter-utils/filter.utils';
+import { toDateInput } from '../../utils/league-utils/league.utils';
 import { DEFAULT_GAME_FILTERS, FIFTY_YEARS_MS, FILTER_ALL, FILTER_NONE } from '../../constants/app.constants';
 
 @Injectable({
@@ -67,7 +68,8 @@ export class GameFilterService implements FilterSource<GameFilter> {
 
       return (
         gameDate >= startDate &&
-        gameDate <= endDate &&
+        // west of UTC an evening game is already on the next day there; the day it was bowled counts too
+        (gameDate <= endDate || toDateInput(game.date) <= endDate) &&
         game.totalScore >= filters.minScore &&
         game.totalScore <= filters.maxScore &&
         (filters.excludePractice ? !game.isPractice : true) &&

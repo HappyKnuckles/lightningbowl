@@ -72,7 +72,8 @@ export class LeagueSelectorComponent implements OnInit {
     const details: Record<string, string> = {};
     for (const league of this.leaguesStore.leagueList()) {
       const season = currentSeason(league);
-      const kind = league.type === 'tournament' ? 'Tournament' : season ? `Season ${season.name}` : '';
+      const noSeason = league.seasons.length > 0 ? 'No season running' : '';
+      const kind = league.type === 'tournament' ? 'Tournament' : season ? `Season ${season.name}` : noSeason;
       details[league.name] = league.finished ? [kind, 'Finished'].filter(Boolean).join(' · ') : kind;
     }
     return details;

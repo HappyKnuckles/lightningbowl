@@ -7,7 +7,8 @@ import { FilterDraft, GameFilter } from 'src/app/core/models/filter.model';
 import { ThrowBall } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { FILTER_ALL } from 'src/app/core/constants/app.constants';
-import { formatThrowBall, getThrowBallKey, toGameBall } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { gameBallLabel } from 'src/app/core/utils/ball-utils/arsenal-ball.utils';
+import { fromBallFilterValue, getThrowBallKey } from 'src/app/core/utils/game-utils/game-ball.utils';
 
 import { alertEnterAnimation, alertLeaveAnimation } from '../../animations/alert.animation';
 import { BallSelectComponent } from '../ball-select/ball-select.component';
@@ -25,14 +26,18 @@ export class GameFilterBallsComponent {
   readonly ballsStore = inject(BallsStore);
 
   readonly #values = computed(() => (this.#draft().balls ?? []).filter((value) => value && value !== FILTER_ALL));
-  /** The filter's "Name{weight}" keys as balls, for the ball picker. */
+  /** The filter's keys as balls, for the ball picker. */
   readonly selectedBalls = computed<ThrowBall[]>(() =>
-    this.#values().map((value) => toGameBall(value, this.ballsStore.arsenal(), this.ballsStore.knownBalls())),
+    this.#values().map((value) => fromBallFilterValue(value, this.ballsStore.arsenal(), this.ballsStore.knownBalls())),
   );
 
   readonly summary = computed(() => {
-    const balls = this.selectedBalls();
-    return balls.length > 0 ? balls.map(formatThrowBall).join(', ') : 'All';
+    const arsenal = this.ballsStore.arsenal();
+    return (
+      this.selectedBalls()
+        .map((ball) => gameBallLabel(ball, arsenal))
+        .join(', ') || 'All'
+    );
   });
   readonly enterAnimation = alertEnterAnimation;
   readonly leaveAnimation = alertLeaveAnimation;

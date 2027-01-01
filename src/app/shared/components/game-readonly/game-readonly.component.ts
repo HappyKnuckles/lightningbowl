@@ -3,7 +3,8 @@ import { IonCol, IonGrid, IonRow } from '@ionic/angular';
 import { PinDeckComponent } from '../pin-deck/pin-deck.component';
 import { Game, ThrowBall } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
-import { findBall, formatThrowBall, getThrowBallKey } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { findBall, getThrowBallKey } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { gameBallLabel } from 'src/app/core/utils/ball-utils/arsenal-ball.utils';
 import { getThrowValue } from 'src/app/core/utils/game-utils/frame.utils';
 import { formatThrowDisplay } from 'src/app/core/utils/game-utils/score-input.utils';
 import { ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
@@ -93,7 +94,7 @@ export class GameReadonlyComponent {
           pinShow,
           pinPins: frame?.throws?.[throwIndex]?.pinsLeftStanding ?? [],
           ballThumb: ball ? resolveThumb(ball) : undefined,
-          ballLabel: formatThrowBall(ball),
+          ballLabel: gameBallLabel(ball, arsenal),
         };
       };
 

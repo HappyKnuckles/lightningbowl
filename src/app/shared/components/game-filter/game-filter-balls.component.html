@@ -10,6 +10,6 @@
 </ion-item>
 <ion-modal [enterAnimation]="enterAnimation" [leaveAnimation]="leaveAnimation" #modal trigger="ball-filter" class="ball-modal">
   <ng-template>
-    <app-ball-select [selectedBalls]="selectedBalls()" (ballSelect)="select($event); modal.dismiss()"></app-ball-select>
+    <app-ball-select [includeRetired]="true" [selectedBalls]="selectedBalls()" (ballSelect)="select($event); modal.dismiss()"></app-ball-select>
   </ng-template>
 </ion-modal>

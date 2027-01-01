@@ -189,7 +189,7 @@
               </span>
             </ion-item>
           } @else {
-            @if (ballsStore.arsenal().length > 0) {
+            @if (ballsStore.activeArsenal().length > 0) {
               <ion-item class="ball-selector" button detail="true" detailIcon="chevron-expand-outline" (click)="modal.present()">
                 <ion-label>Balls</ion-label>
                 <span class="ion-text-right">{{ ballsText() || "None" }}</span>

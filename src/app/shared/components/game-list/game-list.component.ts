@@ -44,13 +44,13 @@ import { Game, ThrowBall } from 'src/app/core/models/game.model';
 import {
   countThrowsByBall,
   findBall,
-  formatThrowBall,
   getBallTracking,
   getGameBallNames,
   getThrowBallKey,
   getUniqueGameBalls,
   throwBallSummary,
 } from 'src/app/core/utils/game-utils/game-ball.utils';
+import { savedGameBallLabeler } from 'src/app/core/utils/ball-utils/arsenal-ball.utils';
 import { Pattern } from 'src/app/core/models/pattern.model';
 import { GameEditService } from 'src/app/core/services/game-edit/game-edit.service';
 import { GameShareService } from 'src/app/core/services/game-share/game-share.service';
@@ -76,7 +76,7 @@ import { GenericTypeaheadComponent } from '../generic-typeahead/generic-typeahea
 import { GameCardTemplateDirective } from './game-card-template.directive';
 import { LeagueSelectorComponent } from '../league-selector/league-selector.component';
 import { BALL_PLACEHOLDER_IMAGE, ballImageUrl } from 'src/app/core/utils/ball-utils/ball-image.utils';
-import { ballPickerFor } from 'src/app/core/utils/ball-utils/ball-picker.utils';
+import { ballPickerFor, pickedGameBalls } from 'src/app/core/utils/ball-utils/ball-picker.utils';
 import { getPresentingElement } from 'src/app/core/utils/modal-utils/presenting-element.utils';
 
 interface MonthRow {
@@ -207,7 +207,7 @@ export class GameListComponent implements OnInit {
   sortedGames = computed(() => [...this.games()].sort((a, b) => b.date - a.date));
   /** The ball typeahead's list and selection per game id. */
   ballPickers = computed(() => {
-    const arsenal = this.ballsStore.arsenal();
+    const arsenal = this.ballsStore.activeArsenal();
     const known = this.ballsStore.knownBalls();
     return Object.fromEntries(this.games().map((game) => [game.gameId, ballPickerFor(game.balls, arsenal, known)]));
   });
@@ -230,15 +230,17 @@ export class GameListComponent implements OnInit {
    */
   ballVms = computed<Record<string, GameBallVm>>(() => {
     this.ballEditVersion();
+    const arsenal = this.ballsStore.arsenal();
     const known = this.ballsStore.knownBalls();
 
     const vms: Record<string, GameBallVm> = {};
     for (const game of this.showingGames()) {
       const names = getGameBallNames(game);
+      const label = savedGameBallLabeler(game, arsenal);
       const throwTracked = getBallTracking(game) === 'throw';
       const balls = getUniqueGameBalls(game).map((ball) => ({
         key: getThrowBallKey(ball),
-        label: formatThrowBall(ball),
+        label: label(ball),
         src: ballImageUrl(findBall(ball, known)),
       }));
       if (throwTracked) {
@@ -248,12 +250,12 @@ export class GameListComponent implements OnInit {
 
       vms[game.gameId] = {
         names,
-        text: balls.length > 0 ? balls.map((ball) => ball.label).join(', ') : 'None',
+        text: balls.length > 0 ? [...new Set(balls.map((ball) => ball.label))].join(', ') : 'None',
         balls,
         thumbs: balls.slice(0, ROW_BALL_THUMBS),
         moreThumbs: Math.max(balls.length - ROW_BALL_THUMBS, 0),
         throwTracked,
-        throwSummary: throwTracked ? throwBallSummary(game.frames ?? []) : '',
+        throwSummary: throwTracked ? throwBallSummary(game.frames ?? [], label) : '',
       };
     }
     return vms;
@@ -592,11 +594,7 @@ export class GameListComponent implements OnInit {
   async onBallAdd(selected: Ball[], game: Game, modal: IonModal) {
     // picked balls may come from an API search, so keep them resolvable offline
     void this.ballsStore.rememberBalls(selected);
-    const applied = await this.onBallSelect(
-      selected.map((b) => ({ name: b.ball_name, weight: b.core_weight })),
-      game,
-      modal,
-    );
+    const applied = await this.onBallSelect(pickedGameBalls(selected, game.balls, this.ballsStore.activeArsenal()), game, modal);
     if (applied) this.saveBallToArsenal(selected);
   }
 

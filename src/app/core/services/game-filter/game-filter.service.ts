@@ -6,7 +6,7 @@ import { Game } from 'src/app/core/models/game.model';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
 
-import { getGameBalls, getThrowBallKey, toGameBall } from '../../utils/game-utils/game-ball.utils';
+import { fromBallFilterValue, getGameBalls, getThrowBallKey } from '../../utils/game-utils/game-ball.utils';
 import { countActiveFilters } from '../../utils/filter-utils/filter.utils';
 import { DEFAULT_GAME_FILTERS, FIFTY_YEARS_MS, FILTER_ALL, FILTER_NONE } from '../../constants/app.constants';
 
@@ -59,7 +59,8 @@ export class GameFilterService implements FilterSource<GameFilter> {
     // values are brought to the same key the games use.
     const arsenal = this.ballsStore.arsenal();
     const known = this.ballsStore.knownBalls();
-    const toKey = (value: string) => (value === FILTER_NONE || value === FILTER_ALL ? value : getThrowBallKey(toGameBall(value, arsenal, known)));
+    const toKey = (value: string) =>
+      value === FILTER_NONE || value === FILTER_ALL ? value : getThrowBallKey(fromBallFilterValue(value, arsenal, known));
     const selectedBalls = filters.balls.map(toKey);
 
     return games.filter((game) => {

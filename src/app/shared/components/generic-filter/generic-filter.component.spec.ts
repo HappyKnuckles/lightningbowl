@@ -88,6 +88,12 @@ describe('GenericFilterComponent', () => {
     expect(component.draft().minScore).toBe(0);
   });
 
+  it('ignores negative numbers, which no filter has', () => {
+    component.updateNumericFilter('minScore', '120');
+    component.updateNumericFilter('minScore', '-5');
+    expect(component.draft().minScore).toBe(120);
+  });
+
   it('resets the draft to the defaults', () => {
     component.updateFilter('onlyClean', true);
     component.reset();

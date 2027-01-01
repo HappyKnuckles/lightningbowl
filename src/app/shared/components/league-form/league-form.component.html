@@ -162,6 +162,16 @@
     </ion-item>
   </ion-list>
 
+  @if (canMerge()) {
+    <ion-button class="merge" expand="block" fill="clear" [disabled]="hasChanges()" (click)="merge()">Merge into another league</ion-button>
+    <p class="hint">
+      {{
+        hasChanges()
+          ? "Save your changes before merging."
+          : "Its games move there and its seasons are added, e.g. for seasons tracked as separate leagues."
+      }}
+    </p>
+  }
   @if (isEdit()) {
     <ion-button class="delete" color="danger" expand="block" fill="clear" (click)="delete()">Delete event</ion-button>
   }

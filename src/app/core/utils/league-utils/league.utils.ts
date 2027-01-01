@@ -193,7 +193,7 @@ export function withNewSeason(league: League, season: Omit<Season, 'id'>, firstG
 }
 
 /** "2026/27", or "2026/27 (2)" when a season already has that name (a second season in the same year). */
-function uniqueName(name: string, seasons: Season[]): string {
+export function uniqueName(name: string, seasons: Season[]): string {
   const taken = new Set(seasons.map((season) => season.name));
   let candidate = name;
   for (let count = 2; taken.has(candidate); count++) candidate = `${name} (${count})`;

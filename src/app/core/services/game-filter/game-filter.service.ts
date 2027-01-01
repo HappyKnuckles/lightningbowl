@@ -101,10 +101,13 @@ export class GameFilterService implements FilterSource<GameFilter> {
     localStorage.setItem('game-filter', JSON.stringify(this.filters()));
   }
 
-  /** Lets the filter follow a renamed league; under the old name it would match no games. */
+  /** Lets the filter follow a league that was renamed or merged into `to`, under the old name it would match no games; '' drops it. */
   renameLeague(from: string, to: string): void {
     if (!this.filters().leagues.includes(from)) return;
-    this.filters.update((filters) => ({ ...filters, leagues: [...new Set(filters.leagues.map((league) => (league === from ? to : league)))] }));
+    this.filters.update((filters) => {
+      const leagues = [...new Set(filters.leagues.map((league) => (league === from ? to : league)))].filter(Boolean);
+      return { ...filters, leagues: leagues.length > 0 ? leagues : [FILTER_ALL] };
+    });
     this.saveFilters();
   }
 

@@ -32,6 +32,7 @@ import { addOutline, trashOutline } from 'ionicons/icons';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { HandicapRule, League, LeagueType, Season } from 'src/app/core/models/league.model';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
+import { LeagueDialogService } from 'src/app/core/services/league-dialog/league-dialog.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { AppFacade } from 'src/app/core/stores/app.facade';
 import { GamesStore } from 'src/app/core/stores/games.store';
@@ -102,7 +103,8 @@ function handicapError({ enabled, basis, percentage, max, startingAverage }: Han
 /**
  * Creates or edits a league or tournament: name, type and, for leagues, its seasons. Opened with
  * `newSeason`, it starts with a new season added, ready to save. Saves itself and dismisses with
- * the saved league (role 'confirm'), or with role 'delete' when the league was deleted.
+ * the saved or merged league (role 'confirm'), or with role 'delete' and the league its games are in
+ * now (an empty name for none) when the league was deleted.
  */
 @Component({
   selector: 'app-league-form',
@@ -144,6 +146,7 @@ export class LeagueFormComponent implements OnInit {
   readonly #appFacade = inject(AppFacade);
   readonly #toastService = inject(ToastService);
   readonly #analyticsService = inject(AnalyticsService);
+  readonly #leagueDialogService = inject(LeagueDialogService);
   // plain inputs: ModalController hands componentProps over by assigning them
   @Input() league?: League;
   @Input() newSeason = false;
@@ -208,10 +211,17 @@ export class LeagueFormComponent implements OnInit {
   });
   /** What keeps the event from being saved, except a missing name, which the disabled Save already shows. */
   readonly footerError = computed(() => (this.name().trim() ? this.error() : null));
-  readonly saving = signal(false);
+  readonly canMerge = computed(
+    () => this.isEdit() && this.type() === 'league' && this.#leagueDialogService.mergeTargets(this.league!.name).length > 0,
+  );
+  /** The league as the form opened, to tell whether something was changed. */
+  readonly #unchanged = signal('');
+  /** Merging takes the league as it's saved, so changes made here would be lost. */
+  readonly hasChanges = computed(() => JSON.stringify(this.#draftLeague()) !== this.#unchanged());
   readonly finished = signal(false);
   readonly sanctioned = signal(false);
   readonly note = signal('');
+  readonly saving = signal(false);
 
   constructor() {
     addIcons({ addOutline, trashOutline });
@@ -232,6 +242,7 @@ export class LeagueFormComponent implements OnInit {
       // most leagues are tracked by season: start with one beginning today
       this.seasons.set(this.#toDrafts([{ id: newSeasonId(), ...nextSeasonDraft() }]));
     }
+    this.#unchanged.set(JSON.stringify(this.#draftLeague()));
     if (this.newSeason) this.startNewSeason();
   }
 
@@ -328,28 +339,16 @@ export class LeagueFormComponent implements OnInit {
   async delete(): Promise<void> {
     const league = this.league;
     if (!league) return;
-    const alert = await this.#alertCtrl.create({
-      header: 'Delete event?',
-      message: `"${league.name}" and its seasons are removed. Its games stay in your history.`,
-      buttons: [
-        { text: 'Cancel', role: 'cancel' },
-        {
-          text: 'Delete',
-          role: 'destructive',
-          handler: async () => {
-            try {
-              await this.#leaguesStore.deleteLeague(league.name);
-              this.#toastService.showToast(TOAST_MESSAGES.leagueDeleteSuccess, 'remove-outline');
-              await this.#modalCtrl.dismiss(null, 'delete');
-            } catch (error) {
-              console.error('Error deleting league:', error);
-              this.#toastService.showToast(TOAST_MESSAGES.leagueDeleteError, 'bug', true);
-            }
-          },
-        },
-      ],
-    });
-    await alert.present();
+    const movedTo = await this.#leagueDialogService.deleteLeague(league.name);
+    if (movedTo) await this.#modalCtrl.dismiss(movedTo, 'delete');
+  }
+
+  /** Merges this league into another one, which takes its place. */
+  async merge(): Promise<void> {
+    const league = this.league;
+    if (!league || this.hasChanges()) return;
+    const merged = await this.#leagueDialogService.mergeLeague(league);
+    if (merged) await this.#modalCtrl.dismiss(merged, 'confirm');
   }
 
   /** Tournaments have no seasons, so a league turned into one loses its own. */

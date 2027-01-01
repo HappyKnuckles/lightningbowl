@@ -1,5 +1,9 @@
+import type { Locator } from '@playwright/test';
 import { test, expect } from './lib/app';
+import { getSeedBundle } from '../screenshots/fixtures-data/seed-profiles';
+import { REFERENCE_NOW } from '../screenshots/lib/constants';
 import { LeaguePage } from '../screenshots/pages/league.page';
+import type { Game } from '../../src/app/core/models/game.model';
 
 test.describe('leagues', () => {
   test('lists the seeded leagues', async ({ app }) => {
@@ -110,6 +114,116 @@ test.describe('leagues', () => {
 
     await expect(series).toHaveCount(before - 1);
     await expect(fields).toHaveCount(0);
+  });
+
+  test.describe('merging and deleting', () => {
+    /** Before the day the seeded games lead up to. */
+    const daysAgo = (days: number) => REFERENCE_NOW - days * 24 * 60 * 60 * 1000;
+    /** A league tracked before "Monday Night League", with one game. */
+    const earlierLeague = (): [string, unknown][] => {
+      const [, seeded] = getSeedBundle('rich').idb.find(([key]) => key.startsWith('game'))!;
+      const game: Game = { ...(seeded as Game), gameId: 'earlier', date: daysAgo(350), league: 'Monday old', isPractice: false };
+      return [
+        ['game_earlier', { ...game, isSeries: false, seriesId: undefined }],
+        [
+          'league_Monday old',
+          {
+            name: 'Monday old',
+            type: 'league',
+            seasons: [{ id: 'first', name: 'First', start: daysAgo(400), end: daysAgo(300) }],
+            createdAt: 1,
+          },
+        ],
+        [
+          'league_Monday Night League',
+          { name: 'Monday Night League', type: 'league', seasons: [{ id: 'second', name: 'Second', start: daysAgo(90) }], createdAt: 2 },
+        ],
+      ];
+    };
+
+    test('merges a league into another one as a season', async ({ app }) => {
+      await app.boot('/tabs/league', { extraIdb: earlierLeague() });
+      const page = app.page;
+      const rows = app.active().locator('ion-item-sliding');
+      await rows.filter({ hasText: 'Monday old' }).locator('ion-item').click();
+      const modal = page.locator('ion-modal.show-modal').first();
+      await modal.getByRole('button', { name: 'Edit league' }).click();
+      const form = page.locator('ion-modal.show-modal app-league-form');
+      await form.locator('ion-button', { hasText: 'Merge into another league' }).click();
+
+      const alert = page.locator('ion-alert');
+      await expect(alert).toContainText('Merge "Monday old" into');
+      await alert.getByRole('radio', { name: 'Monday Night League' }).click();
+      await alert.getByRole('button', { name: 'Next' }).click();
+      await expect(alert).toContainText('1 game of "Monday old" will move to "Monday Night League".');
+      await expect(alert).toContainText('Seasons afterwards: First, Second.');
+      await expect(alert).not.toContainText('overlap');
+      await alert.getByRole('button', { name: 'Merge', exact: true }).click();
+
+      // the opened league is the merged one now
+      await expect(form).toHaveCount(0);
+      await expect(modal.locator('ion-title').first()).toHaveText('Monday Night League');
+      await expect(modal.locator('ion-chip', { hasText: 'Second' })).toBeVisible();
+      await modal.locator('ion-chip', { hasText: 'First' }).click();
+      await new LeaguePage(page).openModalTab('Games');
+      await expect(modal.locator('app-game-list ion-accordion')).toHaveCount(1);
+      await modal.locator('ion-button:has(ion-icon[name="chevron-back"])').click();
+      await expect(rows.filter({ hasText: 'Monday old' })).toHaveCount(0);
+    });
+
+    test('warns before merging leagues whose dates overlap', async ({ app }) => {
+      await app.boot('/tabs/league');
+      await new LeaguePage(app.page).openEditForm();
+      const form = app.page.locator('ion-modal.show-modal app-league-form');
+      await form.locator('ion-button', { hasText: 'Merge into another league' }).click();
+      const alert = app.page.locator('ion-alert');
+      await alert.getByRole('button', { name: 'Next' }).click();
+
+      await expect(alert).toContainText('The dates overlap');
+      await expect(alert.getByRole('button', { name: 'Merge anyway' })).toBeVisible();
+      await alert.getByRole('button', { name: 'Cancel' }).click();
+      await expect(alert).toHaveCount(0);
+      await expect(form).toBeVisible();
+    });
+
+    const swipeDelete = async (row: Locator) => {
+      await row.evaluate((el: HTMLElement & { open?: (side: string) => Promise<void> }) => el.open?.('end'));
+      await row.locator('ion-item-options[side="end"] ion-item-option').click();
+    };
+
+    test('asks what happens to the games of a deleted league, and moves them to another one', async ({ app }) => {
+      await app.boot('/tabs/league');
+      const row = app.active().locator('ion-item-sliding', { hasText: 'City Classic' });
+      await swipeDelete(row);
+      const alert = app.page.locator('ion-alert');
+      await expect(alert).toContainText('What should happen to them?');
+      await alert.getByRole('button', { name: 'Move to another event' }).click();
+      await alert.getByRole('radio', { name: 'Monday Night League' }).click();
+      const target = app.active().locator('ion-item-sliding', { hasText: 'Monday Night League' });
+      const games = target.locator('.number', { hasText: 'Games' }).locator('.value');
+      const before = Number(await games.textContent());
+      await alert.getByRole('button', { name: 'Move and delete' }).click();
+
+      await expect(row).toHaveCount(0);
+      expect(Number(await games.textContent())).toBeGreaterThan(before);
+
+      // and it stays gone
+      await app.page.reload();
+      await expect(target).toBeVisible();
+      await expect(row).toHaveCount(0);
+    });
+
+    test('moves the games of a deleted league to practice', async ({ app }) => {
+      await app.boot('/tabs/league');
+      const row = app.active().locator('ion-item-sliding', { hasText: 'City Classic' });
+      const practice = app.active().locator('.sliding', { hasText: 'Practice' }).locator('.number', { hasText: 'Games' }).locator('.value');
+      const before = Number(await practice.textContent());
+      await swipeDelete(row);
+      await app.page.locator('ion-alert').getByRole('button', { name: 'Move to practice' }).click();
+
+      await expect(row).toHaveCount(0);
+      expect(Number(await practice.textContent())).toBeGreaterThan(before);
+    });
   });
 
   test('shows the empty state when there are no games', async ({ app }) => {

@@ -43,6 +43,16 @@ describe('AddGamePage', () => {
     await TestBed.inject(LeaguesStore).deleteLeague('Tuesday');
   });
 
+  it('makes a game being entered practice when its league is deleted', async () => {
+    component.onLeagueChange('Monday');
+
+    await TestBed.inject(LeaguesStore).deleteLeague('Monday');
+    fixture.detectChanges();
+
+    expect(component.games()[0].league).toBe('');
+    expect(component.gameComponents.first.leagueSelector.selectedLeague()).toBe('');
+  });
+
   describe('pin input sheet', () => {
     /**
      * A page tap landing on something nested inside `container` (a tag name or a

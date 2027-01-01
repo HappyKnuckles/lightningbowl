@@ -2,7 +2,7 @@ import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, ElementRef, Signal, signal, ViewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ImpactStyle } from '@capacitor/haptics';
-import { AlertController, RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
+import { RefresherCustomEvent, SegmentCustomEvent } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -59,6 +59,7 @@ import { ChartGenerationService } from 'src/app/core/services/chart/chart-genera
 import { GameStatsService } from 'src/app/core/services/game-stats/game-stats.service';
 import { HapticService } from 'src/app/core/services/haptic/haptic.service';
 import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-league/hidden-league.service';
+import { LeagueDialogService } from 'src/app/core/services/league-dialog/league-dialog.service';
 import { LoadingService } from 'src/app/core/services/loader/loading.service';
 import { ToastService } from 'src/app/core/services/toast/toast.service';
 import { BallsStore } from 'src/app/core/stores/balls.store';
@@ -320,12 +321,12 @@ export class LeaguePage {
     private hapticService: HapticService,
     private statService: GameStatsService,
     public loadingService: LoadingService,
-    private alertController: AlertController,
     private modalController: ModalController,
     private actionSheetController: ActionSheetController,
     private toastService: ToastService,
     private chartService: ChartGenerationService,
     private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
+    private leagueDialogService: LeagueDialogService,
   ) {
     addIcons({
       addOutline,
@@ -516,30 +517,7 @@ export class LeaguePage {
 
   async deleteLeague(league: string): Promise<void> {
     this.hapticService.vibrate(ImpactStyle.Heavy);
-    const alert = await this.alertController.create({
-      header: 'Confirm Deletion',
-      message: 'Are you sure you want to delete this league?',
-      buttons: [
-        {
-          text: 'Cancel',
-          role: 'cancel',
-        },
-        {
-          text: 'Delete',
-          handler: async () => {
-            try {
-              await this.leaguesStore.deleteLeague(league);
-              this.toastService.showToast(TOAST_MESSAGES.leagueDeleteSuccess, 'remove-outline');
-            } catch (error) {
-              this.toastService.showToast(TOAST_MESSAGES.leagueDeleteError, 'bug', true);
-              console.error('Error deleting league:', error);
-            }
-          },
-        },
-      ],
-    });
-
-    await alert.present();
+    await this.leagueDialogService.deleteLeague(league);
   }
 
   private async openLeagueForm(league?: League, newSeason = false): Promise<string | undefined> {

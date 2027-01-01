@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, model, OnInit, output, signal } from '@angular/core';
-import { AlertController } from '@ionic/angular/lazy';
 import {
   IonButton,
   IonButtons,
@@ -21,11 +20,10 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { addOutline, checkmarkOutline, chevronExpandOutline, createOutline, trashOutline, trophyOutline } from 'ionicons/icons';
-import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
 import { SearchBlurDirective } from 'src/app/core/directives/search-blur/search-blur.directive';
 import { AnalyticsService } from 'src/app/core/services/analytics/analytics.service';
 import { HiddenLeagueSelectionService } from 'src/app/core/services/hidden-league/hidden-league.service';
-import { ToastService } from 'src/app/core/services/toast/toast.service';
+import { LeagueDialogService } from 'src/app/core/services/league-dialog/league-dialog.service';
 import { LeaguesStore } from 'src/app/core/stores/leagues.store';
 import { currentSeason } from 'src/app/core/utils/league-utils/league.utils';
 import { readRecentLeagues, saveRecentLeagues } from 'src/app/core/utils/league-utils/recent-leagues.utils';
@@ -114,9 +112,8 @@ export class LeagueSelectorComponent implements OnInit {
 
   constructor(
     public leaguesStore: LeaguesStore,
-    private toastService: ToastService,
-    private alertController: AlertController,
     private hiddenLeagueSelectionService: HiddenLeagueSelectionService,
+    private leagueDialogService: LeagueDialogService,
   ) {
     addIcons({ trophyOutline, addOutline, checkmarkOutline, createOutline, trashOutline, chevronExpandOutline });
   }
@@ -156,7 +153,7 @@ export class LeagueSelectorComponent implements OnInit {
     const { data, role } = await modal.onWillDismiss<{ name: string }>();
     if (name !== this.selectedLeague()) return;
     if (role === 'confirm' && data && data.name !== name) this.applySelection(data.name);
-    if (role === 'delete') this.applySelection('');
+    if (role === 'delete') this.applySelection(data?.name ?? '');
   }
 
   /** Opens the New Event form with the searched name, and picks the event once it's saved. */
@@ -175,32 +172,8 @@ export class LeagueSelectorComponent implements OnInit {
   }
 
   async openDeleteAlert(league: string): Promise<void> {
-    const alert = await this.alertController.create({
-      header: 'Confirm Deletion',
-      message: `Are you sure you want to delete "${league}"?`,
-      buttons: [
-        {
-          text: 'Cancel',
-          role: 'cancel',
-        },
-        {
-          text: 'Delete',
-          handler: async () => {
-            try {
-              await this.leaguesStore.deleteLeague(league);
-              this.toastService.showToast(TOAST_MESSAGES.leagueDeleteSuccess, 'remove-outline');
-              if (league === this.selectedLeague()) {
-                this.applySelection('');
-              }
-            } catch (error) {
-              console.error('Error deleting league:', error);
-              this.toastService.showToast(TOAST_MESSAGES.leagueDeleteError, 'bug', true);
-            }
-          },
-        },
-      ],
-    });
-    await alert.present();
+    const movedTo = await this.leagueDialogService.deleteLeague(league);
+    if (movedTo && league === this.selectedLeague()) this.applySelection(movedTo.name);
   }
 
   private selectLeague(league: string): void {

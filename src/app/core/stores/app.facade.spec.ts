@@ -26,7 +26,7 @@ describe('AppFacade', () => {
   let settingsStore: SpyObj<SettingsStore>;
   let ballService: SpyObj<BallService>;
   let analyticsService: SpyObj<AnalyticsService>;
-  const nameHolder = { renameLeague: vi.fn() };
+  const nameHolder = { renameLeague: vi.fn(), removeLeague: vi.fn() };
 
   function build(): void {
     TestBed.configureTestingModule({
@@ -49,6 +49,7 @@ describe('AppFacade', () => {
 
   beforeEach(() => {
     nameHolder.renameLeague.mockClear();
+    nameHolder.removeLeague.mockClear();
     storageRepository = createSpyObj<StorageRepository>(['create', 'clear']);
     storageRepository.create.mockResolvedValue(undefined);
     storageRepository.clear.mockResolvedValue(undefined);
@@ -266,6 +267,93 @@ describe('AppFacade', () => {
 
       expect(leaguesStore.saveLeague).toHaveBeenCalled();
       expect(gamesStore.saveGamesToLocalStorage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('mergeLeague', () => {
+    const at = (iso: string) => new Date(`${iso}T20:00:00`).getTime();
+
+    beforeEach(() => {
+      leaguesStore.getLeague.mockImplementation((name) => (name ? { name, type: 'league', seasons: [], createdAt: 1 } : undefined));
+      gamesStore.games.mockReturnValue([
+        makeGame({ gameId: 'new', league: 'Monday 25/26', date: at('2025-09-08') }),
+        makeGame({ gameId: 'old', league: 'Monday 24/25', date: at('2024-09-09'), handicap: { value: 20, league: 'Monday 24/25' } }),
+      ]);
+    });
+
+    it('saves the target with the seasons, then moves the games with their handicap, then removes the source', async () => {
+      localStorage.setItem('leagueRecency', JSON.stringify(['Monday 24/25', 'Monday 25/26']));
+
+      const merged = await facade.mergeLeague('Monday 24/25', 'Monday 25/26');
+
+      expect(merged.seasons.map((season) => season.name)).toEqual(['2024/25', '2025/26']);
+      expect(leaguesStore.saveLeague).toHaveBeenCalledWith(merged);
+      expect(gamesStore.saveGamesToLocalStorage).toHaveBeenCalledWith([
+        expect.objectContaining({ gameId: 'old', league: 'Monday 25/26', isPractice: false, handicap: { value: 20, league: 'Monday 25/26' } }),
+      ]);
+      expect(leaguesStore.deleteLeague).toHaveBeenCalledWith('Monday 24/25', 'Monday 25/26');
+      const order = [leaguesStore.saveLeague, gamesStore.saveGamesToLocalStorage, leaguesStore.deleteLeague].map(
+        (step) => step.mock.invocationCallOrder[0],
+      );
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      // filter and draft follow; whether the target is hidden stays as it was
+      expect(nameHolder.renameLeague.mock.calls).toEqual(Array(2).fill(['Monday 24/25', 'Monday 25/26']));
+      expect(nameHolder.removeLeague).toHaveBeenCalledWith('Monday 24/25');
+      expect(JSON.parse(localStorage.getItem('leagueRecency')!)).toEqual(['Monday 25/26']);
+      localStorage.removeItem('leagueRecency');
+    });
+
+    it('keeps the source when the games could not be moved', async () => {
+      gamesStore.saveGamesToLocalStorage.mockRejectedValue(new Error('quota'));
+
+      await expect(facade.mergeLeague('Monday 24/25', 'Monday 25/26')).rejects.toThrow('quota');
+
+      expect(gamesStore.updateGamesInMemory).not.toHaveBeenCalled();
+      expect(leaguesStore.deleteLeague).not.toHaveBeenCalled();
+      expect(nameHolder.renameLeague).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteLeague', () => {
+    beforeEach(() => gamesStore.games.mockReturnValue([makeGame({ gameId: 'a', league: 'Monday' }), makeGame({ gameId: 'b', league: 'Friday' })]));
+
+    it('moves the games to practice before the league goes', async () => {
+      await facade.deleteLeague('Monday', '');
+
+      expect(gamesStore.saveGamesToLocalStorage).toHaveBeenCalledWith([expect.objectContaining({ gameId: 'a', league: '', isPractice: true })]);
+      expect(gamesStore.saveGamesToLocalStorage.mock.invocationCallOrder[0]).toBeLessThan(leaguesStore.deleteLeague.mock.invocationCallOrder[0]);
+      expect(nameHolder.renameLeague.mock.calls).toEqual(Array(2).fill(['Monday', '']));
+      expect(nameHolder.removeLeague).toHaveBeenCalledWith('Monday');
+    });
+
+    it('moves the games to another league', async () => {
+      await facade.deleteLeague('Monday', 'Friday');
+
+      expect(gamesStore.saveGamesToLocalStorage).toHaveBeenCalledWith([
+        expect.objectContaining({ gameId: 'a', league: 'Friday', isPractice: false }),
+      ]);
+      expect(leaguesStore.deleteLeague).toHaveBeenCalledWith('Monday', 'Friday');
+    });
+
+    it('leaves the games, the filter and the hidden leagues alone when they are kept', async () => {
+      localStorage.setItem('leagueRecency', JSON.stringify(['Monday', 'Friday']));
+
+      await facade.deleteLeague('Monday');
+
+      expect(gamesStore.saveGamesToLocalStorage).not.toHaveBeenCalled();
+      expect(leaguesStore.deleteLeague).toHaveBeenCalled();
+      // just the draft: a game in progress can't be entered for a league that's gone
+      expect(nameHolder.renameLeague.mock.calls).toEqual([['Monday', '']]);
+      expect(nameHolder.removeLeague).not.toHaveBeenCalled();
+      expect(JSON.parse(localStorage.getItem('leagueRecency')!)).toEqual(['Friday']);
+      localStorage.removeItem('leagueRecency');
+    });
+
+    it('keeps the league when its games could not be moved', async () => {
+      gamesStore.saveGamesToLocalStorage.mockRejectedValue(new Error('quota'));
+
+      await expect(facade.deleteLeague('Monday', '')).rejects.toThrow('quota');
+      expect(leaguesStore.deleteLeague).not.toHaveBeenCalled();
     });
   });
 

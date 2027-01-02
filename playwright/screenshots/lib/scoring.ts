@@ -4,7 +4,7 @@
  * seeded games look and total exactly like real ones, without importing any
  * Angular code.
  */
-import type { Frame, Game, Throw } from '../../../src/app/core/models/game.model';
+import type { Frame, Game, Throw, ThrowBall } from '../../../src/app/core/models/game.model';
 
 const ALL_PINS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -59,7 +59,7 @@ export interface GameMeta {
   date: number;
   league?: string;
   patterns?: string[];
-  balls?: string[];
+  balls?: ThrowBall[];
   note?: string;
   isPractice?: boolean;
   isSeries?: boolean;
@@ -136,6 +136,15 @@ export function buildPinGame(pinFrames: PinFrame[], meta: GameMeta): Game {
   });
 
   return assemble(frameValues, throwsList, meta, true);
+}
+
+/** Track a ball per throw: `strike` on the first ball of each frame, `spare` on the rest. */
+export function stampThrowBalls(game: Game, balls: { strike: ThrowBall; spare: ThrowBall }): Game {
+  const frames = game.frames.map((frame) => ({
+    ...frame,
+    throws: frame.throws.map((t) => ({ ...t, ball: t.throwIndex === 0 ? balls.strike : balls.spare })),
+  }));
+  return { ...game, frames, ballTracking: 'throw' };
 }
 
 // ---- Authoring helpers for pin-mode frames -------------------------------

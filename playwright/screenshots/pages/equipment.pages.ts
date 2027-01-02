@@ -10,6 +10,15 @@ export class BallsPage extends BasePage {
     await waitForImages(this.page);
   }
 
+  /** Type into the search without committing it, so the suggestions stay open. */
+  async openSuggestions(text: string): Promise<void> {
+    await this.waitForBalls();
+    await this.search(text);
+    await this.active().locator('app-search-suggestions .suggestion-panel').waitFor({ state: 'visible' });
+    await this.waitForSkeletons();
+    await waitForImages(this.page);
+  }
+
   /** Open the similar-movement bottom sheet from the first ball card title. */
   async openSimilarBalls(): Promise<void> {
     await this.waitForBalls();
@@ -36,6 +45,25 @@ export class ArsenalPage extends BasePage {
     await this.waitForArsenal();
     await this.page.locator('ion-reorder-group ion-item[button]').first().click();
     await this.waitForModal();
+    await waitForImages(this.page);
+  }
+
+  /** Open the first arsenal ball on its Drilling tab. */
+  async openDrilling(): Promise<void> {
+    await this.openFirstBall();
+    await this.switchSegment('Drilling', this.page.locator('ion-modal.show-modal'));
+  }
+
+  /** Open the Ball Fit sheet (hand header button). */
+  async openFit(): Promise<void> {
+    await this.active().locator('ion-button:has(ion-icon[name="hand-left-outline"])').click();
+    await this.waitForModal();
+  }
+
+  /** Per-ball performance. */
+  async openStats(): Promise<void> {
+    await this.switchSegment('Stats', this.active());
+    await this.active().locator('app-ball-stats .item-card').first().waitFor({ state: 'visible' });
     await waitForImages(this.page);
   }
 

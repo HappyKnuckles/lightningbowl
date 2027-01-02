@@ -11,29 +11,25 @@ export class AlleyMapPage extends BasePage {
       .waitFor({ state: 'attached', timeout: 20_000 })
       .catch(() => undefined);
     await this.page
-      .locator('img.leaflet-marker-icon')
+      .locator('#map_canvas .alley-pin')
       .first()
       .waitFor({ state: 'visible', timeout: 20_000 })
       .catch(() => undefined);
     await settle(this.page, 900);
   }
 
-  /** Open the popup for the first bowling-alley marker. */
+  /** Open the detail sheet of the first bowling-alley marker. */
   async selectFirstAlley(): Promise<void> {
     await this.waitForMap();
-    await this.page.locator('img.leaflet-marker-icon').first().click();
-    await this.page
-      .locator('.leaflet-popup')
-      .first()
-      .waitFor({ state: 'visible', timeout: 8_000 })
-      .catch(() => undefined);
+    await this.page.locator('#map_canvas .alley-pin').first().click();
+    await this.page.locator('ion-modal.show-modal app-alley-detail-sheet').waitFor({ state: 'visible' });
     await settle(this.page, 500);
   }
 
   /** Type a location into the search bar and let the map recenter. */
   async searchLocation(text: string): Promise<void> {
     await this.waitForMap();
-    await this.search(text);
+    await this.submitSearch(text);
     await settle(this.page, 900);
     await this.waitForMap();
   }

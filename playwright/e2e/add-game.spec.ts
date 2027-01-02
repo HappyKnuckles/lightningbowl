@@ -202,7 +202,7 @@ test.describe('add game — desktop deck', () => {
     await expect(app.page.locator('app-pin-input')).toHaveCount(1);
     await expect(app.page.locator('app-game app-pin-input')).toHaveCount(0);
 
-    await app.active().locator('ion-segment-button', { hasText: 'Game 2' }).click();
+    await app.active().locator('.game-line', { hasText: 'Game 2' }).click();
     await app.page.locator('app-pin-input .confirm-btn').click();
 
     const firstThrow = (game: number) => app.active().locator('app-game').nth(game).locator('.score-throw ion-input').first();
@@ -217,12 +217,24 @@ test.describe('add game — series mode', () => {
 
     await new AddGamePage(app.page).selectMode('3-Series');
 
-    // One segment tab per game in the series, a score bar for the open game and the series, and the series save action.
-    await expect(app.active().locator('ion-segment-button')).toHaveCount(3);
+    // The game on screen gets the grid; the other two fold into one line each.
+    await expect(app.active().locator('.game-line:visible')).toHaveCount(2);
     const bars = app.active().locator('ion-footer .score-bar-head');
     await expect(bars.nth(0)).toHaveText(/Game 1\s*0\s*max 300/);
     await expect(bars.nth(1)).toHaveText(/Series\s*0\s*max 900/);
     await expect(app.active().locator('ion-footer ion-button', { hasText: 'Save series' })).toBeVisible();
+  });
+});
+
+test.describe('add game — switching games in a series', () => {
+  test("tapping another game's line puts that game on screen", async ({ app }) => {
+    await app.boot('/tabs/add');
+    await new AddGamePage(app.page).selectMode('3-Series');
+
+    await app.active().locator('.game-line', { hasText: 'Game 3' }).click();
+
+    await expect(app.active().locator('.game-line-label:visible')).toHaveText(['Game 1', 'Game 2']);
+    await expect(app.active().locator('app-game:visible')).toHaveCount(1);
   });
 });
 
@@ -267,7 +279,7 @@ test.describe('add game — details', () => {
   test("in a series, each game's line opens that game's sheet", async ({ app }) => {
     await app.boot('/tabs/add');
     await new AddGamePage(app.page).selectMode('3-Series');
-    await app.active().locator('ion-segment-button', { hasText: 'Game 2' }).click();
+    await app.active().locator('.game-line', { hasText: 'Game 2' }).click();
 
     const lines = app.active().locator('.details-line');
     await lines.nth(1).click();

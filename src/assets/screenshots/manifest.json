@@ -1,6 +1,6 @@
 {
   "generatedFrom": "playwright/screenshots/registry.ts",
-  "count": 39,
+  "count": 50,
   "viewports": {
     "mobile": {
       "viewport": {
@@ -55,6 +55,57 @@
       ]
     },
     {
+      "id": "games.pin-input",
+      "feature": "games",
+      "page": "pin-input",
+      "description": "Pin deck with a split tapped in",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "src/assets/screenshots/games/pin-input.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "src/assets/screenshots/games/pin-input_wide.png"
+        }
+      ]
+    },
+    {
+      "id": "games.ball-select",
+      "feature": "games",
+      "page": "ball-select",
+      "description": "Ball picker for a single throw",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/games/ball-select.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/games/ball-select_wide.png"
+        }
+      ]
+    },
+    {
+      "id": "games.details-sheet",
+      "feature": "games",
+      "page": "details-sheet",
+      "description": "League, balls, pattern and note of a new game",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/games/details-sheet.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/games/details-sheet_wide.png"
+        }
+      ]
+    },
+    {
       "id": "games.series",
       "feature": "games",
       "page": "series",
@@ -68,6 +119,57 @@
         {
           "viewport": "desktop",
           "path": "docs/screenshots/games/series_wide.png"
+        }
+      ]
+    },
+    {
+      "id": "games.series-progress",
+      "feature": "games",
+      "page": "series-progress",
+      "description": "Series under way: one line per other game, full grid for the game on screen",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/games/series-progress.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/games/series-progress_wide.png"
+        }
+      ]
+    },
+    {
+      "id": "games.series-stats",
+      "feature": "games",
+      "page": "series-stats",
+      "description": "Live stats of the series being bowled",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/games/series-stats.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/games/series-stats_wide.png"
+        }
+      ]
+    },
+    {
+      "id": "games.quick-actions",
+      "feature": "games",
+      "page": "quick-actions",
+      "description": "Side menu with scan, import, export and input settings",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/games/quick-actions.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/games/quick-actions_wide.png"
         }
       ]
     },
@@ -109,7 +211,7 @@
       "id": "games.game-details",
       "feature": "games",
       "page": "game-details",
-      "description": "Expanded game scorecard",
+      "description": "Expanded scorecard with the pins and ball of every throw",
       "seed": "rich",
       "files": [
         {
@@ -412,6 +514,23 @@
       ]
     },
     {
+      "id": "equipment.search-suggestions",
+      "feature": "equipment",
+      "page": "search-suggestions",
+      "description": "Search suggestions while typing",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/equipment/search-suggestions.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/equipment/search-suggestions_wide.png"
+        }
+      ]
+    },
+    {
       "id": "equipment.similar-balls",
       "feature": "equipment",
       "page": "similar-balls",
@@ -459,6 +578,57 @@
         {
           "viewport": "desktop",
           "path": "docs/screenshots/equipment/ball-details_wide.png"
+        }
+      ]
+    },
+    {
+      "id": "equipment.ball-drilling",
+      "feature": "equipment",
+      "page": "ball-drilling",
+      "description": "Drilling specs of an arsenal ball (layout, hole sizes, inserts)",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/equipment/ball-drilling.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/equipment/ball-drilling_wide.png"
+        }
+      ]
+    },
+    {
+      "id": "equipment.ball-fit",
+      "feature": "equipment",
+      "page": "ball-fit",
+      "description": "Ball Fit sheet (style, grip, span, PAP)",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/equipment/ball-fit.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/equipment/ball-fit_wide.png"
+        }
+      ]
+    },
+    {
+      "id": "equipment.ball-stats",
+      "feature": "equipment",
+      "page": "ball-stats",
+      "description": "How each arsenal ball performs",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/equipment/ball-stats.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/equipment/ball-stats_wide.png"
         }
       ]
     },
@@ -548,6 +718,23 @@
       ]
     },
     {
+      "id": "patterns.filter",
+      "feature": "patterns",
+      "page": "filter",
+      "description": "Pattern filter modal",
+      "seed": "rich",
+      "files": [
+        {
+          "viewport": "mobile",
+          "path": "docs/screenshots/patterns/filter.png"
+        },
+        {
+          "viewport": "desktop",
+          "path": "docs/screenshots/patterns/filter_wide.png"
+        }
+      ]
+    },
+    {
       "id": "patterns.detail",
       "feature": "patterns",
       "page": "detail",
@@ -585,7 +772,7 @@
       "id": "alley-map.selected",
       "feature": "alley-map",
       "page": "selected",
-      "description": "Selected alley popup",
+      "description": "Selected alley detail sheet",
       "seed": "rich",
       "files": [
         {

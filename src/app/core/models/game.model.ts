@@ -66,9 +66,10 @@ export interface GameDraft {
   totalScores: number[];
   maxScores: number[];
   isPinInputMode: boolean;
-  selectedMode: string;
-  gameIndex: string;
-  segments: string[];
+  /** 1 for a single game, otherwise the games in the series. */
+  gameCount: number;
+  /** The game on screen, counted from 0. */
+  gameIndex: number;
 }
 
 /**

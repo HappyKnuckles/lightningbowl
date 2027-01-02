@@ -8,15 +8,16 @@ This project is provided under a custom license. You are welcome to fork this re
 
 ## Features
 
-- **Flexible score entry** — tap a frame to type scores, or switch to **pin-by-pin input** on a full pin deck (track the pins you hit or the pins you leave), with a quick strike/spare toolbar, undo and a live max-score projection.
+- **Flexible score entry** — tap a frame to type scores, or switch to **pin-by-pin input** on a full pin deck (track the pins you hit or the pins you leave), with split detection, undo and a live max-score projection.
+- **Ball tracking per throw** — pick the ball for every throw right on the pin deck; your strike and spare balls carry over from frame to frame and game to game. Prefer it quick? Track balls per game instead.
 - **Single games & series** — log a single game or a **3, 4, 5 or 6-game series** with live series stats while you bowl.
 - **Scoresheet OCR** — snap a photo of a printed scoresheet to auto-fill your scores (currently West-Bowl format), then fine-tune before saving.
 - **Rich game tagging** — attach a league, oil pattern, ball(s), a note and a practice flag to every game.
 - **Deep statistics** — averages, highs, totals, clean/perfect and special games (Dutch 200, Varipapa 300, all-spare), plus throw, strike, spare and pin-leave breakdowns with charts. Drill into **per-session** stats and **filter** by date, league, pattern, ball and more.
 - **Game history** — a searchable, filterable log; swipe to share, edit or delete, and **export/import to Excel**.
 - **Leagues** — create and manage leagues, view league-specific stats and hide the ones you’re not focused on.
-- **Equipment** — browse a live ball catalogue (powered by bowwwl.com) with search, sort, filter and favorites; inspect RG, differential, core and coverstock; find balls with **similar movement, the same core or the same coverstock**; build your **arsenal**; and **compare balls** side by side with hook/length/flare metrics and a radar chart.
-- **Oil patterns** — a searchable pattern library with length, volume and ratio details.
+- **Equipment** — browse a live ball catalogue (powered by bowwwl.com) with search, sort, filter and favorites; inspect RG, differential, core and coverstock; find balls with **similar movement, the same core or the same coverstock**; build your **arsenal** with each ball’s **drilling specs** (layout, hole sizes, inserts) and your ball fit; see **how each ball performs**; and **compare balls** side by side with hook/length/flare metrics and a radar chart.
+- **Oil patterns** — a searchable pattern library you can **filter** by category, distance, volume, ratio and more, with **oil graphs** across the boards and down the lane.
 - **Find alleys** — a map of nearby bowling alleys with search and details.
 - **Make it yours** — multiple color themes, a custom name, a spare-name reference and a “games to reach your goal average” calculator.
 - **Cloud sync & backup** — keep your data safe and synced across devices.
@@ -26,15 +27,21 @@ This project is provided under a custom license. You are welcome to fork this re
 
 ### Add Games
 
-Log games effortlessly on the "Add" page. Score by tapping frames or flip to **pin-by-pin input** on a full pin deck, using a quick strike/spare toolbar with undo. You can even upload a photo of your scoresheet to enter scores automatically via OCR (currently compatible with West-Bowl’s scoring system), then tag each game with a league, pattern, ball and note.
+Log games effortlessly on the "Add" page. Type your scores into the frames, or flip to **pin-by-pin input**: tap the pins on a full pin deck, which names your leave, flags splits and lets you undo. You can even upload a photo of your scoresheet to enter scores automatically via OCR (currently compatible with West-Bowl’s scoring system), then tag each game with a league, pattern, ball and note.
 
-<img src="src/assets/screenshots/games/score-entry.png" alt="Pin-by-pin input" width="300"/>
+<img src="src/assets/screenshots/games/pin-input.png" alt="Pin-by-pin input" width="300"/> <img src="src/assets/screenshots/games/score-entry.png" alt="Game in progress" width="300"/> <img src="docs/screenshots/games/details-sheet.png" alt="Game details" width="300"/>
+
+### Ball per Throw
+
+Track which ball you threw on every single throw. Pick it in the corner of the pin deck and it stays: your strike ball comes back for the next first ball, your spare ball for the next spare. Each throw shows its ball on the scorecard, in New Game and later in your history.
+
+<img src="docs/screenshots/games/ball-select.png" alt="Ball picker" width="300"/>
 
 ### Series Play & Live Stats
 
-Bowling more than one game? Switch between single and **3-4-5-6 series** modes and follow your series stats live as you go.
+Bowling more than one game? Switch between single and **3-4-5-6 series** modes and follow your series stats live as you go. The game you’re bowling gets the full scorecard; the others fold into one line each, a tap away.
 
-<img src="docs/screenshots/games/series.png" alt="Series mode" width="300"/> <img src="docs/screenshots/games/mode-select.png" alt="Series mode select" width="300"/>
+<img src="docs/screenshots/games/series-progress.png" alt="Series in progress" width="300"/> <img src="docs/screenshots/games/series-stats.png" alt="Live series stats" width="300"/> <img src="docs/screenshots/games/mode-select.png" alt="Series mode select" width="300"/>
 
 ### View Statistics
 
@@ -56,7 +63,7 @@ Zoom in on a single session with the date picker, or filter every stat — and y
 
 ### Game History
 
-In the "History" section, you’ll find a detailed log of all your past games. Swipe right to share, swipe even further to edit, or swipe left to delete. You can also export your game history to a readable Excel file or import games using the same format.
+In the "History" section, you’ll find a detailed log of all your past games. Swipe right to share, swipe even further to edit, or swipe left to delete. Open a game to see its scorecard with the pins and ball of every throw. You can also export your game history to a readable Excel file or import games using the same format.
 
 <img src="docs/screenshots/games/history.png" alt="Game history list" width="300"/> <img src="src/assets/screenshots/games/game-details.png" alt="Expanded scorecard" width="300"/>
 
@@ -71,6 +78,12 @@ Manage your leagues in the "Leagues" tab. You can add new leagues, view your per
 Keep track of the balls you actually throw in the "Arsenal" section, accessible via the "More" tab. Add balls from the library or with the quick add-ball typeahead, and tap any ball to open its full detail — brand, core and coverstock specs and factory finish.
 
 <img src="src/assets/screenshots/equipment/arsenal.png" alt="Arsenal" width="300"/> <img src="docs/screenshots/equipment/arsenal-add.png" alt="Add ball to arsenal" width="300"/> <img src="docs/screenshots/equipment/ball-details.png" alt="Ball detail" width="300"/>
+
+### Drilling Specs & Ball Stats
+
+Note how each ball is drilled — Dual Angle or VLS layout, hole sizes and inserts — and keep your grip, span and PAP in one shared Ball Fit for one- or two-handed bowling. The Stats tab shows how each ball in your arsenal performs.
+
+<img src="docs/screenshots/equipment/ball-drilling.png" alt="Drilling specs" width="300"/> <img src="docs/screenshots/equipment/ball-fit.png" alt="Ball fit" width="300"/> <img src="docs/screenshots/equipment/ball-stats.png" alt="Ball stats" width="300"/>
 
 ### Ball Library
 
@@ -92,9 +105,9 @@ Put up to three balls head to head. The comparison view lines up their specs and
 
 ### Pattern Library
 
-Explore and search oil patterns in the "Pattern Library", accessible via the "More" tab. Open any pattern to see its length, volume and ratio, so you can prepare for different lane conditions.
+Explore and search oil patterns in the "Pattern Library", accessible via the "More" tab. Filter by category, distance, volume, ratio and more, and open any pattern to see its length, volume and ratio next to **oil graphs** across the boards and down the lane, so you can prepare for different lane conditions.
 
-<img src="src/assets/screenshots/patterns/library.png" alt="Pattern library" width="300"/> <img src="docs/screenshots/patterns/detail.png" alt="Pattern detail" width="300"/>
+<img src="src/assets/screenshots/patterns/library.png" alt="Pattern library" width="300"/> <img src="docs/screenshots/patterns/filter.png" alt="Pattern filter" width="300"/> <img src="docs/screenshots/patterns/detail.png" alt="Pattern detail" width="300"/>
 
 ### Find Alleys
 

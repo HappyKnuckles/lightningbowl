@@ -95,6 +95,91 @@
   }
 }
 
+// A game's line and its grid each sit in a fold. Switching games closes one and opens the other at the
+// same pace, so the lines in between slide instead of jumping. Closed folds can't be tapped or focused.
+.game-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 300ms;
+
+  &.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.game-fold-content {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.game-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 16px);
+  height: 44px;
+  margin: 0 8px 4px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ion-color-step-100, #1a1a1a);
+  color: var(--ion-text-color);
+  text-align: start;
+}
+
+.game-line-label {
+  flex: none;
+  width: fit-content;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ion-color-medium);
+}
+
+.game-line-marks {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.75rem;
+  color: var(--ion-color-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.game-line-score {
+  flex: none;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.game-line.not-started {
+  .game-line-marks,
+  .game-line-score {
+    color: var(--ion-color-medium);
+  }
+
+  .game-line-marks {
+    font-family: inherit;
+  }
+}
+
+.active-game app-game {
+  display: block;
+  margin-bottom: 4px;
+}
+
 // Centred under the games, the full width of the page. The deck lays itself out from its own
 // width (container queries), so it has to get the page's width rather than shrink to fit.
 .inline-deck app-pin-input {

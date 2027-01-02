@@ -122,7 +122,8 @@ and/or the install-prompt component), then run `npm run update:screenshots`.
 | `seed` | `'rich'` (default) or `'empty'` |
 | `viewports` | `['mobile']`, `['desktop']`, or both (controls whether `_wide` is made) |
 | `prepare` | reach the desired state (open modal, switch tab, …) |
-| `extraLocal` | extra `localStorage` merged onto the seed (e.g. the `start` draft) |
+| `extraLocal` | extra `localStorage` merged onto the seed (e.g. the `score-entry` draft) |
+| `extraIdb` | extra Ionic Storage entries on top of the seed (e.g. the per-throw game in `game-details`) |
 | `fullPage` / `clip` | full scrollable capture / single-element capture |
 
 ## Viewports

@@ -18,3 +18,12 @@ export type PatternPage = ApiSchemas['PatternPageV2'];
 
 /** The query parameters of `GET /api/v2/patterns`. */
 export type PatternQueryParams = NonNullable<operations['getPatternsV2']['parameters']['query']>;
+
+/** One row as it is programmed on the lane machine. */
+export type PatternInputRow = ApiSchemas['PatternInputRow'];
+
+/** A pattern as it is programmed on the lane machine, for adding a custom pattern. */
+export type PatternInput = ApiSchemas['PatternInput'];
+
+/** What the pattern API calculates from a PatternInput, before it is saved. */
+export type PatternCalculation = ApiSchemas['PatternCalculation'];

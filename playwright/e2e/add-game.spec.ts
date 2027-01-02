@@ -193,6 +193,24 @@ async function readSavedGames(app: AppHarness): Promise<Record<string, any>[]> {
   });
 }
 
+test.describe('add game — desktop deck', () => {
+  test('a series has one deck under the games, and it enters into the game on screen', async ({ app }) => {
+    test.skip(test.info().project.name === 'mobile', 'phones show the deck as a sheet');
+    await app.boot('/tabs/add', { extraLocal: { pinInputMode: 'true' } });
+    await new AddGamePage(app.page).selectMode('3-Series');
+
+    await expect(app.page.locator('app-pin-input')).toHaveCount(1);
+    await expect(app.page.locator('app-game app-pin-input')).toHaveCount(0);
+
+    await app.active().locator('ion-segment-button', { hasText: 'Game 2' }).click();
+    await app.page.locator('app-pin-input .confirm-btn').click();
+
+    const firstThrow = (game: number) => app.active().locator('app-game').nth(game).locator('.score-throw ion-input').first();
+    await expect(firstThrow(1)).toHaveJSProperty('value', 'X');
+    await expect(firstThrow(0)).toHaveJSProperty('value', '');
+  });
+});
+
 test.describe('add game — series mode', () => {
   test('switches to a 3-game series', async ({ app }) => {
     await app.boot('/tabs/add');

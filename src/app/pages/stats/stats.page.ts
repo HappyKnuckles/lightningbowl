@@ -10,6 +10,7 @@ import {
   OnInit,
   Signal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -39,6 +40,7 @@ import Chart from 'chart.js/auto';
 import { addIcons } from 'ionicons';
 import { calendarNumber, calendarNumberOutline, filterOutline, trendingDownOutline, trendingUpOutline } from 'ionicons/icons';
 import { TOAST_MESSAGES } from 'src/app/core/constants/toast-messages.constants';
+import { Game } from 'src/app/core/models/game.model';
 import { ChartGenerationService } from 'src/app/core/services/chart/chart-generation.service';
 import { GameFilterService } from 'src/app/core/services/game-filter/game-filter.service';
 import { GameStatsService } from 'src/app/core/services/game-stats/game-stats.service';
@@ -275,9 +277,10 @@ export class StatsPage implements OnInit {
       allPatterns: this.sessionAllPatternStats(),
     }),
   );
+  /** The segment on screen; the chart effect draws its charts. */
+  readonly selectedSegment = signal('Overall');
   chartViewMode: 'week' | 'game' | 'session' | 'monthly' | 'yearly' = 'week';
   averageChartViewMode: 'session' | 'weekly' | 'monthly' | 'yearly' = 'monthly';
-  selectedSegment = 'Overall';
   segments: string[] = ['Overall', 'Throws', 'Spares', 'Pins', 'Balls', 'Sessions'];
 
   // ViewChild signal queries — undefined when the @if block is not rendered
@@ -287,6 +290,15 @@ export class StatsPage implements OnInit {
   readonly throwChart = viewChild<ElementRef>('throwChart');
   readonly scoreDistributionChart = viewChild<ElementRef>('scoreDistributionChart');
   readonly spareDistributionChart = viewChild<ElementRef>('spareDistributionChart');
+
+  private readonly chartCanvases = computed(() => [
+    this.scoreChart(),
+    this.averageScoreChart(),
+    this.scoreDistributionChart(),
+    this.throwChart(),
+    this.pinChart(),
+    this.spareDistributionChart(),
+  ]);
 
   private spareDistributionChartInstance: Chart | null = null;
   private scoreDistributionChartInstance: Chart | null = null;
@@ -312,9 +324,17 @@ export class StatsPage implements OnInit {
   ) {
     addIcons({ filterOutline, calendarNumberOutline, calendarNumber, trendingUpOutline, trendingDownOutline });
 
+    let drawnGames: Game[] | undefined;
     effect(() => {
-      if (this.gameFilterService.filteredGames().length > 0) {
-        this.generateCharts(true);
+      const games = this.gameFilterService.filteredGames();
+      // Draw the charts of the segment on screen, and again whenever a deferred canvas appears (the other segments
+      // and the charts below the fold render when first shown).
+      this.selectedSegment();
+      this.chartCanvases();
+      if (games.length > 0) {
+        const gamesChanged = games !== drawnGames;
+        drawnGames = games;
+        untracked(() => this.generateCharts(gamesChanged));
       }
     });
   }
@@ -346,8 +366,7 @@ export class StatsPage implements OnInit {
   }
 
   onSegmentChanged(event: SegmentCustomEvent): void {
-    this.selectedSegment = event.detail.value?.toString() || 'Overall';
-    this.generateCharts();
+    this.selectedSegment.set(event.detail.value?.toString() || 'Overall');
     setTimeout(() => {
       this.content().scrollToTop(300);
     }, 300);
@@ -355,14 +374,14 @@ export class StatsPage implements OnInit {
 
   private generateCharts(isReload?: boolean): void {
     if (this.gameFilterService.filteredGames().length > 0) {
-      if (this.selectedSegment === 'Overall') {
+      if (this.selectedSegment() === 'Overall') {
         this.generateScoreChart(isReload);
         this.generateAverageScoreChart(isReload);
         this.generateScoreDistributionChart(isReload);
-      } else if (this.selectedSegment === 'Spares') {
+      } else if (this.selectedSegment() === 'Spares') {
         this.generatePinChart(isReload);
         this.generateSpareDistributionChart(isReload);
-      } else if (this.selectedSegment === 'Throws') {
+      } else if (this.selectedSegment() === 'Throws') {
         this.generateThrowChart(isReload);
       }
     }
@@ -396,10 +415,16 @@ export class StatsPage implements OnInit {
     this.generateAverageScoreChart(true);
   }
 
+  /** A chart is drawn on one canvas; when @if or @defer replaced that canvas, the chart has to be built anew. */
+  private isNewCanvas(instance: Chart | null, canvas: ElementRef): boolean {
+    return !instance || instance.canvas !== canvas.nativeElement;
+  }
+
   private generateScoreChart(isReload?: boolean): void {
     try {
       const canvas = this.scoreChart();
       if (!canvas) return;
+      const rebuild = this.isNewCanvas(this.scoreChartInstance, canvas) || isReload;
 
       this.scoreChartInstance = this.chartService.generateScoreChart(
         canvas,
@@ -407,7 +432,7 @@ export class StatsPage implements OnInit {
         this.scoreChartInstance!,
         this.chartViewMode,
         () => this.toggleChartView(),
-        isReload,
+        rebuild,
       );
     } catch (error) {
       this.toastService.showToast(TOAST_MESSAGES.chartGenerationError, 'bug', true);
@@ -419,6 +444,7 @@ export class StatsPage implements OnInit {
     try {
       const canvas = this.averageScoreChart();
       if (!canvas) return;
+      const rebuild = this.isNewCanvas(this.averageScoreChartInstance, canvas) || isReload;
 
       this.averageScoreChartInstance = this.chartService.generateAverageScoreChart(
         canvas,
@@ -426,7 +452,7 @@ export class StatsPage implements OnInit {
         this.averageScoreChartInstance!,
         this.averageChartViewMode,
         () => this.toggleAverageChartView(),
-        isReload,
+        rebuild,
       );
     } catch (error) {
       this.toastService.showToast(TOAST_MESSAGES.chartGenerationError, 'bug', true);
@@ -438,12 +464,13 @@ export class StatsPage implements OnInit {
     try {
       const canvas = this.scoreDistributionChart();
       if (!canvas) return;
+      const rebuild = this.isNewCanvas(this.scoreDistributionChartInstance, canvas) || isReload;
 
       this.scoreDistributionChartInstance = this.chartService.generateScoreDistributionChart(
         canvas,
         this.chartGames(),
         this.scoreDistributionChartInstance!,
-        isReload,
+        rebuild,
       );
     } catch (error) {
       this.toastService.showToast(TOAST_MESSAGES.chartGenerationError, 'bug', true);
@@ -455,12 +482,13 @@ export class StatsPage implements OnInit {
     try {
       const canvas = this.spareDistributionChart();
       if (!canvas) return;
+      const rebuild = this.isNewCanvas(this.spareDistributionChartInstance, canvas) || isReload;
 
       this.spareDistributionChartInstance = this.chartService.generateSpareDistributionChart(
         canvas,
         this.statsService.currentStats(),
         this.spareDistributionChartInstance!,
-        isReload,
+        rebuild,
       );
     } catch (error) {
       this.toastService.showToast(TOAST_MESSAGES.chartGenerationError, 'bug', true);
@@ -472,8 +500,9 @@ export class StatsPage implements OnInit {
     try {
       const canvas = this.pinChart();
       if (!canvas) return;
+      const rebuild = this.isNewCanvas(this.pinChartInstance, canvas) || isReload;
 
-      this.pinChartInstance = this.chartService.generatePinChart(canvas, this.statsService.currentStats(), this.pinChartInstance!, isReload);
+      this.pinChartInstance = this.chartService.generatePinChart(canvas, this.statsService.currentStats(), this.pinChartInstance!, rebuild);
     } catch (error) {
       this.toastService.showToast(TOAST_MESSAGES.chartGenerationError, 'bug', true);
       console.error('Error generating pin chart:', error);
@@ -484,8 +513,9 @@ export class StatsPage implements OnInit {
     try {
       const canvas = this.throwChart();
       if (!canvas) return;
+      const rebuild = this.isNewCanvas(this.throwChartInstance, canvas) || isReload;
 
-      this.throwChartInstance = this.chartService.generateThrowChart(canvas, this.statsService.currentStats(), this.throwChartInstance!, isReload);
+      this.throwChartInstance = this.chartService.generateThrowChart(canvas, this.statsService.currentStats(), this.throwChartInstance!, rebuild);
     } catch (error) {
       this.toastService.showToast(TOAST_MESSAGES.chartGenerationError, 'bug', true);
       console.error('Error generating throw chart:', error);

@@ -153,7 +153,6 @@ export class LeagueSelectorComponent implements OnInit {
     const { data, role } = await modal.onWillDismiss<{ name: string }>();
     if (name !== this.selectedLeague()) return;
     if (role === 'confirm' && data && data.name !== name) this.applySelection(data.name);
-    if (role === 'delete') this.applySelection(data?.name ?? '');
   }
 
   /** Opens the New Event form with the searched name, and picks the event once it's saved. */

@@ -1,9 +1,11 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActionSheetButton, ActionSheetController } from '@ionic/angular';
 import { Game } from 'src/app/core/models/game.model';
 import { League } from 'src/app/core/models/league.model';
 import { PIN_STAT_DEFINITIONS } from 'src/app/core/configs/stat-definitions/stat-definitions';
 import { GameStatsService } from 'src/app/core/services/game-stats/game-stats.service';
+import { LeagueDialogService } from 'src/app/core/services/league-dialog/league-dialog.service';
 import { AppFacade } from 'src/app/core/stores/app.facade';
 import { BallsStore } from 'src/app/core/stores/balls.store';
 import { GamesStore } from 'src/app/core/stores/games.store';
@@ -70,6 +72,57 @@ describe('LeaguePage', () => {
     fixture = TestBed.createComponent(LeaguePage);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('actions of the opened league', () => {
+    const dialog = { deleteLeague: vi.fn(), mergeLeague: vi.fn(), mergeTargets: vi.fn() };
+    const choose = async (role: string) => {
+      const create = vi.spyOn(TestBed.inject(ActionSheetController), 'create').mockResolvedValue({
+        present: () => Promise.resolve(),
+        onDidDismiss: () => Promise.resolve({ role }),
+      } as HTMLIonActionSheetElement);
+      await component.openActions();
+      return (create.mock.lastCall![0]!.buttons as ActionSheetButton[]).map((button) => button.role);
+    };
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      const service = TestBed.inject(LeagueDialogService);
+      vi.spyOn(service, 'mergeTargets').mockImplementation(dialog.mergeTargets.mockReturnValue(['Sunday']));
+      vi.spyOn(service, 'mergeLeague').mockImplementation(dialog.mergeLeague);
+      vi.spyOn(service, 'deleteLeague').mockImplementation(dialog.deleteLeague);
+      leagueList.set([thursday, { name: 'Sunday', type: 'league', seasons: [], createdAt: 0 }]);
+      component.openLeague('Thursday');
+    });
+
+    it('goes on with the merged league, and stays when merging is cancelled', async () => {
+      dialog.mergeLeague.mockResolvedValueOnce(null);
+      expect(await choose('merge')).toEqual(['edit', 'merge', 'destructive', 'cancel']);
+      expect(component.selectedLeague()).toBe('Thursday');
+
+      dialog.mergeLeague.mockResolvedValueOnce(leagueList()[1]);
+      await choose('merge');
+      expect(dialog.mergeLeague).toHaveBeenLastCalledWith(thursday);
+      expect(component.selectedLeague()).toBe('Sunday');
+    });
+
+    it('only offers merging for leagues with another one to merge into', async () => {
+      dialog.mergeTargets.mockReturnValue([]);
+      expect(await choose('cancel')).not.toContain('merge');
+      dialog.mergeTargets.mockReturnValue(['Sunday']);
+      leagueList.set([{ ...thursday, type: 'tournament', seasons: [] }]);
+      expect(await choose('cancel')).not.toContain('merge');
+    });
+
+    it('closes the league once it is deleted', async () => {
+      dialog.deleteLeague.mockResolvedValueOnce(null);
+      await choose('destructive');
+      expect(component.selectedLeague()).toBe('Thursday');
+
+      dialog.deleteLeague.mockResolvedValueOnce({ name: '' });
+      await choose('destructive');
+      expect(component.selectedLeague()).toBeNull();
+    });
   });
 
   it('should create', () => {

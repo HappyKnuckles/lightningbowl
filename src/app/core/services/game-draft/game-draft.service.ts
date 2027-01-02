@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { GameDraft } from '../../models/game.model';
 
+type LegacyGameDraft = Omit<GameDraft, 'gameCount' | 'gameIndex'> & { gameIndex: string; selectedMode: string };
+
 @Injectable({ providedIn: 'root' })
 export class GameDraftService {
   private readonly DRAFT_KEY = 'bowling_game_draft';
@@ -35,7 +37,7 @@ export class GameDraftService {
     if (!draftJson) return null;
 
     try {
-      const draft: GameDraft = JSON.parse(draftJson);
+      const draft = this.upgradeDraft(JSON.parse(draftJson));
       const now = Date.now();
 
       if (now - draft.timestamp > this.DRAFT_TTL) {
@@ -53,5 +55,17 @@ export class GameDraftService {
 
   clear(): void {
     localStorage.removeItem(this.DRAFT_KEY);
+  }
+
+  /** Drafts from app versions before `gameCount` named the mode ("3-Series") and the open game ("Game 2") instead. */
+  private upgradeDraft(stored: GameDraft | LegacyGameDraft): GameDraft {
+    if ('gameCount' in stored) return stored;
+
+    const { selectedMode, gameIndex, ...draft } = stored;
+    return {
+      ...draft,
+      gameCount: parseInt(selectedMode, 10) || 1,
+      gameIndex: Math.max(0, parseInt(gameIndex.replace('Game ', ''), 10) - 1 || 0),
+    };
   }
 }

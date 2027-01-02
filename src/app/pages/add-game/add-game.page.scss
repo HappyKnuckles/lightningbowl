@@ -124,7 +124,6 @@
   overflow: hidden;
 }
 
-// One line per game that isn't on screen: tap it to switch.
 .game-line {
   display: flex;
   align-items: center;
@@ -132,24 +131,17 @@
   width: calc(100% - 16px);
   height: 44px;
   margin: 0 8px 4px;
-  padding: 0 8px 0 12px;
+  padding: 0 12px;
   border: 0;
   border-radius: 12px;
   background: var(--ion-color-step-100, #1a1a1a);
   color: var(--ion-text-color);
-  font: inherit;
   text-align: start;
-
-  ion-icon {
-    flex: none;
-    font-size: 0.875rem;
-    color: var(--ion-color-medium);
-  }
 }
 
 .game-line-label {
   flex: none;
-  width: 24px;
+  width: fit-content;
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--ion-color-medium);

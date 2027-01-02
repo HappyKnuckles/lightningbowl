@@ -35,7 +35,8 @@
     "statusBar.debuggingForeground": "#15202b",
     "activityBar.activeBorder": "#15202b",
     "activityBarTop.activeBorder": "#15202b",
-    "statusBar.inactiveBackground": "#61dafb"
+    "statusBar.inactiveBackground": "#61dafb",
+    "modernActivityBarItem.activeForeground": "#15202b"
   },
   
   "editor.codeActionsOnSave": {

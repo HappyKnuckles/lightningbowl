@@ -4,7 +4,7 @@
       <ion-menu-button menu="main-menu"></ion-menu-button>
     </ion-buttons>
     <ion-title style="cursor: pointer" (click)="presentActionSheet()">
-      New {{ selectedMode() === "Single" ? "Game" : selectedMode() }}
+      New {{ isSeries() ? gameCount() + "-Series" : "Game" }}
       <ion-icon class="mode-chevron" name="chevron-down" size="big" [class.open]="sheetOpen"></ion-icon>
     </ion-title>
     <ion-buttons slot="end">
@@ -51,18 +51,17 @@
     in order around it. Every game keeps its line and its own app-game (and its pickers) in the page; switching
     games animates the one closed and the other open.
   -->
-  @for (vm of gameVms(); track vm.segment; let i = $index) {
-    <div class="game-fold" [class.open]="i !== activeSegmentIndex()">
+  @for (vm of gameVms(); track $index; let i = $index) {
+    <div class="game-fold" [class.open]="i !== openGameIndex()">
       <div class="game-fold-content">
         <button class="game-line" type="button" [class.not-started]="!vm.marks" (click)="selectGame(i)">
-          <span class="game-line-label">G{{ i + 1 }}</span>
+          <span class="game-line-label">Game {{ i + 1 }}</span>
           <span class="game-line-marks">{{ vm.marks || "Not started" }}</span>
           <span class="game-line-score">{{ vm.marks ? vm.game.totalScore : "–" }}</span>
-          <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
         </button>
       </div>
     </div>
-    <div class="game-fold" [class.open]="i === activeSegmentIndex()">
+    <div class="game-fold" [class.open]="i === openGameIndex()">
       <div class="game-fold-content active-game">
         <app-game
           #gameRef
@@ -78,7 +77,7 @@
           [isGameComplete]="vm.isGameComplete"
           [isPinInputMode]="isPinInputMode()"
           [pinsLeftStanding]="vm.pinsLeftStanding"
-          [showStatsButton]="selectedMode() !== 'Single'"
+          [showStatsButton]="isSeries()"
           [spareDisabled]="toolbarDisabledState.spareDisabled"
           [statsEnabled]="hasLiveStats()"
           [strikeDisabled]="toolbarDisabledState.strikeDisabled"
@@ -189,7 +188,7 @@
 
 <!--
   The one pin deck for New Game. On phones it sits in the sheet above; elsewhere it's inline under the
-  games, outside the segments: one deck for the whole series that always enters the throw of the game
+  games, outside the games themselves: one deck for the whole series that always enters the throw of the game
   on screen (pinSheetVm), so switching games doesn't slide it away with the game.
 -->
 <ng-template #pinDeck let-sheet>
@@ -205,12 +204,12 @@
     [selectedPins]="pinSheetSelection()"
     [sheet]="sheet"
     [showBallSelector]="deckVm.showBallSelector"
-    [showStatsButton]="selectedMode() !== 'Single'"
+    [showStatsButton]="isSeries()"
     [statsEnabled]="hasLiveStats()"
-    (ballSelected)="onSheetBallSelected($event, activeSegmentIndex())"
+    (ballSelected)="onSheetBallSelected($event, openGameIndex())"
     (selectedPinsChange)="onPinSheetSelectionChange($event)"
     (statsClick)="onSeriesStatsClick()"
-    (throwConfirmed)="onPinThrowConfirmed($event, activeSegmentIndex())"
-    (undoRequested)="handlePinUndoRequested(activeSegmentIndex())">
+    (throwConfirmed)="onPinThrowConfirmed($event, openGameIndex())"
+    (undoRequested)="handlePinUndoRequested(openGameIndex())">
   </app-pin-input>
 </ng-template>

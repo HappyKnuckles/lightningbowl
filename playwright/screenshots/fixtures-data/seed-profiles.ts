@@ -8,13 +8,14 @@
  * Game scores/dates are fully fixed (computed from REFERENCE_NOW) so every
  * chart, average and "session" grouping is identical on every run.
  */
-import type { Ball } from '../../../src/app/core/models/ball.model';
-import type { Game } from '../../../src/app/core/models/game.model';
+import type { Ball, BallDrilling } from '../../../src/app/core/models/ball.model';
+import type { BowlerFit } from '../../../src/app/core/models/fit.model';
+import type { Game, ThrowBall } from '../../../src/app/core/models/game.model';
 import type { SeedBundle } from '../lib/seed';
 import type { SeedProfileName } from '../lib/types';
 import { REFERENCE_NOW } from '../lib/constants';
-import { StorageKeys } from '../../../src/app/core/services/storage/storage-keys';
-import { buildGame, buildPinGame, op, sp, X, type GameMeta, type PinFrame } from '../lib/scoring';
+import { SETTINGS_KEYS, StorageKeys } from '../../../src/app/core/services/storage/storage-keys';
+import { buildGame, buildPinGame, op, sp, stampThrowBalls, X, type GameMeta, type PinFrame } from '../lib/scoring';
 import REAL_BALLS_JSON from './real-balls.json';
 
 // Real balls captured from the live API (npm run capture:fixtures or fetched
@@ -38,7 +39,11 @@ const STRIKE_THROW = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const TENTH_TURKEY: PinFrame = [STRIKE_THROW, STRIKE_THROW, STRIKE_THROW];
 const TENTH_SPARE_FILL: PinFrame = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [10], STRIKE_THROW];
 
-const ball = (i: number) => REAL_BALLS[i % REAL_BALLS.length].ball_name;
+/** A seeded arsenal ball as games store it. */
+export const ball = (i: number): ThrowBall => {
+  const { ball_name, core_weight } = REAL_BALLS[i % REAL_BALLS.length];
+  return { name: ball_name, weight: core_weight };
+};
 const pattern = (i: number) => PATTERN_TITLES[i % PATTERN_TITLES.length];
 
 // ---- Non-pin frame templates (drive scores, charts, distributions) -------
@@ -144,6 +149,32 @@ function buildGames(): Game[] {
   return games;
 }
 
+/**
+ * The newest series' first game (the one on top of the history), bowled pin by pin with a ball per
+ * throw. Not part of the rich seed: New Game carries the balls of the last such game over.
+ */
+export function throwTrackedGameEntry(): [string, Game] {
+  const games = buildGames();
+  const newestSeries = games[games.length - 1].seriesId;
+  const game = games.find((g) => g.seriesId === newestSeries)!;
+  const pinGame = buildPinGame(PIN_GAMES[0], { ...game, balls: undefined });
+  return [StorageKeys.game(game.gameId), stampThrowBalls(pinGame, { strike: ball(0), spare: ball(4) })];
+}
+
+// How the first arsenal balls are drilled (index = arsenal position), and the hand they're drilled for.
+const DRILLINGS: BallDrilling[] = [
+  {
+    layout: { system: 'dual-angle', drillingAngle: 50, pinToPap: 4.5, valAngle: 40 },
+    thumbSize: 63 / 64,
+    middleFingerSize: 41 / 64,
+    ringFingerSize: 39 / 64,
+    thumbInsert: 'Turbo Switch Grip',
+    fingerInserts: 'Vise Pro #1',
+  },
+  { layout: { system: 'vls', pinToPap: 5, psaToPap: 4, pinBuffer: 2 } },
+];
+const BOWLER_FIT: BowlerFit = { style: 'one-handed', grip: 'fingertip', middleSpan: 4.5, ringSpan: 4.625, papOver: 5.25, papVertical: 0.75 };
+
 const LEAGUE_NAMES = ['Monday Night League', 'City Classic'];
 
 function richBundle(): SeedBundle {
@@ -155,8 +186,10 @@ function richBundle(): SeedBundle {
 
   // Arsenal: a handful of real balls, ordered. Their thumbnails resolve to real
   // product images on bowwwl.com.
-  const arsenalBalls = REAL_BALLS.slice(0, 5).map((b, pos) => ({ ...b, position: pos + 1 }));
+  const arsenalBalls = REAL_BALLS.slice(0, 5).map((b, pos) => ({ ...b, position: pos + 1, drilling: DRILLINGS[pos] }));
   for (const b of arsenalBalls) idb.push([StorageKeys.arsenal(b.ball_id, b.core_weight), b]);
+
+  idb.push([SETTINGS_KEYS.bowlerFit, BOWLER_FIT]);
 
   const local: Record<string, string> = {
     username: 'Nico',

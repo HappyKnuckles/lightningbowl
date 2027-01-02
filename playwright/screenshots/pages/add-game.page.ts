@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test';
-import { settle } from '../lib/stabilize';
+import { settle, waitForImages } from '../lib/stabilize';
 import { BasePage } from './base.page';
 
 /** New Game / score-entry page. */
@@ -92,6 +92,38 @@ export class AddGamePage extends BasePage {
     // The sheet can go away between the two checks; a button that vanished means the same as a locked one.
     const disabled = await gutter.getAttribute('aria-disabled', { timeout: 1000 }).catch(() => 'true');
     return disabled === 'true';
+  }
+
+  /** Tap pins on the deck by number, without confirming the throw. */
+  async tapPins(...pins: number[]): Promise<void> {
+    await this.openPinDeck();
+    for (const pin of pins) {
+      await this.page.locator('app-pin-input ion-button.pin', { hasText: new RegExp(`^\\s*${pin}\\s*$`) }).click();
+    }
+    await settle(this.page, 300);
+  }
+
+  /** Open the ball picker from the corner of the pin deck. */
+  async openBallSelect(): Promise<void> {
+    await this.openPinDeck();
+    await this.page.locator('app-pin-input .ball-selector-corner ion-button').click();
+    await this.page.locator('ion-modal.ball-modal.show-modal ion-item').first().waitFor({ state: 'visible' });
+    await waitForImages(this.page);
+  }
+
+  /** Open the live series stats from the pin deck. */
+  async openSeriesStats(): Promise<void> {
+    await this.openPinDeck();
+    await this.page.locator('app-pin-input .stats-btn').click();
+    await this.page.locator('ion-modal.show-modal app-stat-display').waitFor({ state: 'visible' });
+    await settle(this.page, 300);
+  }
+
+  /** Open the sheet with league, balls, pattern and note of the game on screen. */
+  async openDetails(): Promise<void> {
+    await this.active().locator('.details-line:visible').click();
+    await this.page.locator('ion-modal.details-modal.show-modal').waitFor({ state: 'visible' });
+    await settle(this.page, 300);
   }
 
   /** Persist the current single game via the "Save game" button in the bottom bar. */

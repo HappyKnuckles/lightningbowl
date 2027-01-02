@@ -11,8 +11,9 @@
  * switch a tab, type a search, …) using the page objects in ./pages. Keep the
  * registry declarative — selectors belong in the page objects.
  */
-import { makePinDraft } from './fixtures-data/drafts';
-import { firstBall, op, sp, X } from './lib/scoring';
+import { makePinDraft, makeSeriesDraft } from './fixtures-data/drafts';
+import { ball, throwTrackedGameEntry } from './fixtures-data/seed-profiles';
+import { firstBall, op, sp, tenth, X } from './lib/scoring';
 import type { ShotDefinition } from './lib/types';
 import { AddGamePage } from './pages/add-game.page';
 import { AlleyMapPage } from './pages/alley-map.page';
@@ -37,7 +38,23 @@ const R = {
   minigame: '/tabs/minigame',
 };
 
-const SCORE_ENTRY_DRAFT = makePinDraft([X(), sp([7, 10]), op([10]), X(), sp([2, 4, 5])], firstBall([10]));
+/** Strike ball and spare ball from the seeded arsenal, so throws carry their ball badge. */
+const DRAFT_OPTIONS = { balls: { strike: ball(0), spare: ball(4) }, patterns: ['PBA Cheetah 35'] };
+const SCORE_ENTRY_DRAFT = makePinDraft([X(), sp([7, 10]), op([10]), X(), sp([2, 4, 5])], firstBall([10]), DRAFT_OPTIONS);
+const DETAILS_DRAFT = makePinDraft([X(), sp([7, 10]), op([10]), X(), sp([2, 4, 5])], [], {
+  ...DRAFT_OPTIONS,
+  note: 'Lanes dried up after game one.',
+});
+const PIN_INPUT_DRAFT = makePinDraft([X(), sp([10]), X()], [], DRAFT_OPTIONS);
+const SERIES_DRAFT = makeSeriesDraft(
+  [
+    { played: [X(), sp([10]), sp([7]), X(), X(), op([4, 6, 7, 10]), X(), sp([2, 4, 5]), sp([6, 10]), tenth([...X(), ...sp([10])])] },
+    { played: [sp([10]), X(), X(), sp([3, 6, 10])], current: firstBall([7]) },
+    { played: [] },
+  ],
+  1,
+  DRAFT_OPTIONS,
+);
 
 export const REGISTRY: ShotDefinition[] = [
   // ───────────────────────────── Games / score entry ─────────────────────
@@ -53,12 +70,82 @@ export const REGISTRY: ShotDefinition[] = [
     prepare: ({ page }) => new AddGamePage(page).resumeDraft(),
   },
   {
+    id: 'games.pin-input',
+    feature: 'games',
+    name: 'pin-input',
+    route: R.add,
+    target: 'app',
+    description: 'Pin deck with a split tapped in',
+    extraLocal: { bowling_game_draft: PIN_INPUT_DRAFT },
+    prepare: async ({ page }) => {
+      const p = new AddGamePage(page);
+      await p.resumeDraft();
+      await p.tapPins(4, 6, 7, 10);
+    },
+  },
+  {
+    id: 'games.ball-select',
+    feature: 'games',
+    name: 'ball-select',
+    route: R.add,
+    description: 'Ball picker for a single throw',
+    extraLocal: { bowling_game_draft: SCORE_ENTRY_DRAFT },
+    prepare: async ({ page }) => {
+      const p = new AddGamePage(page);
+      await p.resumeDraft();
+      await p.openBallSelect();
+    },
+  },
+  {
+    id: 'games.details-sheet',
+    feature: 'games',
+    name: 'details-sheet',
+    route: R.add,
+    description: 'League, balls, pattern and note of a new game',
+    extraLocal: { bowling_game_draft: DETAILS_DRAFT },
+    prepare: async ({ page }) => {
+      const p = new AddGamePage(page);
+      await p.resumeDraft();
+      await p.openDetails();
+    },
+  },
+  {
     id: 'games.series',
     feature: 'games',
     name: 'series',
     route: R.add,
     description: '3-game series mode',
     prepare: ({ page }) => new AddGamePage(page).selectMode('3-Series'),
+  },
+  {
+    id: 'games.series-progress',
+    feature: 'games',
+    name: 'series-progress',
+    route: R.add,
+    description: 'Series under way: one line per other game, full grid for the game on screen',
+    extraLocal: { bowling_game_draft: SERIES_DRAFT },
+    prepare: ({ page }) => new AddGamePage(page).resumeDraft(),
+  },
+  {
+    id: 'games.series-stats',
+    feature: 'games',
+    name: 'series-stats',
+    route: R.add,
+    description: 'Live stats of the series being bowled',
+    extraLocal: { bowling_game_draft: SERIES_DRAFT },
+    prepare: async ({ page }) => {
+      const p = new AddGamePage(page);
+      await p.resumeDraft();
+      await p.openSeriesStats();
+    },
+  },
+  {
+    id: 'games.quick-actions',
+    feature: 'games',
+    name: 'quick-actions',
+    route: R.add,
+    description: 'Side menu with scan, import, export and input settings',
+    prepare: ({ page }) => new AddGamePage(page).openSideMenu(),
   },
   {
     id: 'games.mode-select',
@@ -82,7 +169,8 @@ export const REGISTRY: ShotDefinition[] = [
     name: 'game-details',
     route: R.history,
     target: 'app',
-    description: 'Expanded game scorecard',
+    description: 'Expanded scorecard with the pins and ball of every throw',
+    extraIdb: [throwTrackedGameEntry()],
     prepare: ({ page }) => new HistoryPage(page).expandFirstGame(),
   },
 
@@ -233,6 +321,14 @@ export const REGISTRY: ShotDefinition[] = [
     },
   },
   {
+    id: 'equipment.search-suggestions',
+    feature: 'equipment',
+    name: 'search-suggestions',
+    route: R.balls,
+    description: 'Search suggestions while typing',
+    prepare: ({ page }) => new BallsPage(page).openSuggestions('phaze'),
+  },
+  {
     id: 'equipment.similar-balls',
     feature: 'equipment',
     name: 'similar-balls',
@@ -256,6 +352,30 @@ export const REGISTRY: ShotDefinition[] = [
     route: R.arsenal,
     description: 'Ball detail modal (core/coverstock)',
     prepare: ({ page }) => new ArsenalPage(page).openFirstBall(),
+  },
+  {
+    id: 'equipment.ball-drilling',
+    feature: 'equipment',
+    name: 'ball-drilling',
+    route: R.arsenal,
+    description: 'Drilling specs of an arsenal ball (layout, hole sizes, inserts)',
+    prepare: ({ page }) => new ArsenalPage(page).openDrilling(),
+  },
+  {
+    id: 'equipment.ball-fit',
+    feature: 'equipment',
+    name: 'ball-fit',
+    route: R.arsenal,
+    description: 'Ball Fit sheet (style, grip, span, PAP)',
+    prepare: ({ page }) => new ArsenalPage(page).openFit(),
+  },
+  {
+    id: 'equipment.ball-stats',
+    feature: 'equipment',
+    name: 'ball-stats',
+    route: R.arsenal,
+    description: 'How each arsenal ball performs',
+    prepare: ({ page }) => new ArsenalPage(page).openStats(),
   },
   {
     id: 'equipment.arsenal-add',
@@ -306,7 +426,20 @@ export const REGISTRY: ShotDefinition[] = [
     prepare: async ({ page }) => {
       const p = new PatternPage(page);
       await p.waitForPatterns();
-      await p.search('PBA');
+      await p.submitSearch('PBA');
+      await p.waitForPatterns();
+    },
+  },
+  {
+    id: 'patterns.filter',
+    feature: 'patterns',
+    name: 'filter',
+    route: R.pattern,
+    description: 'Pattern filter modal',
+    prepare: async ({ page }) => {
+      const p = new PatternPage(page);
+      await p.waitForPatterns();
+      await p.openFilter();
     },
   },
   {
@@ -332,7 +465,7 @@ export const REGISTRY: ShotDefinition[] = [
     feature: 'alley-map',
     name: 'selected',
     route: R.map,
-    description: 'Selected alley popup',
+    description: 'Selected alley detail sheet',
     prepare: ({ page }) => new AlleyMapPage(page).selectFirstAlley(),
   },
   {

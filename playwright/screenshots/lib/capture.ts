@@ -49,6 +49,7 @@ export async function captureShot(page: Page, shot: ShotDefinition, viewport: Vi
   await page.goto(`${baseURL}/__seed_blank__`, { waitUntil: 'domcontentloaded' });
   const bundle = getSeedBundle(shot.seed ?? 'rich');
   if (shot.extraLocal) bundle.local = { ...bundle.local, ...shot.extraLocal };
+  if (shot.extraIdb) bundle.idb = [...bundle.idb, ...shot.extraIdb];
   await applySeed(page, bundle);
 
   // Force Ionic's iOS mode for mobile so screenshots match the App Store look.

@@ -27,6 +27,13 @@ export class BasePage {
     await settle(this.page, 300);
   }
 
+  /** Open the side menu (quick actions) from the page's header. */
+  async openSideMenu(): Promise<void> {
+    await this.active().locator('ion-menu-button').click();
+    await this.page.locator('ion-menu.show-menu').waitFor({ state: 'visible' });
+    await settle(this.page, 400);
+  }
+
   /** Open the header filter modal (the funnel icon in the end toolbar slot). */
   async openFilter(): Promise<void> {
     await this.page.locator('ion-button:has(ion-icon[name="filter-outline"])').first().click();
@@ -44,6 +51,14 @@ export class BasePage {
     const input = scope.locator('ion-searchbar input').first();
     await input.click();
     await input.fill(text);
+    await settle(this.page, 500);
+  }
+
+  /** Commit the search with Enter, which also closes the suggestions. */
+  async submitSearch(text: string): Promise<void> {
+    await this.search(text);
+    await this.page.keyboard.press('Enter');
+    await this.active().locator('.suggestion-panel').waitFor({ state: 'hidden' });
     await settle(this.page, 500);
   }
 
@@ -78,6 +93,9 @@ export class BasePage {
     await this.page.mouse.move(x, endY, { steps: 20 });
 
     await this.page.mouse.up();
+
+    // On desktop the drag also selects the text it passes over.
+    await this.page.evaluate(() => window.getSelection()?.removeAllRanges());
 
     await settle(this.page, 1000);
   }

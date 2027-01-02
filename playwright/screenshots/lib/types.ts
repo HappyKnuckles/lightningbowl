@@ -48,6 +48,8 @@ export interface ShotDefinition {
   seed?: SeedProfileName;
   /** Extra localStorage entries merged on top of the seed profile (e.g. a draft). */
   extraLocal?: Record<string, string>;
+  /** Extra Ionic Storage entries on top of the seed profile; an existing key is replaced. */
+  extraIdb?: [string, unknown][];
   /**
    * Optional interaction performed after the page is ready (open a modal,
    * switch a segment, type into search, …). Throw to fail the shot.

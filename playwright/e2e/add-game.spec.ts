@@ -202,7 +202,7 @@ test.describe('add game — desktop deck', () => {
     await expect(app.page.locator('app-pin-input')).toHaveCount(1);
     await expect(app.page.locator('app-game app-pin-input')).toHaveCount(0);
 
-    await app.active().locator('.game-line', { hasText: 'G2' }).click();
+    await app.active().locator('.game-line', { hasText: 'Game 2' }).click();
     await app.page.locator('app-pin-input .confirm-btn').click();
 
     const firstThrow = (game: number) => app.active().locator('app-game').nth(game).locator('.score-throw ion-input').first();
@@ -231,9 +231,9 @@ test.describe('add game — switching games in a series', () => {
     await app.boot('/tabs/add');
     await new AddGamePage(app.page).selectMode('3-Series');
 
-    await app.active().locator('.game-line', { hasText: 'G3' }).click();
+    await app.active().locator('.game-line', { hasText: 'Game 3' }).click();
 
-    await expect(app.active().locator('.game-line-label:visible')).toHaveText(['G1', 'G2']);
+    await expect(app.active().locator('.game-line-label:visible')).toHaveText(['Game 1', 'Game 2']);
     await expect(app.active().locator('app-game:visible')).toHaveCount(1);
   });
 });
@@ -279,7 +279,7 @@ test.describe('add game — details', () => {
   test("in a series, each game's line opens that game's sheet", async ({ app }) => {
     await app.boot('/tabs/add');
     await new AddGamePage(app.page).selectMode('3-Series');
-    await app.active().locator('.game-line', { hasText: 'G2' }).click();
+    await app.active().locator('.game-line', { hasText: 'Game 2' }).click();
 
     const lines = app.active().locator('.details-line');
     await lines.nth(1).click();

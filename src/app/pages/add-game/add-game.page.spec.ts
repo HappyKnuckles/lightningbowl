@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { GameDraftService } from 'src/app/core/services/game-draft/game-draft.service';
 import { GamesStore } from 'src/app/core/stores/games.store';
 import { numberArraysToFrames } from 'src/app/core/utils/game-utils/frame.utils';
 import { makeFrame, makeFrames, makeGame, makeThrow } from 'src/testing/fixtures';
@@ -165,7 +166,7 @@ describe('AddGamePage', () => {
     });
 
     it('closes when the series switches to another game', () => {
-      component.segments.set(['Game 1', 'Game 2']);
+      component.gameCount.set(3);
       component.pinSheetOpen.set(true);
 
       component.selectGame(1);
@@ -174,19 +175,34 @@ describe('AddGamePage', () => {
     });
   });
 
-  describe('activeSegmentIndex', () => {
-    it('is the position of the selected segment', () => {
-      component.segments.set(['Game 1', 'Game 2', 'Game 3']);
+  describe('openGameIndex', () => {
+    it('is the selected game of the series', () => {
+      component.gameCount.set(3);
       component.selectGame(2);
 
-      expect(component.activeSegmentIndex()).toBe(2);
+      expect(component.gameVms()).toHaveLength(3);
+      expect(component.openGameIndex()).toBe(2);
     });
 
-    it('falls back to the first game when the segment is unknown', () => {
-      component.segments.set(['Game 1', 'Game 2']);
-      component.selectedSegment.set('Game 9');
+    it('is saved with the draft when only the game on screen changes', () => {
+      component.gameCount.set(3);
+      component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3] }, 0);
+      fixture.detectChanges();
 
-      expect(component.activeSegmentIndex()).toBe(0);
+      component.selectGame(1);
+      fixture.detectChanges();
+
+      const drafts = TestBed.inject(GameDraftService);
+      expect(drafts.load()?.gameIndex).toBe(1);
+      drafts.clear();
+    });
+
+    it('falls back to the first game when the new mode has fewer games', () => {
+      component.gameCount.set(5);
+      component.selectGame(4);
+      component.gameCount.set(3);
+
+      expect(component.openGameIndex()).toBe(0);
     });
   });
 
@@ -212,8 +228,7 @@ describe('AddGamePage', () => {
 
   describe('game lines', () => {
     it('show each game as scoresheet marks once it has a ball in', () => {
-      component.segments.set(['Game 1', 'Game 2', 'Game 3']);
-      component.selectedMode.set('3-Series' as never);
+      component.gameCount.set(3);
       component.onPinThrowConfirmed({ pinsKnockedDown: [1, 2, 3, 4, 5, 6, 7] }, 1);
 
       expect(component.gameVms().map((vm) => vm.marks)).toEqual(['', '7', '']);
@@ -231,13 +246,13 @@ describe('AddGamePage', () => {
     it('saves a single game or a series', () => {
       expect(component.saveLabel()).toBe('Save game');
 
-      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+      component.gameCount.set(3);
 
       expect(component.saveLabel()).toBe('Save series');
     });
 
     it("sums the series' games for its score and max", () => {
-      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
+      component.gameCount.set(3);
       component.totalScores.set([100, 90, 80, ...Array(16).fill(0)]);
       component.maxScores.set([100, 245, 300, ...Array(16).fill(300)]);
 
@@ -262,9 +277,8 @@ describe('AddGamePage', () => {
     });
 
     it('a series has a bar for the open game and one for the series, out of 300 per game', () => {
-      component.selectedMode.set('3-Series' as ReturnType<typeof component.selectedMode>);
-      component.segments.set(['Game 1', 'Game 2', 'Game 3']);
-      component.selectedSegment.set('Game 2');
+      component.gameCount.set(3);
+      component.selectGame(1);
       component.totalScores.set([184, 77, 0, ...Array(16).fill(0)]);
       component.maxScores.set([184, 247, 300, ...Array(16).fill(300)]);
 

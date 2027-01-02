@@ -74,19 +74,13 @@ interface GameVm {
   /** The game as scoresheet marks ("X 8/ 9– X"), for its one-line row while another game is on screen. */
   marks: string;
   pinsLeftStanding: number[];
-  segment: string;
   selectedBall: ThrowBall | undefined;
   showBallSelector: boolean;
   carryOverGames: Frame[][];
 }
 
-const enum SeriesMode {
-  Single = 'Single',
-  Series3 = '3-Series',
-  Series4 = '4-Series',
-  Series5 = '5-Series',
-  Series6 = '6-Series',
-}
+/** How many games can be bowled in one go: a single game or a series. */
+const GAME_COUNTS = [1, 3, 4, 5, 6];
 
 defineCustomElements(window);
 
@@ -136,21 +130,19 @@ export class AddGamePage implements OnInit {
   /** The most the series can still reach. */
   seriesMaxscore = computed(() => this.getActiveTrackIndexes().reduce((acc, idx) => acc + this.maxScores()[idx], 0));
   // UI State
-  segments = signal<string[]>(['Game 1']);
-  selectedSegment = signal('Game 1');
-  /** Index of the game the segment view is currently showing. */
-  readonly activeSegmentIndex = computed(() => {
-    const index = this.segments().indexOf(this.selectedSegment());
-    return index === -1 ? 0 : index;
-  });
-  selectedMode = signal<SeriesMode>(SeriesMode.Single);
+  /** How many games are being bowled: one, or as many as the series has. */
+  readonly gameCount = signal(1);
+  readonly isSeries = computed(() => this.gameCount() > 1);
+  readonly #selectedGameIndex = signal(0);
+  /** The game on screen; the first one when a shorter series no longer has the selected one. */
+  readonly openGameIndex = computed(() => (this.#selectedGameIndex() < this.gameCount() ? this.#selectedGameIndex() : 0));
   /**
    * The bars above Clear and Save: the open game, plus the series when there is one. Each runs to a
    * perfect score (300 per game); `reachable` is the most it can still get, and `max` repeats it as a
    * number until the game or series is finished (then it equals the score).
    */
   scoreBars = computed(() => {
-    const index = this.activeSegmentIndex();
+    const index = this.openGameIndex();
     const bar = (label: string, score: number, reachable: number, full: number) => ({
       label,
       score,
@@ -159,11 +151,11 @@ export class AddGamePage implements OnInit {
       max: reachable === score ? null : reachable,
     });
     const gameScore = this.totalScores()[index] ?? 0;
-    const game = bar(this.selectedMode() === SeriesMode.Single ? 'Game' : `Game ${index + 1}`, gameScore, this.maxScores()[index] ?? gameScore, 300);
-    if (this.selectedMode() === SeriesMode.Single) return [game];
+    const game = bar(this.isSeries() ? `Game ${index + 1}` : 'Game', gameScore, this.maxScores()[index] ?? gameScore, 300);
+    if (!this.isSeries()) return [game];
     return [game, bar('Series', this.seriesCurrentScore(), this.seriesMaxscore(), 300 * this.getActiveTrackIndexes().length)];
   });
-  saveLabel = computed(() => (this.selectedMode() === SeriesMode.Single ? 'Save game' : 'Save series'));
+  saveLabel = computed(() => (this.isSeries() ? 'Save series' : 'Save game'));
   /**
    * Most recently saved game bowled with a ball per throw, limited to balls still in the arsenal.
    * Seeds the carry-over of a new session, so the next game starts on the balls the last one ended on.
@@ -180,8 +172,7 @@ export class AddGamePage implements OnInit {
    * Everything one game's card and the deck read.
    */
   readonly gameVms = computed<GameVm[]>(() =>
-    this.segments().map((segment, index) => ({
-      segment,
+    this.getActiveTrackIndexes().map((index) => ({
       game: this.games()[index],
       marks: this.getMarks(index),
       pinsLeftStanding: this.getPinsLeftStanding(index),
@@ -197,12 +188,12 @@ export class AddGamePage implements OnInit {
       carryOverGames: this.getCarryOverGames(index),
     })),
   );
-  /** The game the deck's sheet is bowling, i.e. the one the segment view shows. */
-  readonly pinSheetVm = computed(() => this.gameVms()[this.activeSegmentIndex()]);
+  /** The game the deck's sheet is bowling, i.e. the one on screen. */
+  readonly pinSheetVm = computed(() => this.gameVms()[this.openGameIndex()]);
   /** The throw the sheet is entering: game, frame and throw. */
   readonly #pinSheetThrowKey = computed(() => {
     const vm = this.pinSheetVm();
-    return `${this.activeSegmentIndex()}:${vm.currentFrameIndex}:${vm.currentThrowIndex}`;
+    return `${this.openGameIndex()}:${vm.currentFrameIndex}:${vm.currentThrowIndex}`;
   });
 
   /**
@@ -294,11 +285,10 @@ export class AddGamePage implements OnInit {
       const pinModeState = this.pinModeState();
       const totalScores = this.totalScores();
       const maxScores = this.maxScores();
+      const gameIndex = this.openGameIndex();
 
-      const selectedMode = untracked(() => this.selectedMode());
+      const gameCount = untracked(() => this.gameCount());
       const isPinInputMode = untracked(() => this.isPinInputMode());
-      const gameIndex = untracked(() => this.selectedSegment());
-      const segments = untracked(() => this.segments());
 
       if (!this.isStorageReady) return;
 
@@ -307,10 +297,9 @@ export class AddGamePage implements OnInit {
         pinModeState,
         totalScores,
         maxScores,
-        selectedMode,
+        gameCount,
         isPinInputMode,
         gameIndex,
-        segments,
       });
     });
   }
@@ -620,7 +609,7 @@ export class AddGamePage implements OnInit {
   // UI INTERACTION
   /** Tapping another game's line puts that game on screen. */
   selectGame(index: number): void {
-    this.selectedSegment.set(this.segments()[index]);
+    this.#selectedGameIndex.set(index);
     this.pinSheetOpen.set(false);
   }
 
@@ -661,14 +650,12 @@ export class AddGamePage implements OnInit {
     this.hapticService.vibrate(ImpactStyle.Medium);
     this.sheetOpen = true;
 
-    const modes = [SeriesMode.Single, SeriesMode.Series3, SeriesMode.Series4, SeriesMode.Series5, SeriesMode.Series6];
-
-    modes.forEach((mode) => {
-      if (mode !== this.selectedMode()) {
+    GAME_COUNTS.forEach((count) => {
+      if (count !== this.gameCount()) {
         buttons.push({
-          text: mode,
+          text: count === 1 ? 'Single' : `${count}-Series`,
           handler: () => {
-            this.selectedMode.set(mode);
+            this.gameCount.set(count);
             this.propagateMetadataToSeries();
             this.recalculateActiveGameScores();
           },
@@ -685,19 +672,18 @@ export class AddGamePage implements OnInit {
 
     actionSheet.onWillDismiss().then(() => {
       this.sheetOpen = false;
-      this.updateSegments();
     });
     await actionSheet.present();
   }
 
   /** A single game clears straight away; a series asks whether to clear the game on screen or all of them. */
   async onClearClick(): Promise<void> {
-    if (this.selectedMode() === SeriesMode.Single) {
+    if (!this.isSeries()) {
       this.clearFrames();
       return;
     }
 
-    const index = this.activeSegmentIndex();
+    const index = this.openGameIndex();
     const actionSheet = await this.actionSheetCtrl.create({
       header: 'Clear scores',
       buttons: [
@@ -743,7 +729,7 @@ export class AddGamePage implements OnInit {
   async calculateScore(): Promise<void> {
     const activeIndexes = this.getActiveTrackIndexes();
     const gamesToSave = activeIndexes.map((idx) => this.games()[idx]);
-    const isSeries = this.selectedMode() !== SeriesMode.Single;
+    const isSeries = this.isSeries();
 
     if (isSeries) {
       this.seriesId = this.utilsService.generateUniqueSeriesId();
@@ -837,7 +823,7 @@ export class AddGamePage implements OnInit {
       return;
     }
 
-    const index = this.activeSegmentIndex();
+    const index = this.openGameIndex();
     if (this.isGameComplete(index)) return;
 
     this.activeGameIndex = index;
@@ -875,9 +861,7 @@ export class AddGamePage implements OnInit {
   }
 
   private getActiveTrackIndexes(): number[] {
-    const countMatch = this.selectedMode().match(/\d+/);
-    const count = countMatch ? parseInt(countMatch[0], 10) : 1;
-    return Array.from({ length: count }, (_, i) => i);
+    return Array.from({ length: this.gameCount() }, (_, i) => i);
   }
 
   private propagateMetadataToSeries(): void {
@@ -907,17 +891,6 @@ export class AddGamePage implements OnInit {
         }
       });
     }, 50);
-  }
-
-  private updateSegments(): void {
-    const activeIndexes = this.getActiveTrackIndexes();
-    const oldSelectedSegment = this.selectedSegment();
-    this.segments.set(activeIndexes.map((i) => `Game ${i + 1}`));
-
-    // Reset to Game 1 if current segment is beyond the new series range
-    if (!this.segments().includes(oldSelectedSegment)) {
-      this.selectedSegment.set('Game 1');
-    }
   }
 
   private recalculateActiveGameScores(): void {
@@ -967,8 +940,7 @@ export class AddGamePage implements OnInit {
       return;
     }
 
-    const isSeries = draft.selectedMode !== SeriesMode.Single;
-    const typeText = isSeries ? 'series' : 'game';
+    const typeText = draft.gameCount > 1 ? 'series' : 'game';
 
     const alert = await this.alertController.create({
       header: 'Resume Session?',
@@ -998,15 +970,14 @@ export class AddGamePage implements OnInit {
   private restoreDraft(draft: GameDraft): void {
     this.isStorageReady = true;
 
-    this.selectedMode.set(draft.selectedMode as SeriesMode);
+    this.gameCount.set(draft.gameCount);
     this.isPinInputMode.set(draft.isPinInputMode);
-    this.updateSegments();
 
     this.games.set(draft.games);
     this.totalScores.set(draft.totalScores);
     this.maxScores.set(draft.maxScores);
     this.pinModeState.set(draft.pinModeState);
-    this.selectedSegment.set(draft.gameIndex);
+    this.#selectedGameIndex.set(draft.gameIndex);
 
     setTimeout(() => {
       this.propagateMetadataToSeries();

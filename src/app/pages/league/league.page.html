@@ -121,8 +121,8 @@
           <ion-title class="league-title">{{ league }}</ion-title>
           <ion-buttons slot="end">
             @if (league !== practice) {
-              <ion-button aria-label="Edit league" (click)="editLeague(league)">
-                <ion-icon name="create-outline" slot="icon-only"></ion-icon>
+              <ion-button aria-label="More actions" (click)="openActions()">
+                <ion-icon name="ellipsis-horizontal" slot="icon-only"></ion-icon>
               </ion-button>
             }
           </ion-buttons>

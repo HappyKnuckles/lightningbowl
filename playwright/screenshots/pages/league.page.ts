@@ -37,6 +37,12 @@ export class LeaguePage extends BasePage {
     await this.waitForModal();
   }
 
+  /** Pick an entry of the open league's "More actions" menu. */
+  async openAction(label: 'Edit event' | 'Merge into another league' | 'Delete event'): Promise<void> {
+    await this.page.locator('ion-modal.show-modal').first().getByRole('button', { name: 'More actions' }).click();
+    await this.page.locator('ion-action-sheet').getByRole('button', { name: label }).click();
+  }
+
   /** Enter the league visibility-edit (checkbox) mode via a long press. */
   async enterVisibilityEdit(): Promise<void> {
     await this.waitForLeagues();

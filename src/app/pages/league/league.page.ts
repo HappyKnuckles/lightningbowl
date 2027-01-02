@@ -44,6 +44,8 @@ import {
   chevronForward,
   createOutline,
   documentTextOutline,
+  ellipsisHorizontal,
+  gitMergeOutline,
   informationCircleOutline,
   shareOutline,
   trashOutline,
@@ -339,6 +341,8 @@ export class LeaguePage {
       cameraOutline,
       shareOutline,
       documentTextOutline,
+      ellipsisHorizontal,
+      gitMergeOutline,
       informationCircleOutline,
       trophyOutline,
     });
@@ -487,11 +491,36 @@ export class LeaguePage {
    */
   async editLeague(name: string, newSeason = false): Promise<string | undefined> {
     const league = this.leaguesStore.getLeague(name) ?? (await this.leaguesStore.addLeague(name));
-    const role = await this.openLeagueForm(league, newSeason);
-    if (role === 'delete' && this.selectedLeague() === name) {
-      this.selectedLeague.set(null);
+    return this.openLeagueForm(league, newSeason);
+  }
+
+  /** Edit, merge or delete the opened league. */
+  async openActions(): Promise<void> {
+    const name = this.selectedLeague();
+    if (!name) return;
+    const league = this.detailLeague();
+    const canMerge = league?.type === 'league' && this.leagueDialogService.mergeTargets(name).length > 0;
+    const sheet = await this.actionSheetController.create({
+      buttons: [
+        { text: 'Edit event', icon: 'create-outline', role: 'edit' },
+        ...(canMerge ? [{ text: 'Merge into another league', icon: 'git-merge-outline', role: 'merge' }] : []),
+        { text: 'Delete event', icon: 'trash-outline', role: 'destructive' },
+        { text: 'Cancel', role: 'cancel' },
+      ],
+    });
+    await sheet.present();
+    const { role } = await sheet.onDidDismiss();
+    if (role === 'edit') {
+      await this.editLeague(name);
+    } else if (role === 'merge' && league) {
+      const merged = await this.leagueDialogService.mergeLeague(league);
+      if (!merged) return;
+      // the merged league takes the place of the opened one
+      this.openLeague(merged.name);
+      setTimeout(() => this.generateCharts(true));
+    } else if (role === 'destructive') {
+      if (await this.leagueDialogService.deleteLeague(name)) this.selectedLeague.set(null);
     }
-    return role;
   }
 
   /** Keeps the carried-over leagues without seasons or handicap, so they stop asking to be set up. */

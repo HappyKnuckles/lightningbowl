@@ -69,7 +69,7 @@ test.describe('leagues', () => {
     await expect(scores.first()).toBeVisible();
     const old = await scores.allTextContents();
 
-    await modal.getByRole('button', { name: 'Edit league' }).click();
+    await league.openAction('Edit event');
     const form = app.page.locator('ion-modal.show-modal app-league-form');
     await form.locator('ion-input[label="Basis"] input').fill('240');
     await form.locator('ion-button', { hasText: 'Save' }).click();
@@ -147,9 +147,7 @@ test.describe('leagues', () => {
       const rows = app.active().locator('ion-item-sliding');
       await rows.filter({ hasText: 'Monday old' }).locator('ion-item').click();
       const modal = page.locator('ion-modal.show-modal').first();
-      await modal.getByRole('button', { name: 'Edit league' }).click();
-      const form = page.locator('ion-modal.show-modal app-league-form');
-      await form.locator('ion-button', { hasText: 'Merge into another league' }).click();
+      await new LeaguePage(page).openAction('Merge into another league');
 
       const alert = page.locator('ion-alert');
       await expect(alert).toContainText('Merge "Monday old" into');
@@ -161,7 +159,6 @@ test.describe('leagues', () => {
       await alert.getByRole('button', { name: 'Merge', exact: true }).click();
 
       // the opened league is the merged one now
-      await expect(form).toHaveCount(0);
       await expect(modal.locator('ion-title').first()).toHaveText('Monday Night League');
       await expect(modal.locator('ion-chip', { hasText: 'Second' })).toBeVisible();
       await modal.locator('ion-chip', { hasText: 'First' }).click();
@@ -173,9 +170,9 @@ test.describe('leagues', () => {
 
     test('warns before merging leagues whose dates overlap', async ({ app }) => {
       await app.boot('/tabs/league');
-      await new LeaguePage(app.page).openEditForm();
-      const form = app.page.locator('ion-modal.show-modal app-league-form');
-      await form.locator('ion-button', { hasText: 'Merge into another league' }).click();
+      const league = new LeaguePage(app.page);
+      await league.openFirstLeague();
+      await league.openAction('Merge into another league');
       const alert = app.page.locator('ion-alert');
       await alert.getByRole('button', { name: 'Next' }).click();
 
@@ -183,7 +180,7 @@ test.describe('leagues', () => {
       await expect(alert.getByRole('button', { name: 'Merge anyway' })).toBeVisible();
       await alert.getByRole('button', { name: 'Cancel' }).click();
       await expect(alert).toHaveCount(0);
-      await expect(form).toBeVisible();
+      await expect(app.page.locator('ion-modal.show-modal .league-title')).toBeVisible();
     });
 
     const swipeDelete = async (row: Locator) => {
@@ -211,6 +208,18 @@ test.describe('leagues', () => {
       await app.page.reload();
       await expect(target).toBeVisible();
       await expect(row).toHaveCount(0);
+    });
+
+    test('deletes the opened league from its menu and closes it', async ({ app }) => {
+      await app.boot('/tabs/league');
+      const league = new LeaguePage(app.page);
+      await league.openFirstLeague();
+      await league.openAction('Delete event');
+      const alert = app.page.locator('ion-alert');
+      await alert.getByRole('button', { name: 'Move to practice' }).click();
+
+      await expect(app.page.locator('ion-modal.show-modal')).toHaveCount(0);
+      await expect(app.active().locator('ion-item-sliding', { hasText: 'Monday Night League' })).toHaveCount(0);
     });
 
     test('moves the games of a deleted league to practice', async ({ app }) => {

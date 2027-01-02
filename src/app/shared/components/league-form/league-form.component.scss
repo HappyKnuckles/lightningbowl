@@ -33,6 +33,12 @@
   .season-row ion-input[type="date"] {
     flex: 1 1 0;
     font-size: 0.875rem;
+
+    // iOS centers a date's text with flex, which Ionic's inline-block switches off: the date sat above its label
+    ::ng-deep .native-input {
+      display: inline-flex;
+      align-items: center;
+    }
   }
 
   .season-games {
